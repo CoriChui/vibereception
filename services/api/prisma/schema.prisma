@@ -1,0 +1,71 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id               String         @id @default(uuid()) @map("id")
+  email            String         @unique @map("email")
+  name             String?        @map("name")
+  avatarUrl        String?        @map("avatar_url")
+  passwordHash     String?        @map("password_hash")
+  googleId         String?        @unique @map("google_id")
+  role             UserRole       @default(USER) @map("role")
+  stripeCustomerId String?        @map("stripe_customer_id")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  subscriptions       Subscription[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid()) @map("id")
+  userId    String   @map("user_id")
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model Subscription {
+  id                    String   @id @default(uuid()) @map("id")
+  userId                String   @map("user_id")
+  stripeSubscriptionId  String   @unique @map("stripe_subscription_id")
+  stripePriceId         String   @map("stripe_price_id")
+  status                String   @map("status")
+  cancelAtPeriodEnd     Boolean   @default(false) @map("cancel_at_period_end")
+  cancelAt              DateTime? @map("cancel_at") @db.Timestamptz
+  currentPeriodStart    DateTime @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd      DateTime @map("current_period_end") @db.Timestamptz
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("subscriptions")
+}
+
+model StripeEvent {
+  id          String   @id @map("id")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@map("stripe_events")
+}

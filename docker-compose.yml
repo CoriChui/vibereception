@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    ports:
+      - '5462:5432'
+    environment:
+      POSTGRES_USER: receptionist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: receptionist_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U receptionist -d receptionist_db']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - receptionist-internal
+
+  # ── API (production only — run via "turbo dev" for local dev) ──
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: services/api/.env
+    environment:
+      DATABASE_URL: postgresql://receptionist:${POSTGRES_PASSWORD}@postgres:5432/receptionist_db
+      NODE_ENV: production
+    ports:
+      - '3000:3000'
+    networks:
+      - receptionist-internal
+    profiles:
+      - production
+
+volumes:
+  pgdata:
+
+networks:
+  receptionist-internal:
+    driver: bridge

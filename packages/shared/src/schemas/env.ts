@@ -1,0 +1,72 @@
+import { z } from 'zod';
+
+// ── API service environment ─────────────────────────────────────────
+export const ApiEnvSchema = z.object({
+  // Database
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+
+  // Auth
+  JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+  JWT_EXPIRY: z.string().default('7d'),
+  GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID is required'),
+  GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET is required'),
+
+  // Stripe
+  STRIPE_SECRET_KEY: z.string().min(1, 'STRIPE_SECRET_KEY is required'),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1, 'STRIPE_WEBHOOK_SECRET is required'),
+  STRIPE_PRO_PRICE_ID: z.string().min(1, 'STRIPE_PRO_PRICE_ID is required'),
+
+  // Encryption
+  ENCRYPTION_KEY: z.string().min(1, 'ENCRYPTION_KEY is required'),
+
+  // Meta Conversions API (optional)
+  META_PIXEL_ID: z.string().optional(),
+  META_ACCESS_TOKEN: z.string().optional(),
+  META_TEST_EVENT_CODE: z.string().optional(),
+
+  // GA4 Measurement Protocol (optional — server-side events)
+  GA4_MEASUREMENT_ID: z.string().optional(),
+  GA4_API_SECRET: z.string().optional(),
+
+  // Google Ads Conversions API (optional — server-side offline conversions)
+  GOOGLE_ADS_CUSTOMER_ID: z.string().optional(),
+  GOOGLE_ADS_CONVERSION_ACTION_ID: z.string().optional(),
+  GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
+  GOOGLE_ADS_REFRESH_TOKEN: z.string().optional(),
+
+  // Resend (optional — password reset emails)
+  RESEND_API_KEY: z.string().optional(),
+  RESEND_FROM_EMAIL: z.string().optional(),
+
+  // Server
+  PORT: z
+    .string()
+    .default('3000')
+    .transform((val) => parseInt(val, 10)),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  FRONTEND_URL: z.string().default('http://localhost:3001'),
+  LOG_LEVEL: z.enum(['verbose', 'debug', 'log', 'warn', 'error']).default('log'),
+});
+
+export type ApiEnv = z.infer<typeof ApiEnvSchema>;
+
+// ── Web app environment (VITE_ prefixed) ────────────────────────────
+export const WebEnvSchema = z.object({
+  VITE_API_URL: z.string().default('http://localhost:3000/api'),
+  VITE_GOOGLE_CLIENT_ID: z.string().min(1, 'VITE_GOOGLE_CLIENT_ID is required'),
+});
+
+export type WebEnv = z.infer<typeof WebEnvSchema>;
+
+// ── Docker Compose / root environment ───────────────────────────────
+export const RootEnvSchema = z.object({
+  POSTGRES_PASSWORD: z.string().min(1, 'POSTGRES_PASSWORD is required'),
+});
+
+export type RootEnv = z.infer<typeof RootEnvSchema>;
+
+// ── Backwards compat: union schema (deprecated, use specific schemas) ──
+/** @deprecated Use ApiEnvSchema, WebEnvSchema, or RootEnvSchema instead */
+export const EnvSchema = ApiEnvSchema;
+/** @deprecated Use ApiEnv, WebEnv, or RootEnv instead */
+export type Env = ApiEnv;

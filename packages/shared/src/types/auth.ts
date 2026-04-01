@@ -1,0 +1,24 @@
+export interface JwtPayload {
+  sub: string;
+  email: string;
+  iat?: number;
+  exp?: number;
+}
+
+export interface AuthUserSubscription {
+  id: string;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string;
+  cancelAt: string | null;
+  status: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  role: string;
+  activeSubscriptionCount: number;
+  subscriptions: AuthUserSubscription[];
+}

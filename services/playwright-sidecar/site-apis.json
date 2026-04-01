@@ -1,0 +1,577 @@
+{
+  "_comment": "Lazy API registry — sidecar checks domain before launching Playwright. Verified 2026-03-18.",
+  "apis": [
+    {
+      "domain": "reddit.com",
+      "match": "reddit.com",
+      "rewrite": "{url}.json?raw_json=1&limit=25",
+      "headers": { "User-Agent": "bot" },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Append .json to any Reddit URL. Must use UA 'bot'. Returns full post data with scores, comments."
+    },
+    {
+      "domain": "news.ycombinator.com",
+      "match": "news.ycombinator.com",
+      "rewrite_rules": [
+        {
+          "from": "news.ycombinator.com/item",
+          "to": "https://hacker-news.firebaseio.com/v0/item/{id}.json"
+        },
+        {
+          "from": "news.ycombinator.com/news",
+          "to": "https://hacker-news.firebaseio.com/v0/topstories.json?limitToFirst=30&orderBy=%22%24key%22"
+        },
+        {
+          "from": "news.ycombinator.com",
+          "to": "https://hacker-news.firebaseio.com/v0/topstories.json?limitToFirst=30&orderBy=%22%24key%22"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Returns array of story IDs. Use /proxy to fetch individual items at firebaseio.com/v0/item/{id}.json"
+    },
+    {
+      "domain": "en.wikipedia.org",
+      "match": "wikipedia.org",
+      "rewrite_rules": [
+        {
+          "from": "wikipedia.org/wiki/{title}",
+          "to": "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "REST API returns clean JSON with extract, thumbnail, coordinates."
+    },
+    {
+      "domain": "api.github.com",
+      "match": "github.com",
+      "rewrite_rules": [
+        {
+          "from": "github.com/{owner}/{repo}",
+          "to": "https://api.github.com/repos/{owner}/{repo}"
+        },
+        {
+          "from": "github.com/{owner}/{repo}/issues",
+          "to": "https://api.github.com/repos/{owner}/{repo}/issues"
+        },
+        {
+          "from": "github.com/{owner}",
+          "to": "https://api.github.com/users/{owner}/repos?sort=stars"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "rate_limit": "60/hour unauthenticated",
+      "notes": "Full REST API. Repos, issues, PRs, commits, users. 60 req/hr without token."
+    },
+    {
+      "domain": "api.stackexchange.com",
+      "match": "stackoverflow.com",
+      "api_base": "https://api.stackexchange.com/2.3",
+      "endpoints": {
+        "questions": "/questions?order=desc&sort=votes&tagged={tag}&site=stackoverflow&pagesize=10",
+        "search": "/search/advanced?order=desc&sort=relevance&q={query}&site=stackoverflow&pagesize=10",
+        "answers": "/questions/{id}/answers?order=desc&sort=votes&site=stackoverflow"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Compressed responses (gzip). Returns questions with score, answer count, tags, links."
+    },
+    {
+      "domain": "dev.to",
+      "match": "dev.to",
+      "api_base": "https://dev.to/api",
+      "endpoints": {
+        "articles": "/articles?per_page=10",
+        "articles_tag": "/articles?per_page=10&tag={tag}",
+        "article": "/articles/{id}",
+        "search": "/articles?per_page=10&tag={query}"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Returns articles with title, description, reactions, comments, tags, URL, cover image."
+    },
+    {
+      "domain": "lobste.rs",
+      "match": "lobste.rs",
+      "rewrite": "{url}.json",
+      "method": "GET",
+      "transform": "json",
+      "notes": "Append .json to any Lobsters URL. Returns posts with title, score, comments, tags."
+    },
+    {
+      "domain": "registry.npmjs.org",
+      "match": "npmjs.com",
+      "rewrite_rules": [
+        { "from": "npmjs.com/package/{pkg}", "to": "https://registry.npmjs.org/{pkg}" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Package metadata: versions, dependencies, description, download counts."
+    },
+    {
+      "domain": "pypi.org",
+      "match": "pypi.org",
+      "rewrite_rules": [
+        { "from": "pypi.org/project/{pkg}", "to": "https://pypi.org/pypi/{pkg}/json" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Package info: version, summary, author, license, dependencies, download URL."
+    },
+    {
+      "domain": "crates.io",
+      "match": "crates.io",
+      "rewrite_rules": [
+        { "from": "crates.io/crates/{pkg}", "to": "https://crates.io/api/v1/crates/{pkg}" }
+      ],
+      "headers": { "User-Agent": "bot" },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Rust package registry. Returns crate metadata, versions, downloads."
+    },
+    {
+      "domain": "export.arxiv.org",
+      "match": "arxiv.org",
+      "api_base": "https://export.arxiv.org/api",
+      "endpoints": {
+        "search": "/query?search_query={query}&max_results=10&sortBy=relevance"
+      },
+      "method": "GET",
+      "transform": "xml",
+      "notes": "Returns Atom XML with paper title, authors, abstract, categories, PDF link."
+    },
+    {
+      "domain": "open.er-api.com",
+      "match": "exchange rate",
+      "api_base": "https://open.er-api.com/v6",
+      "endpoints": {
+        "latest": "/latest/{currency}"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Free currency exchange rates. No auth. Updated daily."
+    },
+    {
+      "domain": "api.open-meteo.com",
+      "match": "weather",
+      "api_base": "https://api.open-meteo.com/v1",
+      "endpoints": {
+        "forecast": "/forecast?latitude={lat}&longitude={lon}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Free weather API. No auth. Forecast, current weather, historical data."
+    },
+    {
+      "domain": "medium.com",
+      "match": "medium.com",
+      "rewrite_rules": [
+        { "from": "medium.com/tag/{tag}", "to": "https://medium.com/feed/tag/{tag}" },
+        { "from": "medium.com/@{user}", "to": "https://medium.com/feed/@{user}" }
+      ],
+      "method": "GET",
+      "transform": "rss",
+      "notes": "RSS/Atom feed. Returns latest articles with title, content, author. Parse as XML."
+    },
+    {
+      "domain": "api.coingecko.com",
+      "match": "coingecko.com",
+      "rewrite_rules": [
+        {
+          "from": "coingecko.com/en/coins/{coin}",
+          "to": "https://api.coingecko.com/api/v3/coins/{coin}?localization=false&tickers=false&community_data=false&developer_data=false"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Crypto prices, market data. Also: /simple/price?ids=bitcoin,ethereum&vs_currencies=usd"
+    },
+    {
+      "domain": "restcountries.com",
+      "match": "restcountries",
+      "rewrite_rules": [
+        {
+          "from": "restcountries.com/v3.1/name/{name}",
+          "to": "https://restcountries.com/v3.1/name/{name}?fields=name,capital,population,currencies,languages,region"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Country info: capital, population, currencies, languages. No auth."
+    },
+    {
+      "domain": "api.jikan.moe",
+      "match": "myanimelist.net",
+      "rewrite_rules": [
+        { "from": "myanimelist.net/anime/{id}", "to": "https://api.jikan.moe/v4/anime/{id}" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Unofficial MAL API. Anime/manga data: scores, synopsis, episodes, genres."
+    },
+    {
+      "domain": "itunes.apple.com",
+      "match": "itunes.apple.com",
+      "rewrite_rules": [
+        {
+          "from": "itunes.apple.com/search",
+          "to": "https://itunes.apple.com/search?term={query}&limit=10"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Search iTunes/Apple Music/App Store. Media types: music, movie, podcast, audiobook, software."
+    },
+    {
+      "domain": "hn.algolia.com",
+      "match": "hn.algolia.com",
+      "rewrite_rules": [
+        {
+          "from": "hn.algolia.com",
+          "to": "https://hn.algolia.com/api/v1/search?query={query}&hitsPerPage=10"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Full-text search across all HN posts and comments. Better than Firebase for search queries."
+    },
+    {
+      "domain": "openlibrary.org",
+      "match": "openlibrary.org",
+      "rewrite_rules": [
+        {
+          "from": "openlibrary.org/search",
+          "to": "https://openlibrary.org/search.json?q={query}&limit=10"
+        },
+        { "from": "openlibrary.org/works/{id}", "to": "https://openlibrary.org/works/{id}.json" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Book search and metadata. Title, author, publish year, ISBN, cover. No auth."
+    },
+    {
+      "domain": "nominatim.openstreetmap.org",
+      "match": "openstreetmap.org",
+      "rewrite_rules": [
+        {
+          "from": "openstreetmap.org",
+          "to": "https://nominatim.openstreetmap.org/search?q={query}&format=json&limit=5"
+        }
+      ],
+      "headers": { "User-Agent": "bot" },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Geocoding: address/place → lat/lon coordinates. Reverse geocoding also available."
+    },
+    {
+      "domain": "gitlab.com",
+      "match": "gitlab.com",
+      "rewrite_rules": [
+        {
+          "from": "gitlab.com/{owner}/{repo}",
+          "to": "https://gitlab.com/api/v4/projects/{owner}%2F{repo}"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "GitLab project info: stars, forks, description, issues. No auth for public repos."
+    },
+    {
+      "domain": "www.googleapis.com/books",
+      "match": "books.google",
+      "rewrite_rules": [
+        {
+          "from": "books.google.com",
+          "to": "https://www.googleapis.com/books/v1/volumes?q={query}&maxResults=5"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Google Books search. Title, authors, description, page count, preview link. No auth."
+    },
+    {
+      "domain": "api.duckduckgo.com",
+      "match": "duckduckgo.com",
+      "rewrite_rules": [
+        { "from": "duckduckgo.com", "to": "https://api.duckduckgo.com/?q={query}&format=json" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Instant answers: definitions, summaries, calculations. Not full search results."
+    },
+    {
+      "domain": "api.datamuse.com",
+      "match": "datamuse",
+      "rewrite_rules": [
+        { "from": "datamuse.com", "to": "https://api.datamuse.com/words?ml={query}&max=10" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Word finding API: synonyms, rhymes, related words. Params: ml (meaning like), sl (sounds like), sp (spelled like)."
+    },
+    {
+      "domain": "api.spacexdata.com",
+      "match": "spacex",
+      "api_base": "https://api.spacexdata.com/v4",
+      "endpoints": {
+        "launches": "/launches/latest",
+        "rockets": "/rockets",
+        "crew": "/crew"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "SpaceX data: launches, rockets, crew, capsules, launchpads. No auth."
+    },
+    {
+      "domain": "pokeapi.co",
+      "match": "pokeapi.co",
+      "rewrite_rules": [
+        {
+          "from": "pokeapi.co/api/v2/pokemon/{name}",
+          "to": "https://pokeapi.co/api/v2/pokemon/{name}"
+        }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Pokémon data: stats, abilities, types, sprites. No auth. Rate limited."
+    },
+    {
+      "domain": "api.tvmaze.com",
+      "match": "tvmaze.com",
+      "rewrite_rules": [
+        { "from": "tvmaze.com/shows/{id}", "to": "https://api.tvmaze.com/shows/{id}" }
+      ],
+      "api_base": "https://api.tvmaze.com",
+      "endpoints": {
+        "search": "/search/shows?q={query}",
+        "schedule": "/schedule"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "TV show data: episodes, cast, schedule, ratings. No auth."
+    },
+    {
+      "domain": "api.agify.io",
+      "match": "agify.io",
+      "rewrite_rules": [{ "from": "agify.io", "to": "https://api.agify.io?name={query}" }],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Predict age from name. No auth. 1000 req/day free."
+    },
+    {
+      "domain": "dog.ceo",
+      "match": "dog.ceo",
+      "api_base": "https://dog.ceo/api",
+      "endpoints": {
+        "random": "/breeds/image/random",
+        "breeds": "/breeds/list/all",
+        "by_breed": "/breed/{breed}/images/random"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Random dog images by breed. No auth."
+    },
+    {
+      "domain": "catfact.ninja",
+      "match": "catfact",
+      "api_base": "https://catfact.ninja",
+      "endpoints": {
+        "fact": "/fact",
+        "facts": "/facts?limit=10"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Random cat facts. No auth."
+    },
+    {
+      "domain": "api.quotable.io",
+      "match": "quotable",
+      "api_base": "https://api.quotable.io",
+      "endpoints": {
+        "random": "/random",
+        "search": "/search/quotes?query={query}"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Random quotes with author attribution. Search by keyword. No auth."
+    },
+    {
+      "domain": "jsonplaceholder.typicode.com",
+      "match": "jsonplaceholder",
+      "api_base": "https://jsonplaceholder.typicode.com",
+      "endpoints": {
+        "posts": "/posts",
+        "users": "/users",
+        "comments": "/comments"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Fake REST API for testing. Posts, comments, users, todos, albums, photos."
+    },
+    {
+      "domain": "api.publicapis.org",
+      "match": "publicapis.org",
+      "rewrite_rules": [
+        { "from": "publicapis.org", "to": "https://api.publicapis.org/entries?category={query}" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Search public APIs by category. Returns title, description, auth, HTTPS, link."
+    },
+    {
+      "domain": "api.ipify.org",
+      "match": "ipify",
+      "rewrite_rules": [{ "from": "ipify.org", "to": "https://api.ipify.org?format=json" }],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Returns your public IP address. No auth."
+    },
+    {
+      "domain": "uselessfacts.jsph.pl",
+      "match": "uselessfacts",
+      "rewrite_rules": [
+        { "from": "uselessfacts", "to": "https://uselessfacts.jsph.pl/api/v2/facts/random" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Random useless facts. No auth."
+    },
+    {
+      "domain": "api.chucknorris.io",
+      "match": "chucknorris",
+      "api_base": "https://api.chucknorris.io",
+      "endpoints": {
+        "random": "/jokes/random",
+        "search": "/jokes/search?query={query}",
+        "categories": "/jokes/categories"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Chuck Norris jokes. Search or random. No auth."
+    },
+    {
+      "domain": "official-joke-api.appspot.com",
+      "match": "joke-api",
+      "api_base": "https://official-joke-api.appspot.com",
+      "endpoints": {
+        "random": "/random_joke",
+        "ten": "/random_ten",
+        "type": "/jokes/{type}/random"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Random jokes. Types: programming, general, knock-knock. No auth."
+    },
+    {
+      "domain": "www.themealdb.com",
+      "match": "themealdb",
+      "api_base": "https://www.themealdb.com/api/json/v1/1",
+      "endpoints": {
+        "search": "/search.php?s={query}",
+        "random": "/random.php",
+        "categories": "/categories.php"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Meal/recipe database. Ingredients, instructions, images, categories. No auth."
+    },
+    {
+      "domain": "www.thecocktaildb.com",
+      "match": "thecocktaildb",
+      "api_base": "https://www.thecocktaildb.com/api/json/v1/1",
+      "endpoints": {
+        "search": "/search.php?s={query}",
+        "random": "/random.php"
+      },
+      "method": "GET",
+      "transform": "json",
+      "notes": "Cocktail recipes. Ingredients, instructions, images. No auth."
+    },
+    {
+      "domain": "api.adviceslip.com",
+      "match": "adviceslip",
+      "rewrite_rules": [{ "from": "adviceslip.com", "to": "https://api.adviceslip.com/advice" }],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Random advice slips. No auth."
+    },
+    {
+      "domain": "api.genderize.io",
+      "match": "genderize",
+      "rewrite_rules": [{ "from": "genderize.io", "to": "https://api.genderize.io?name={query}" }],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Predict gender from name. No auth. 1000 req/day free."
+    },
+    {
+      "domain": "numbersapi.com",
+      "match": "numbersapi",
+      "rewrite_rules": [
+        { "from": "numbersapi.com/{number}", "to": "http://numbersapi.com/{number}/trivia?json" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Fun facts about numbers. Trivia, math, date, year. No auth."
+    },
+    {
+      "domain": "api.nationalize.io",
+      "match": "nationalize",
+      "rewrite_rules": [
+        { "from": "nationalize.io", "to": "https://api.nationalize.io?name={query}" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Predict nationality from name. No auth. 1000 req/day free."
+    },
+    {
+      "domain": "api.coindesk.com",
+      "match": "coindesk",
+      "rewrite_rules": [
+        { "from": "coindesk.com", "to": "https://api.coindesk.com/v1/bpi/currentprice.json" }
+      ],
+      "method": "GET",
+      "transform": "json",
+      "notes": "Bitcoin Price Index. USD, GBP, EUR. Updated every minute. No auth."
+    },
+    {
+      "domain": "rss.cnn.com",
+      "match": "cnn.com",
+      "rewrite_rules": [{ "from": "cnn.com", "to": "https://rss.cnn.com/rss/cnn_topstories.rss" }],
+      "method": "GET",
+      "transform": "rss",
+      "notes": "CNN top stories RSS feed. Returns XML with headlines, descriptions, links. Other feeds: cnn_world.rss, cnn_tech.rss, money_latest.rss"
+    },
+    {
+      "domain": "feeds.bbci.co.uk",
+      "match": "bbc.com",
+      "rewrite_rules": [
+        { "from": "bbc.com/news", "to": "https://feeds.bbci.co.uk/news/rss.xml" },
+        { "from": "bbc.com", "to": "https://feeds.bbci.co.uk/news/rss.xml" }
+      ],
+      "method": "GET",
+      "transform": "rss",
+      "notes": "BBC News RSS feed. Returns XML with headlines, descriptions, links. Other feeds: /news/world/rss.xml, /news/technology/rss.xml"
+    },
+    {
+      "domain": "techcrunch.com",
+      "match": "techcrunch.com",
+      "rewrite_rules": [{ "from": "techcrunch.com", "to": "https://techcrunch.com/feed/" }],
+      "method": "GET",
+      "transform": "rss",
+      "notes": "TechCrunch RSS feed. Returns XML with article titles, excerpts, authors, dates."
+    },
+    {
+      "domain": "maps.google.com",
+      "match": "google.com/maps",
+      "hint": "Google Maps cannot be browsed. Use the Places API instead: POST /proxy with url=https://maps.googleapis.com/maps/api/place/textsearch/json?query={query}&key={GOOGLE_MAPS_API_KEY} or use /search to find place details from review sites."
+    },
+    {
+      "domain": "instagram.com",
+      "match": "instagram.com",
+      "hint": "Instagram blocks automated access. Use /search to find Instagram profiles — search results include @handles, bio, and follower counts. Do NOT navigate to instagram.com directly."
+    }
+  ]
+}
