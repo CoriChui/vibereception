@@ -229,7 +229,6 @@ export class AuthController {
       activeSubscriptionCount: activeSubscriptions.length,
       subscriptions: subscriptions.map((s) => ({
         id: s.id,
-        deploymentId: s.deploymentId,
         cancelAtPeriodEnd: s.cancelAtPeriodEnd,
         currentPeriodEnd: s.currentPeriodEnd.toISOString(),
         cancelAt: s.cancelAt?.toISOString() ?? null,

@@ -195,7 +195,7 @@ export class BillingService {
       }
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription;
+        const subscription = event.data.object;
         await this.handleSubscriptionChange(subscription);
         break;
       }
@@ -220,8 +220,12 @@ export class BillingService {
         stripeSubscriptionId: stripeSubscription.id,
         stripePriceId: stripeSubscription.items.data[0]?.price.id ?? '',
         status: stripeSubscription.status,
-        currentPeriodStart: new Date(stripeSubscription.current_period_start * 1000),
-        currentPeriodEnd: new Date(stripeSubscription.current_period_end * 1000),
+        currentPeriodStart: new Date(
+          (stripeSubscription.items.data[0]?.current_period_start ?? 0) * 1000,
+        ),
+        currentPeriodEnd: new Date(
+          (stripeSubscription.items.data[0]?.current_period_end ?? 0) * 1000,
+        ),
       },
     });
 
@@ -232,27 +236,30 @@ export class BillingService {
     await Promise.allSettled([
       this.ga4Service.sendPurchaseEvent({
         userId,
-        gaClientId: meta.gaClientId,
-        gaSessionId: meta.gaSessionId,
+        clientId: meta.gaClientId ?? '',
+        sessionId: meta.gaSessionId,
         transactionId: session.id,
-        value: amount / 100,
+        valueCents: amount,
         currency: session.currency ?? 'usd',
       }),
       this.metaConversions.sendPurchaseEvent({
         userId,
         email: (await this.prisma.user.findUnique({ where: { id: userId } }))?.email ?? '',
-        value: amount / 100,
+        valueCents: amount,
         currency: session.currency ?? 'usd',
+        eventId: session.id,
         fbp: meta.fbp,
         fbc: meta.fbc,
         clientIp: meta.clientIp,
         userAgent: meta.userAgent,
         eventSourceUrl: meta.eventSourceUrl,
       }),
-      this.googleAdsService.sendConversion({
+      this.googleAdsService.uploadClickConversion({
         gclid: meta.gclid,
-        conversionValue: amount / 100,
-        currencyCode: session.currency ?? 'USD',
+        email: (await this.prisma.user.findUnique({ where: { id: userId } }))?.email ?? '',
+        transactionId: session.id,
+        valueCents: amount,
+        currency: session.currency ?? 'USD',
       }),
     ]);
   }
@@ -269,8 +276,10 @@ export class BillingService {
         status: subscription.status,
         cancelAtPeriodEnd: subscription.cancel_at_period_end,
         cancelAt: subscription.cancel_at ? new Date(subscription.cancel_at * 1000) : null,
-        currentPeriodStart: new Date(subscription.current_period_start * 1000),
-        currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+        currentPeriodStart: new Date(
+          (subscription.items.data[0]?.current_period_start ?? 0) * 1000,
+        ),
+        currentPeriodEnd: new Date((subscription.items.data[0]?.current_period_end ?? 0) * 1000),
       },
     });
   }

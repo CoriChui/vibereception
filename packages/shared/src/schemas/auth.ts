@@ -8,7 +8,6 @@ export type GoogleAuthRequest = z.infer<typeof GoogleAuthRequestSchema>;
 
 export const AuthUserSubscriptionSchema = z.object({
   id: z.string().uuid(),
-  deploymentId: z.string().uuid(),
   cancelAtPeriodEnd: z.boolean(),
   currentPeriodEnd: z.string(),
   cancelAt: z.string().nullable(),

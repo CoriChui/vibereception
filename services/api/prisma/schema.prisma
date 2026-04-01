@@ -26,6 +26,7 @@ model User {
 
   subscriptions       Subscription[]
   passwordResetTokens PasswordResetToken[]
+  salon               Salon?
 
   @@map("users")
 }
@@ -54,10 +55,12 @@ model Subscription {
   cancelAt              DateTime? @map("cancel_at") @db.Timestamptz
   currentPeriodStart    DateTime @map("current_period_start") @db.Timestamptz
   currentPeriodEnd      DateTime @map("current_period_end") @db.Timestamptz
+  salonId               String?  @map("salon_id")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  user User @relation(fields: [userId], references: [id])
+  user  User   @relation(fields: [userId], references: [id])
+  salon Salon? @relation(fields: [salonId], references: [id])
 
   @@index([userId])
   @@map("subscriptions")
@@ -68,4 +71,41 @@ model StripeEvent {
   processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
 
   @@map("stripe_events")
+}
+
+model Salon {
+  id               String         @id @default(uuid()) @map("id")
+  name             String         @map("name")
+  description      String?        @map("description")
+  phone            String?        @map("phone")
+  address          String?        @map("address")
+  timezone         String         @default("UTC") @map("timezone")
+  tone             String?        @map("tone")
+  businessHours    Json?          @map("business_hours")
+  userId           String         @unique @map("user_id")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services         SalonService[]
+  subscriptions    Subscription[]
+
+  @@map("salons")
+}
+
+model SalonService {
+  id               String         @id @default(uuid()) @map("id")
+  name             String         @map("name")
+  description      String?        @map("description")
+  price            Decimal        @map("price") @db.Decimal(10, 2)
+  durationMinutes  Int            @map("duration_minutes")
+  isActive         Boolean        @default(true) @map("is_active")
+  salonId          String         @map("salon_id")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  salon            Salon          @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([salonId])
+  @@map("salon_services")
 }

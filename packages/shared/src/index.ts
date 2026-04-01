@@ -35,6 +35,23 @@ export type {
 
 export type { PaymentMethodInfo } from './types/api-contracts.js';
 
+export {
+  SalonServiceSchema,
+  SalonSchema,
+  CreateSalonRequestSchema,
+  UpdateSalonRequestSchema,
+  CreateSalonServiceRequestSchema,
+  UpdateSalonServiceRequestSchema,
+} from './schemas/salon.js';
+export type {
+  SalonService,
+  Salon,
+  CreateSalonRequest,
+  UpdateSalonRequest,
+  CreateSalonServiceRequest,
+  UpdateSalonServiceRequest,
+} from './schemas/salon.js';
+
 export { ErrorCodes } from './errors/codes.js';
 
 export const SHARED_VERSION = '1.0.0' as const;
