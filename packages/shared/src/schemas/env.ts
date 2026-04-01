@@ -38,6 +38,9 @@ export const ApiEnvSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().optional(),
 
+  // Anthropic (AI Conversation Engine)
+  ANTHROPIC_API_KEY: z.string().optional(),
+
   // Server
   PORT: z
     .string()

@@ -89,6 +89,7 @@ model Salon {
   user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   services         SalonService[]
   subscriptions    Subscription[]
+  conversations    Conversation[]
 
   @@map("salons")
 }
@@ -108,4 +109,63 @@ model SalonService {
 
   @@index([salonId])
   @@map("salon_services")
+}
+
+enum ConversationChannel {
+  INSTAGRAM
+  @@map("conversation_channel")
+}
+
+enum ConversationStatus {
+  ACTIVE
+  HANDOFF
+  CLOSED
+  @@map("conversation_status")
+}
+
+enum ConversationAssignedTo {
+  AI
+  HUMAN
+  @@map("conversation_assigned_to")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  @@map("message_role")
+}
+
+model Conversation {
+  id               String                 @id @default(uuid()) @map("id")
+  salonId          String                 @map("salon_id")
+  externalUserId   String                 @map("external_user_id")
+  externalUserName String?                @map("external_user_name")
+  channel          ConversationChannel    @map("channel")
+  status           ConversationStatus     @default(ACTIVE) @map("status")
+  assignedTo       ConversationAssignedTo @default(AI) @map("assigned_to")
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  salon            Salon                  @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  messages         Message[]
+
+  @@index([salonId])
+  @@index([salonId, externalUserId, channel])
+  @@map("conversations")
+}
+
+model Message {
+  id                String      @id @default(uuid()) @map("id")
+  conversationId    String      @map("conversation_id")
+  content           String      @map("content")
+  role              MessageRole @map("role")
+  externalMessageId String?     @unique @map("external_message_id")
+  metadata          Json?       @map("metadata")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("messages")
 }

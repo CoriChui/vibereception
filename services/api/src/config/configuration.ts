@@ -51,6 +51,9 @@ export interface AppConfig {
     apiKey: string;
     fromEmail: string;
   };
+  anthropic: {
+    apiKey: string;
+  };
   googleAds: {
     customerId: string;
     conversionActionId: string;
@@ -97,6 +100,9 @@ export const configuration = (): AppConfig => {
     resend: {
       apiKey: env.RESEND_API_KEY ?? '',
       fromEmail: env.RESEND_FROM_EMAIL ?? 'noreply@example.com',
+    },
+    anthropic: {
+      apiKey: env.ANTHROPIC_API_KEY ?? '',
     },
     googleAds: {
       customerId: env.GOOGLE_ADS_CUSTOMER_ID ?? '',
