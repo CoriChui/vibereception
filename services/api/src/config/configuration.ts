@@ -54,6 +54,11 @@ export interface AppConfig {
   anthropic: {
     apiKey: string;
   };
+  instagram: {
+    appId: string;
+    appSecret: string;
+    verifyToken: string;
+  };
   googleAds: {
     customerId: string;
     conversionActionId: string;
@@ -103,6 +108,11 @@ export const configuration = (): AppConfig => {
     },
     anthropic: {
       apiKey: env.ANTHROPIC_API_KEY ?? '',
+    },
+    instagram: {
+      appId: env.INSTAGRAM_APP_ID ?? '',
+      appSecret: env.INSTAGRAM_APP_SECRET ?? '',
+      verifyToken: env.INSTAGRAM_VERIFY_TOKEN ?? '',
     },
     googleAds: {
       customerId: env.GOOGLE_ADS_CUSTOMER_ID ?? '',
