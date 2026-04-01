@@ -58,6 +58,7 @@ export interface AppConfig {
     appId: string;
     appSecret: string;
     verifyToken: string;
+    callbackUrl: string;
   };
   googleAds: {
     customerId: string;
@@ -113,6 +114,7 @@ export const configuration = (): AppConfig => {
       appId: env.INSTAGRAM_APP_ID ?? '',
       appSecret: env.INSTAGRAM_APP_SECRET ?? '',
       verifyToken: env.INSTAGRAM_VERIFY_TOKEN ?? '',
+      callbackUrl: env.INSTAGRAM_CALLBACK_URL ?? '',
     },
     googleAds: {
       customerId: env.GOOGLE_ADS_CUSTOMER_ID ?? '',
