@@ -52,6 +52,16 @@ export type {
   UpdateSalonServiceRequest,
 } from './schemas/salon.js';
 
+export {
+  ConversationChannel,
+  ConversationStatus,
+  ConversationAssignedTo,
+  MessageRole,
+  MessageSchema,
+  ConversationSchema,
+} from './schemas/conversation.js';
+export type { Conversation, Message } from './schemas/conversation.js';
+
 export { ErrorCodes } from './errors/codes.js';
 
 export const SHARED_VERSION = '1.0.0' as const;
