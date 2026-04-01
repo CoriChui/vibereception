@@ -41,6 +41,11 @@ export const ApiEnvSchema = z.object({
   // Anthropic (AI Conversation Engine)
   ANTHROPIC_API_KEY: z.string().optional(),
 
+  // Instagram (Meta Graph API)
+  INSTAGRAM_APP_ID: z.string().optional(),
+  INSTAGRAM_APP_SECRET: z.string().optional(),
+  INSTAGRAM_VERIFY_TOKEN: z.string().optional(),
+
   // Server
   PORT: z
     .string()
