@@ -92,6 +92,7 @@ model Salon {
   conversations         Conversation[]
   instagramConnection   InstagramConnection?
   calendlyConnection    CalendlyConnection?
+  leads                 Lead[]
 
   @@map("salons")
 }
@@ -116,6 +117,15 @@ model SalonService {
 enum ConversationChannel {
   INSTAGRAM
   @@map("conversation_channel")
+}
+
+enum LeadStatus {
+  NEW      @map("new")
+  ENGAGED  @map("engaged")
+  BOOKED   @map("booked")
+  LOST     @map("lost")
+
+  @@map("lead_status")
 }
 
 enum ConversationStatus {
@@ -155,6 +165,25 @@ model Conversation {
   @@index([salonId])
   @@index([salonId, externalUserId, channel])
   @@map("conversations")
+}
+
+model Lead {
+  id               String              @id @default(uuid()) @map("id")
+  salonId          String              @map("salon_id")
+  externalUserId   String              @map("external_user_id")
+  externalUserName String?             @map("external_user_name")
+  channel          ConversationChannel @map("channel")
+  status           LeadStatus          @default(NEW) @map("status")
+  firstContactAt   DateTime            @default(now()) @map("first_contact_at") @db.Timestamptz
+  lastContactAt    DateTime            @default(now()) @map("last_contact_at") @db.Timestamptz
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  salon            Salon               @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@unique([salonId, externalUserId, channel])
+  @@index([salonId, status])
+  @@map("leads")
 }
 
 model Message {
