@@ -24,6 +24,7 @@ import {
 } from 'class-validator';
 import { ErrorCodes } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../../common/guards/subscription.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { SalonService } from './salon.service.js';
@@ -156,7 +157,7 @@ class UpdateSalonServiceDto {
 
 @ApiTags('salon')
 @Controller('salon')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, SubscriptionGuard)
 @ApiBearerAuth()
 export class SalonController {
   constructor(private readonly salonService: SalonService) {}

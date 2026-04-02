@@ -14,6 +14,7 @@ import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ErrorCodes, LeadStatus } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../../common/guards/subscription.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -45,7 +46,7 @@ class UpdateLeadStatusDto {
 
 @ApiTags('leads')
 @Controller('salons/:salonId/leads')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, SubscriptionGuard)
 @ApiBearerAuth()
 export class LeadController {
   constructor(

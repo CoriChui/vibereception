@@ -17,6 +17,7 @@ import { ConversationChannel } from '@prisma/client';
 import type { Response } from 'express';
 import { ErrorCodes } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../../common/guards/subscription.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -52,7 +53,7 @@ export class InstagramController {
   ) {}
 
   @Get('auth-url')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, SubscriptionGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get Instagram OAuth URL for the current user salon' })
   async getAuthUrl(@CurrentUser() user: User) {
@@ -67,7 +68,7 @@ export class InstagramController {
   }
 
   @Get('status')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, SubscriptionGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get Instagram connection status for the current user salon' })
   async getStatus(@CurrentUser() user: User) {
@@ -82,7 +83,7 @@ export class InstagramController {
   }
 
   @Delete('disconnect')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, SubscriptionGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Disconnect Instagram for the current user salon' })
   async disconnect(@CurrentUser() user: User) {

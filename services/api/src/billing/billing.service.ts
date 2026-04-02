@@ -289,12 +289,8 @@ export class BillingService {
           (subscription.items.data[0]?.current_period_start ?? 0) * 1000,
         ),
         currentPeriodEnd: new Date((subscription.items.data[0]?.current_period_end ?? 0) * 1000),
-        trialStart: subscription.trial_start
-          ? new Date(subscription.trial_start * 1000)
-          : null,
-        trialEnd: subscription.trial_end
-          ? new Date(subscription.trial_end * 1000)
-          : null,
+        trialStart: subscription.trial_start ? new Date(subscription.trial_start * 1000) : null,
+        trialEnd: subscription.trial_end ? new Date(subscription.trial_end * 1000) : null,
       },
     });
   }
