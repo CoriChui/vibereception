@@ -120,16 +120,13 @@ export class CalendlyService {
     const userData = (await userRes.json()) as CalendlyUserResponse;
     const calendlyUserUri = userData.resource.uri;
     const calendlyUserId = calendlyUserUri.split('/').pop() ?? calendlyUserUri;
-    const calendlyUsername = userData.resource.slug ?? null;
     const organizationUri = userData.resource.current_organization;
     const calendlyOrganizationId = organizationUri.split('/').pop() ?? organizationUri;
 
     // Encrypt tokens at rest
     const encryptedAccessToken = encrypt(tokenData.access_token, encryptionKey);
     const encryptedRefreshToken = encrypt(tokenData.refresh_token, encryptionKey);
-    const tokenExpiresAt = new Date(
-      (tokenData.created_at + tokenData.expires_in) * 1000,
-    );
+    const tokenExpiresAt = new Date((tokenData.created_at + tokenData.expires_in) * 1000);
 
     const connection = await this.prisma.calendlyConnection.upsert({
       where: { salonId },
@@ -298,9 +295,7 @@ export class CalendlyService {
     const tokenData = (await tokenRes.json()) as CalendlyTokenResponse;
     const encryptedAccessToken = encrypt(tokenData.access_token, encryptionKey);
     const encryptedRefreshToken = encrypt(tokenData.refresh_token, encryptionKey);
-    const tokenExpiresAt = new Date(
-      (tokenData.created_at + tokenData.expires_in) * 1000,
-    );
+    const tokenExpiresAt = new Date((tokenData.created_at + tokenData.expires_in) * 1000);
 
     return this.prisma.calendlyConnection.update({
       where: { salonId: connection.salonId },
