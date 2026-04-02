@@ -56,3 +56,21 @@ export const ConversationSchema = z.object({
 });
 
 export type Conversation = z.infer<typeof ConversationSchema>;
+
+export const HandoffRequestSchema = z.object({
+  reason: z.string().min(1),
+});
+
+export type HandoffRequest = z.infer<typeof HandoffRequestSchema>;
+
+export const ManualReplyRequestSchema = z.object({
+  content: z.string().min(1),
+});
+
+export type ManualReplyRequest = z.infer<typeof ManualReplyRequestSchema>;
+
+export const ResolveHandoffRequestSchema = z.object({
+  action: z.enum(['return_to_ai', 'close']),
+});
+
+export type ResolveHandoffRequest = z.infer<typeof ResolveHandoffRequestSchema>;
