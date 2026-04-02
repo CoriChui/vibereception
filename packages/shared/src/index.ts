@@ -68,11 +68,7 @@ export type { InstagramConnection } from './schemas/instagram.js';
 export { CalendlyConnectionSchema } from './schemas/calendly.js';
 export type { CalendlyConnection } from './schemas/calendly.js';
 
-export {
-  LeadStatus,
-  LeadSchema,
-  UpdateLeadRequestSchema,
-} from './schemas/lead.js';
+export { LeadStatus, LeadSchema, UpdateLeadRequestSchema } from './schemas/lead.js';
 export type { Lead, UpdateLeadRequest } from './schemas/lead.js';
 
 export { ErrorCodes } from './errors/codes.js';

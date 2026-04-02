@@ -4,7 +4,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConversationChannel, ConversationStatus, LeadStatus, MessageRole, Prisma } from '@prisma/client';
+import {
+  ConversationChannel,
+  ConversationStatus,
+  LeadStatus,
+  MessageRole,
+  Prisma,
+} from '@prisma/client';
 import { ErrorCodes, LeadStatus as LeadStatusEnum } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CalendlyService } from '../calendly/calendly.service.js';
