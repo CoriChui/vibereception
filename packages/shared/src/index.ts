@@ -11,7 +11,10 @@ export type { PaginationMeta, ApiResponse, ApiErrorItem, ApiError } from './sche
 
 export { UserRole } from './types/enums.js';
 
-export type { User, Subscription } from './types/models.js';
+export type { User } from './types/models.js';
+
+export { SubscriptionSchema } from './schemas/subscription.js';
+export type { Subscription } from './schemas/subscription.js';
 
 export type { JwtPayload, AuthUser, AuthUserSubscription } from './types/auth.js';
 

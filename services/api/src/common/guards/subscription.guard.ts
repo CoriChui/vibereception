@@ -32,6 +32,21 @@ export class SubscriptionGuard implements CanActivate {
       });
     }
 
+    if (
+      subscription.status === 'trialing' &&
+      subscription.trialEnd !== null &&
+      subscription.trialEnd < new Date()
+    ) {
+      throw new ForbiddenException({
+        errors: [
+          {
+            code: ErrorCodes.BILLING.SUBSCRIPTION_REQUIRED,
+            message: 'Your trial has expired. Please upgrade to continue.',
+          },
+        ],
+      });
+    }
+
     return true;
   }
 }
