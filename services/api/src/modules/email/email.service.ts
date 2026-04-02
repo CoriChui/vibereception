@@ -102,4 +102,105 @@ export class EmailService {
       this.logger.error('Failed to send password reset email', error);
     }
   }
+
+  /** Send a handoff notification email when a conversation needs human attention. */
+  async sendHandoffNotificationEmail(
+    to: string,
+    salonName: string,
+    customerName: string | null,
+    reason: string,
+    conversationId: string,
+  ): Promise<void> {
+    const frontendUrl = this.configService.get('frontendUrl', { infer: true });
+    const conversationUrl = `${frontendUrl}/conversations/${conversationId}`;
+
+    if (!this.resend) {
+      this.logger.warn(
+        `RESEND_API_KEY not configured — handoff notification email not sent. Conversation URL: ${conversationUrl}`,
+      );
+      return;
+    }
+
+    const customerLabel = customerName ?? 'A customer';
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; background-color: #0c0e14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #0c0e14; min-height: 100vh;">
+    <tr>
+      <td align="center" style="padding: 48px 16px;">
+        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width: 480px; width: 100%;">
+          <!-- Logo -->
+          <tr>
+            <td align="center" style="padding-bottom: 32px;">
+              <img src="${frontendUrl}/logo.png" alt="Receptionist" width="40" height="40" style="display: block;" />
+            </td>
+          </tr>
+          <!-- Card -->
+          <tr>
+            <td style="background-color: #121520; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 40px 32px;">
+              <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #e8ecf4;">
+                Conversation Needs Attention
+              </h1>
+              <p style="margin: 0 0 28px; font-size: 15px; line-height: 1.6; color: #8491a5;">
+                ${customerLabel} at <strong style="color: #c4cad6;">${salonName}</strong> requires human assistance and could not be handled automatically.
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 28px; background-color: #0c0e14; border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 16px;">
+                <tr>
+                  <td>
+                    <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #5a6478;">Reason</p>
+                    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #c4cad6;">${reason}</p>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 28px;">
+                <tr>
+                  <td style="border-radius: 8px; background-color: #3B82F6;">
+                    <a href="${conversationUrl}" target="_blank" style="display: inline-block; padding: 12px 28px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none;">
+                      View Conversation
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <div style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 20px;">
+                <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #3e4555;">
+                  If the button doesn't work, copy and paste this URL into your browser:
+                </p>
+                <p style="margin: 4px 0 0; font-size: 12px; line-height: 1.5; word-break: break-all;">
+                  <a href="${conversationUrl}" style="color: #3B82F6; text-decoration: none;">${conversationUrl}</a>
+                </p>
+              </div>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding-top: 24px;">
+              <p style="margin: 0; font-size: 12px; color: #3e4555;">
+                &copy; ${new Date().getFullYear()} Receptionist &mdash; AI Bot Deployment Platform
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+
+    try {
+      await this.resend.emails.send({
+        from: `Receptionist <${this.fromEmail}>`,
+        to,
+        subject: `[Receptionist] Conversation needs attention — ${salonName}`,
+        html,
+      });
+    } catch (error) {
+      this.logger.error('Failed to send handoff notification email', error);
+    }
+  }
 }

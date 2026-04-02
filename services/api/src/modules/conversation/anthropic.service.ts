@@ -49,6 +49,21 @@ export const CALENDLY_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+export const HANDOFF_TOOLS: Anthropic.Tool[] = [
+  {
+    name: 'request_handoff',
+    description:
+      'Escalate this conversation to a human staff member. Use when the customer needs human assistance.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        reason: { type: 'string', description: 'Brief reason for the handoff' },
+      },
+      required: ['reason'],
+    },
+  },
+];
+
 const MAX_TOOL_ITERATIONS = 5;
 
 @Injectable()
@@ -102,6 +117,17 @@ export class AnthropicService {
         'You can check availability and create booking links using the available tools. When a customer wants to book, first check availability, then create a booking link.',
       );
     }
+
+    lines.push(
+      '',
+      'Human handoff guidelines:',
+      '- Use the request_handoff tool when you detect any of the following:',
+      '  * Customer complaints or expressions of dissatisfaction',
+      '  * Complex requests beyond your knowledge (pricing negotiations, refund requests, custom packages)',
+      '  * An explicit customer request to speak with a human or staff member',
+      '  * Sensitive topics such as health concerns or allergic reactions',
+      '- When you determine a handoff is needed, use the request_handoff tool with a brief reason. Do NOT send a holding message yourself — the system will handle that automatically.',
+    );
 
     return lines.join('\n');
   }
