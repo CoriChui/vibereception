@@ -21,6 +21,36 @@ interface ConversationMessage {
   content: string;
 }
 
+export const CALENDLY_TOOLS: Anthropic.Tool[] = [
+  {
+    name: 'check_availability',
+    description:
+      'Check the salon calendar availability for a date range. Use when a customer asks about available appointment times.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        start_time: { type: 'string', description: 'ISO 8601 start datetime' },
+        end_time: { type: 'string', description: 'ISO 8601 end datetime' },
+      },
+      required: ['start_time', 'end_time'],
+    },
+  },
+  {
+    name: 'create_booking_link',
+    description:
+      'Create a one-time booking link for a customer. Use when a customer wants to book an appointment.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        event_type_uri: { type: 'string', description: 'The Calendly event type URI' },
+      },
+      required: ['event_type_uri'],
+    },
+  },
+];
+
+const MAX_TOOL_ITERATIONS = 5;
+
 @Injectable()
 export class AnthropicService {
   private readonly client: Anthropic | null;
@@ -34,7 +64,7 @@ export class AnthropicService {
     }
   }
 
-  buildSystemPrompt(salon: SalonContext): string {
+  buildSystemPrompt(salon: SalonContext, options?: { hasCalendly?: boolean }): string {
     const lines: string[] = [`You are a helpful, friendly AI receptionist for "${salon.name}".`];
 
     if (salon.description) {
@@ -66,31 +96,94 @@ export class AnthropicService {
       '- Never make up information about services or pricing not listed above.',
     );
 
+    if (options?.hasCalendly) {
+      lines.push(
+        '',
+        'You can check availability and create booking links using the available tools. When a customer wants to book, first check availability, then create a booking link.',
+      );
+    }
+
     return lines.join('\n');
   }
 
-  async generateResponse(systemPrompt: string, messages: ConversationMessage[]): Promise<string> {
+  async generateResponse(
+    systemPrompt: string,
+    messages: ConversationMessage[],
+    options?: {
+      tools?: Anthropic.Tool[];
+      onToolCall?: (name: string, input: Record<string, unknown>) => Promise<string>;
+    },
+  ): Promise<string> {
     if (!this.client) {
       throw new Error('Anthropic client not configured');
     }
 
     this.logger.debug(`Generating response with ${messages.length} messages in history`);
 
-    const response = await this.client.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 1024,
-      system: systemPrompt,
-      messages: messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-    });
+    const anthropicMessages: Anthropic.MessageParam[] = messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
 
-    const textBlock = response.content.find((block) => block.type === 'text');
-    if (!textBlock || textBlock.type !== 'text') {
-      throw new Error('No text content in Anthropic response');
+    const tools = options?.tools;
+    const onToolCall = options?.onToolCall;
+
+    let iterations = 0;
+
+    while (iterations < MAX_TOOL_ITERATIONS) {
+      iterations++;
+
+      const response = await this.client.messages.create({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        system: systemPrompt,
+        messages: anthropicMessages,
+        ...(tools && tools.length > 0 ? { tools } : {}),
+      });
+
+      if (response.stop_reason === 'tool_use' && onToolCall) {
+        const toolUseBlock = response.content.find(
+          (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
+        );
+
+        if (!toolUseBlock) {
+          throw new Error('stop_reason is tool_use but no tool_use block found');
+        }
+
+        this.logger.debug(`Tool call: ${toolUseBlock.name}`);
+
+        const toolResult = await onToolCall(
+          toolUseBlock.name,
+          toolUseBlock.input as Record<string, unknown>,
+        );
+
+        // Append assistant turn (with tool_use) and the tool result turn
+        anthropicMessages.push({ role: 'assistant', content: response.content });
+        anthropicMessages.push({
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: toolUseBlock.id,
+              content: toolResult,
+            },
+          ],
+        });
+
+        continue;
+      }
+
+      // end_turn or no tools — extract and return text
+      const textBlock = response.content.find(
+        (block): block is Anthropic.TextBlock => block.type === 'text',
+      );
+      if (!textBlock) {
+        throw new Error('No text content in Anthropic response');
+      }
+
+      return textBlock.text;
     }
 
-    return textBlock.text;
+    throw new Error(`Tool-use loop exceeded max iterations (${MAX_TOOL_ITERATIONS})`);
   }
 }

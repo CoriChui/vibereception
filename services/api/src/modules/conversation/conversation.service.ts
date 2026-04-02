@@ -7,7 +7,8 @@ import {
 import { ConversationChannel, ConversationStatus, MessageRole, Prisma } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AnthropicService } from './anthropic.service.js';
+import { CalendlyService } from '../calendly/calendly.service.js';
+import { AnthropicService, CALENDLY_TOOLS } from './anthropic.service.js';
 
 const conversationWithMessagesInclude = {
   messages: {
@@ -48,6 +49,7 @@ export class ConversationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly anthropic: AnthropicService,
+    private readonly calendlyService: CalendlyService,
   ) {}
 
   async processInboundMessage(
@@ -92,21 +94,30 @@ export class ConversationService {
       orderBy: { createdAt: 'asc' },
     });
 
-    // 5. Build system prompt
-    const systemPrompt = this.anthropic.buildSystemPrompt({
-      name: salon.name,
-      description: salon.description,
-      tone: salon.tone,
-      businessHours: salon.businessHours,
-      services: salon.services.map((svc) => ({
-        name: svc.name,
-        description: svc.description,
-        price: svc.price.toString(),
-        durationMinutes: svc.durationMinutes,
-      })),
+    // 5. Check if salon has a Calendly connection
+    const calendlyConnection = await this.prisma.calendlyConnection.findUnique({
+      where: { salonId },
     });
+    const hasCalendly = calendlyConnection !== null;
 
-    // 6. Filter history to user/assistant messages only and map to AnthropicService format
+    // 6. Build system prompt
+    const systemPrompt = this.anthropic.buildSystemPrompt(
+      {
+        name: salon.name,
+        description: salon.description,
+        tone: salon.tone,
+        businessHours: salon.businessHours,
+        services: salon.services.map((svc) => ({
+          name: svc.name,
+          description: svc.description,
+          price: svc.price.toString(),
+          durationMinutes: svc.durationMinutes,
+        })),
+      },
+      { hasCalendly },
+    );
+
+    // 7. Filter history to user/assistant messages only and map to AnthropicService format
     const llmMessages = history
       .filter((msg) => msg.role === MessageRole.USER || msg.role === MessageRole.ASSISTANT)
       .map((msg) => ({
@@ -114,10 +125,33 @@ export class ConversationService {
         content: msg.content,
       }));
 
-    // 7. Call AnthropicService.generateResponse
+    // 8. Build tool call handler when Calendly is connected
+    const onToolCall = hasCalendly
+      ? async (name: string, input: Record<string, unknown>): Promise<string> => {
+          if (name === 'check_availability') {
+            const result = await this.calendlyService.checkAvailability(
+              salonId,
+              input.start_time as string,
+              input.end_time as string,
+            );
+            return JSON.stringify(result);
+          }
+          if (name === 'create_booking_link') {
+            const result = await this.calendlyService.createBooking(salonId, {
+              eventTypeUri: input.event_type_uri as string,
+            });
+            return JSON.stringify(result);
+          }
+          return JSON.stringify({ error: 'Unknown tool' });
+        }
+      : undefined;
+
+    // 9. Call AnthropicService.generateResponse
     let assistantContent: string;
     try {
-      assistantContent = await this.anthropic.generateResponse(systemPrompt, llmMessages);
+      assistantContent = await this.anthropic.generateResponse(systemPrompt, llmMessages, {
+        ...(hasCalendly ? { tools: CALENDLY_TOOLS, onToolCall } : {}),
+      });
     } catch (err) {
       this.logger.error('AI generation failed', err);
       throw new InternalServerErrorException({
@@ -130,7 +164,7 @@ export class ConversationService {
       });
     }
 
-    // 8. Save the assistant message
+    // 10. Save the assistant message
     const assistantMessage = await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
@@ -139,7 +173,7 @@ export class ConversationService {
       },
     });
 
-    // 9. Return result
+    // 11. Return result
     return {
       conversationId: conversation.id,
       userMessageId: userMessage.id,
