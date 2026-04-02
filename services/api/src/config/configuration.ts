@@ -68,6 +68,11 @@ export interface AppConfig {
     clientId: string;
     clientSecret: string;
   };
+  calendly: {
+    clientId: string;
+    clientSecret: string;
+    webhookSigningKey: string;
+  };
 }
 
 export const configuration = (): AppConfig => {
@@ -123,6 +128,11 @@ export const configuration = (): AppConfig => {
       refreshToken: env.GOOGLE_ADS_REFRESH_TOKEN ?? '',
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
+    calendly: {
+      clientId: env.CALENDLY_CLIENT_ID ?? '',
+      clientSecret: env.CALENDLY_CLIENT_SECRET ?? '',
+      webhookSigningKey: env.CALENDLY_WEBHOOK_SIGNING_KEY ?? '',
     },
   };
 };

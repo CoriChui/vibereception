@@ -91,6 +91,7 @@ model Salon {
   subscriptions         Subscription[]
   conversations         Conversation[]
   instagramConnection   InstagramConnection?
+  calendlyConnection    CalendlyConnection?
 
   @@map("salons")
 }
@@ -169,6 +170,23 @@ model Message {
 
   @@index([conversationId])
   @@map("messages")
+}
+
+model CalendlyConnection {
+  id                       String    @id @default(uuid()) @map("id")
+  salonId                  String    @unique @map("salon_id")
+  calendlyUserId           String    @map("calendly_user_id")
+  calendlyOrganizationId   String    @map("calendly_organization_id")
+  encryptedAccessToken     String    @map("encrypted_access_token")
+  encryptedRefreshToken    String    @map("encrypted_refresh_token")
+  tokenExpiresAt           DateTime? @map("token_expires_at") @db.Timestamptz
+  connectedAt              DateTime  @default(now()) @map("connected_at") @db.Timestamptz
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  salon                    Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([calendlyUserId])
+  @@map("calendly_connections")
 }
 
 model InstagramConnection {
