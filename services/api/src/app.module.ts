@@ -9,6 +9,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { SalonModule } from './modules/salon/salon.module.js';
 import { ConversationModule } from './modules/conversation/conversation.module.js';
 import { InstagramModule } from './modules/instagram/instagram.module.js';
+import { CalendlyModule } from './modules/calendly/calendly.module.js';
 import { configuration } from './config/configuration.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { configuration } from './config/configuration.js';
     SalonModule,
     ConversationModule,
     InstagramModule,
+    CalendlyModule,
   ],
 })
 export class AppModule {}
