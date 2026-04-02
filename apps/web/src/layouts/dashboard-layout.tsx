@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutDashboard, MessageSquare, Users, Menu, LogOut } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, Users, Settings, Menu, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { label: 'Overview', to: '/dashboard', icon: LayoutDashboard, end: true },
   { label: 'Conversations', to: '/dashboard/conversations', icon: MessageSquare, end: false },
   { label: 'Leads', to: '/dashboard/leads', icon: Users, end: false },
+  { label: 'Settings', to: '/dashboard/settings', icon: Settings, end: false },
 ] as const;
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {

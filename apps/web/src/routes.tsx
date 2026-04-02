@@ -12,6 +12,7 @@ const OverviewPage = lazy(() => import('@/pages/dashboard/overview'));
 const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
 const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
 const LeadsPage = lazy(() => import('@/pages/dashboard/leads'));
+const SettingsPage = lazy(() => import('@/pages/dashboard/settings'));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -105,6 +106,14 @@ export function AppRoutes() {
             element={
               <Suspense>
                 <LeadsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <Suspense>
+                <SettingsPage />
               </Suspense>
             }
           />
