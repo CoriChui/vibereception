@@ -6,6 +6,8 @@ import { SalonProfileStep } from '@/components/onboarding/steps/salon-profile-st
 import { ServicesStep } from '@/components/onboarding/steps/services-step';
 import { InstagramStep } from '@/components/onboarding/steps/instagram-step';
 import { CalendlyStep } from '@/components/onboarding/steps/calendly-step';
+import { AiToneStep } from '@/components/onboarding/steps/ai-tone-step';
+import { ReviewActivateStep } from '@/components/onboarding/steps/review-activate-step';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,6 +16,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 const ONBOARDING_FLAG = 'onboarding-in-progress';
 const INSTAGRAM_STEP = 2;
 const CALENDLY_STEP = 3;
+const AI_TONE_STEP = 4;
+const REVIEW_STEP = 5;
 
 export default function OnboardingPage() {
   const { currentStep, completedSteps, goToStep, nextStep, prevStep, markCompleted, salonId } =
@@ -61,6 +65,11 @@ export default function OnboardingPage() {
 
   function handleCalendlySkip() {
     markCompleted(CALENDLY_STEP);
+    nextStep();
+  }
+
+  function handleAiToneCompleted() {
+    markCompleted(AI_TONE_STEP);
     nextStep();
   }
 
@@ -133,6 +142,12 @@ export default function OnboardingPage() {
             </CardContent>
           </Card>
         );
+
+      case AI_TONE_STEP:
+        return <AiToneStep onNext={handleAiToneCompleted} onBack={prevStep} />;
+
+      case REVIEW_STEP:
+        return <ReviewActivateStep onBack={prevStep} />;
 
       default:
         return (
