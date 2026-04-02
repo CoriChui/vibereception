@@ -4,10 +4,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConversationChannel, ConversationStatus, MessageRole, Prisma } from '@prisma/client';
-import { ErrorCodes } from '@receptionist/shared';
+import { ConversationChannel, ConversationStatus, LeadStatus, MessageRole, Prisma } from '@prisma/client';
+import { ErrorCodes, LeadStatus as LeadStatusEnum } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CalendlyService } from '../calendly/calendly.service.js';
+import { LeadService } from '../lead/lead.service.js';
 import { AnthropicService, CALENDLY_TOOLS } from './anthropic.service.js';
 
 const conversationWithMessagesInclude = {
@@ -50,6 +51,7 @@ export class ConversationService {
     private readonly prisma: PrismaService,
     private readonly anthropic: AnthropicService,
     private readonly calendlyService: CalendlyService,
+    private readonly leadService: LeadService,
   ) {}
 
   async processInboundMessage(
@@ -78,7 +80,20 @@ export class ConversationService {
       channel,
     );
 
-    // 3. Save the user message
+    // 3. Auto-create or update lead (errors must not break conversation)
+    let lead: Awaited<ReturnType<LeadService['findOrCreateLead']>> | null = null;
+    try {
+      lead = await this.leadService.findOrCreateLead({
+        salonId,
+        externalUserId,
+        externalUserName,
+        channel,
+      });
+    } catch (err) {
+      this.logger.error('Failed to find or create lead', err);
+    }
+
+    // 4. Save the user message
     const userMessage = await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
@@ -173,7 +188,17 @@ export class ConversationService {
       },
     });
 
-    // 11. Return result
+    // 11. Update lead engagement after AI response (errors must not break conversation)
+    try {
+      await this.leadService.touchLead(salonId, externalUserId, channel);
+      if (lead !== null && lead.status === LeadStatus.NEW) {
+        await this.leadService.updateLeadStatus(lead.id, salonId, LeadStatusEnum.ENGAGED);
+      }
+    } catch (err) {
+      this.logger.error('Failed to update lead engagement', err);
+    }
+
+    // 12. Return result
     return {
       conversationId: conversation.id,
       userMessageId: userMessage.id,
