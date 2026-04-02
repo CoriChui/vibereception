@@ -198,7 +198,10 @@ export class ConversationService {
         } catch (err) {
           this.logger.error('triggerHandoff failed during tool call', err);
         }
-        return JSON.stringify({ success: true, message: 'Handoff triggered. Staff will follow up.' });
+        return JSON.stringify({
+          success: true,
+          message: 'Handoff triggered. Staff will follow up.',
+        });
       }
 
       if (name === 'check_availability') {
@@ -278,7 +281,11 @@ export class ConversationService {
     };
   }
 
-  async triggerHandoff(conversationId: string, salonId: string, reason: string): Promise<ConversationWithMessages> {
+  async triggerHandoff(
+    conversationId: string,
+    salonId: string,
+    reason: string,
+  ): Promise<ConversationWithMessages> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
     });
@@ -330,10 +337,13 @@ export class ConversationService {
       await this.instagramService.sendMessage(
         salonId,
         conversation.externalUserId,
-        "Thanks for your patience! A team member will be with you shortly.",
+        'Thanks for your patience! A team member will be with you shortly.',
       );
     } catch (err) {
-      this.logger.error(`triggerHandoff: failed to send holding DM for conversation ${conversationId}`, err);
+      this.logger.error(
+        `triggerHandoff: failed to send holding DM for conversation ${conversationId}`,
+        err,
+      );
     }
 
     // Load salon with user to get owner email
@@ -353,13 +363,20 @@ export class ConversationService {
         );
       }
     } catch (err) {
-      this.logger.error(`triggerHandoff: failed to send notification email for conversation ${conversationId}`, err);
+      this.logger.error(
+        `triggerHandoff: failed to send notification email for conversation ${conversationId}`,
+        err,
+      );
     }
 
     return updated;
   }
 
-  async sendManualReply(conversationId: string, salonId: string, content: string): Promise<Message> {
+  async sendManualReply(
+    conversationId: string,
+    salonId: string,
+    content: string,
+  ): Promise<Message> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
     });
@@ -399,7 +416,10 @@ export class ConversationService {
     try {
       await this.instagramService.sendMessage(salonId, conversation.externalUserId, content);
     } catch (err) {
-      this.logger.error(`sendManualReply: failed to send DM for conversation ${conversationId}`, err);
+      this.logger.error(
+        `sendManualReply: failed to send DM for conversation ${conversationId}`,
+        err,
+      );
     }
 
     return message;
