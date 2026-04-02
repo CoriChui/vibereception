@@ -47,6 +47,11 @@ export const ApiEnvSchema = z.object({
   INSTAGRAM_VERIFY_TOKEN: z.string().optional(),
   INSTAGRAM_CALLBACK_URL: z.string().optional(),
 
+  // Calendly (OAuth)
+  CALENDLY_CLIENT_ID: z.string().optional(),
+  CALENDLY_CLIENT_SECRET: z.string().optional(),
+  CALENDLY_WEBHOOK_SIGNING_KEY: z.string().optional(),
+
   // Server
   PORT: z
     .string()

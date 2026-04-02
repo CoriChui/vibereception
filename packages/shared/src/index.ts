@@ -65,6 +65,9 @@ export type { Conversation, Message } from './schemas/conversation.js';
 export { InstagramConnectionSchema } from './schemas/instagram.js';
 export type { InstagramConnection } from './schemas/instagram.js';
 
+export { CalendlyConnectionSchema } from './schemas/calendly.js';
+export type { CalendlyConnection } from './schemas/calendly.js';
+
 export { ErrorCodes } from './errors/codes.js';
 
 export const SHARED_VERSION = '1.0.0' as const;
