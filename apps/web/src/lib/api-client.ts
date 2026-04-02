@@ -11,6 +11,12 @@ import type {
   UpdateSalonServiceRequest,
   InstagramConnection,
   CalendlyConnection,
+  Conversation,
+  HandoffRequest,
+  ManualReplyRequest,
+  ResolveHandoffRequest,
+  Lead,
+  UpdateLeadRequest,
 } from '@receptionist/shared';
 
 export type { PaymentMethodInfo };
@@ -253,6 +259,70 @@ export const calendlyApi = {
 
   disconnectCalendly(salonId: string): Promise<void> {
     return apiClient<void>(`/calendly/disconnect`, { method: 'POST', body: { salonId } });
+  },
+};
+
+export const conversationApi = {
+  list(
+    salonId: string,
+    params?: { status?: string; limit?: number; offset?: number },
+  ): Promise<PaginatedResponse<Conversation[]>> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const qs = query.toString();
+    return apiClientPaginated<Conversation[]>(`/salons/${salonId}/conversations${qs ? `?${qs}` : ''}`);
+  },
+
+  getById(salonId: string, conversationId: string): Promise<Conversation> {
+    return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}`);
+  },
+
+  triggerHandoff(salonId: string, conversationId: string, data: HandoffRequest): Promise<Conversation> {
+    return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/handoff`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  sendReply(salonId: string, conversationId: string, data: ManualReplyRequest): Promise<Conversation> {
+    return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/reply`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  resolve(salonId: string, conversationId: string, data: ResolveHandoffRequest): Promise<Conversation> {
+    return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/resolve`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+};
+
+export const leadApi = {
+  list(
+    salonId: string,
+    params?: { status?: string; limit?: number; offset?: number },
+  ): Promise<PaginatedResponse<Lead[]>> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const qs = query.toString();
+    return apiClientPaginated<Lead[]>(`/salons/${salonId}/leads${qs ? `?${qs}` : ''}`);
+  },
+
+  getById(salonId: string, leadId: string): Promise<Lead> {
+    return apiClient<Lead>(`/salons/${salonId}/leads/${leadId}`);
+  },
+
+  updateStatus(salonId: string, leadId: string, data: UpdateLeadRequest): Promise<Lead> {
+    return apiClient<Lead>(`/salons/${salonId}/leads/${leadId}`, {
+      method: 'PATCH',
+      body: data,
+    });
   },
 };
 

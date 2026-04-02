@@ -1,11 +1,17 @@
-import { useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import LoginPage from '@/pages/login';
 import SignupPage from '@/pages/signup';
 import ForgotPasswordPage from '@/pages/forgot-password';
 import ResetPasswordPage from '@/pages/reset-password';
 import OnboardingPage from '@/pages/onboarding';
+import DashboardLayout from '@/layouts/dashboard-layout';
 import { useAuth } from '@/lib/auth-context';
+
+const OverviewPage = lazy(() => import('@/pages/dashboard/overview'));
+const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
+const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
+const LeadsPage = lazy(() => import('@/pages/dashboard/leads'));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -62,6 +68,47 @@ export function AppRoutes() {
             </RequireAuth>
           }
         />
+        <Route
+          path="/dashboard"
+          element={
+            <RequireAuth>
+              <DashboardLayout />
+            </RequireAuth>
+          }
+        >
+          <Route
+            index
+            element={
+              <Suspense>
+                <OverviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="conversations"
+            element={
+              <Suspense>
+                <ConversationsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="conversations/:id"
+            element={
+              <Suspense>
+                <ConversationDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="leads"
+            element={
+              <Suspense>
+                <LeadsPage />
+              </Suspense>
+            }
+          />
+        </Route>
       </Routes>
     </FadeOnNavigate>
   );
