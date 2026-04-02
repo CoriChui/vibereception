@@ -1,21 +1,28 @@
 import {
+  BadRequestException,
+  forwardRef,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ConversationAssignedTo,
   ConversationChannel,
   ConversationStatus,
   LeadStatus,
+  Message,
   MessageRole,
   Prisma,
 } from '@prisma/client';
 import { ErrorCodes, LeadStatus as LeadStatusEnum } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CalendlyService } from '../calendly/calendly.service.js';
+import { EmailService } from '../email/email.service.js';
+import { InstagramService } from '../instagram/instagram.service.js';
 import { LeadService } from '../lead/lead.service.js';
-import { AnthropicService, CALENDLY_TOOLS } from './anthropic.service.js';
+import { AnthropicService, CALENDLY_TOOLS, HANDOFF_TOOLS } from './anthropic.service.js';
 
 const conversationWithMessagesInclude = {
   messages: {
@@ -45,8 +52,20 @@ interface ProcessInboundMessageParams {
 interface ProcessInboundMessageResult {
   conversationId: string;
   userMessageId: string;
-  assistantMessageId: string;
-  assistantContent: string;
+  assistantMessageId: string | null;
+  assistantContent: string | null;
+  handedOff?: boolean;
+}
+
+interface FindConversationsBySalonParams {
+  status?: ConversationStatus;
+  limit: number;
+  offset: number;
+}
+
+interface FindConversationsBySalonResult {
+  conversations: ConversationWithMessages[];
+  total: number;
 }
 
 @Injectable()
@@ -58,6 +77,9 @@ export class ConversationService {
     private readonly anthropic: AnthropicService,
     private readonly calendlyService: CalendlyService,
     private readonly leadService: LeadService,
+    private readonly emailService: EmailService,
+    @Inject(forwardRef(() => InstagramService))
+    private readonly instagramService: InstagramService,
   ) {}
 
   async processInboundMessage(
@@ -78,7 +100,7 @@ export class ConversationService {
       });
     }
 
-    // 2. Find existing active conversation or create new one
+    // 2. Find existing active or handoff conversation or create new one
     const conversation = await this.findOrCreateConversation(
       salonId,
       externalUserId,
@@ -109,19 +131,33 @@ export class ConversationService {
       },
     });
 
-    // 4. Load full conversation history for LLM context
+    // 4a. If conversation is in HANDOFF status, queue the message for staff and return early
+    if (conversation.status === ConversationStatus.HANDOFF) {
+      this.logger.log(
+        `Conversation ${conversation.id} is in HANDOFF — message queued for staff, skipping AI`,
+      );
+      return {
+        conversationId: conversation.id,
+        userMessageId: userMessage.id,
+        assistantMessageId: null,
+        assistantContent: null,
+        handedOff: true,
+      };
+    }
+
+    // 5. Load full conversation history for LLM context
     const history = await this.prisma.message.findMany({
       where: { conversationId: conversation.id },
       orderBy: { createdAt: 'asc' },
     });
 
-    // 5. Check if salon has a Calendly connection
+    // 6. Check if salon has a Calendly connection
     const calendlyConnection = await this.prisma.calendlyConnection.findUnique({
       where: { salonId },
     });
     const hasCalendly = calendlyConnection !== null;
 
-    // 6. Build system prompt
+    // 7. Build system prompt
     const systemPrompt = this.anthropic.buildSystemPrompt(
       {
         name: salon.name,
@@ -138,7 +174,7 @@ export class ConversationService {
       { hasCalendly },
     );
 
-    // 7. Filter history to user/assistant messages only and map to AnthropicService format
+    // 8. Filter history to user/assistant messages only and map to AnthropicService format
     const llmMessages = history
       .filter((msg) => msg.role === MessageRole.USER || msg.role === MessageRole.ASSISTANT)
       .map((msg) => ({
@@ -146,32 +182,50 @@ export class ConversationService {
         content: msg.content,
       }));
 
-    // 8. Build tool call handler when Calendly is connected
-    const onToolCall = hasCalendly
-      ? async (name: string, input: Record<string, unknown>): Promise<string> => {
-          if (name === 'check_availability') {
-            const result = await this.calendlyService.checkAvailability(
-              salonId,
-              input.start_time as string,
-              input.end_time as string,
-            );
-            return JSON.stringify(result);
-          }
-          if (name === 'create_booking_link') {
-            const result = await this.calendlyService.createBooking(salonId, {
-              eventTypeUri: input.event_type_uri as string,
-            });
-            return JSON.stringify(result);
-          }
-          return JSON.stringify({ error: 'Unknown tool' });
-        }
-      : undefined;
+    // 9. Build tools list — HANDOFF_TOOLS always included, CALENDLY_TOOLS when connected
+    const tools = hasCalendly ? [...HANDOFF_TOOLS, ...CALENDLY_TOOLS] : [...HANDOFF_TOOLS];
 
-    // 9. Call AnthropicService.generateResponse
+    // 10. Track whether a handoff was triggered during tool execution
+    let handoffTriggered = false;
+
+    // 11. Build tool call handler
+    const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
+      if (name === 'request_handoff') {
+        const reason = (input.reason as string | undefined) ?? 'No reason provided';
+        try {
+          await this.triggerHandoff(conversation.id, salonId, reason);
+          handoffTriggered = true;
+        } catch (err) {
+          this.logger.error('triggerHandoff failed during tool call', err);
+        }
+        return JSON.stringify({ success: true, message: 'Handoff triggered. Staff will follow up.' });
+      }
+
+      if (name === 'check_availability') {
+        const result = await this.calendlyService.checkAvailability(
+          salonId,
+          input.start_time as string,
+          input.end_time as string,
+        );
+        return JSON.stringify(result);
+      }
+
+      if (name === 'create_booking_link') {
+        const result = await this.calendlyService.createBooking(salonId, {
+          eventTypeUri: input.event_type_uri as string,
+        });
+        return JSON.stringify(result);
+      }
+
+      return JSON.stringify({ error: 'Unknown tool' });
+    };
+
+    // 12. Call AnthropicService.generateResponse
     let assistantContent: string;
     try {
       assistantContent = await this.anthropic.generateResponse(systemPrompt, llmMessages, {
-        ...(hasCalendly ? { tools: CALENDLY_TOOLS, onToolCall } : {}),
+        tools,
+        onToolCall,
       });
     } catch (err) {
       this.logger.error('AI generation failed', err);
@@ -185,7 +239,18 @@ export class ConversationService {
       });
     }
 
-    // 10. Save the assistant message
+    // 13. If a handoff was triggered, skip saving assistant message and return early
+    if (handoffTriggered) {
+      return {
+        conversationId: conversation.id,
+        userMessageId: userMessage.id,
+        assistantMessageId: null,
+        assistantContent: null,
+        handedOff: true,
+      };
+    }
+
+    // 14. Save the assistant message
     const assistantMessage = await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
@@ -194,7 +259,7 @@ export class ConversationService {
       },
     });
 
-    // 11. Update lead engagement after AI response (errors must not break conversation)
+    // 15. Update lead engagement after AI response (errors must not break conversation)
     try {
       await this.leadService.touchLead(salonId, externalUserId, channel);
       if (lead !== null && lead.status === LeadStatus.NEW) {
@@ -204,13 +269,206 @@ export class ConversationService {
       this.logger.error('Failed to update lead engagement', err);
     }
 
-    // 12. Return result
+    // 16. Return result
     return {
       conversationId: conversation.id,
       userMessageId: userMessage.id,
       assistantMessageId: assistantMessage.id,
       assistantContent,
     };
+  }
+
+  async triggerHandoff(conversationId: string, salonId: string, reason: string): Promise<ConversationWithMessages> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    if (conversation.salonId !== salonId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    if (conversation.status !== ConversationStatus.ACTIVE) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.CONVERSATION.ALREADY_HANDED_OFF,
+            message: 'Conversation is not in ACTIVE status',
+          },
+        ],
+      });
+    }
+
+    // Update conversation status
+    const updated = await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        status: ConversationStatus.HANDOFF,
+        assignedTo: ConversationAssignedTo.HUMAN,
+      },
+      include: conversationWithMessagesInclude,
+    });
+
+    // Save SYSTEM message recording the handoff
+    await this.prisma.message.create({
+      data: {
+        conversationId,
+        content: `Conversation handed off to staff. Reason: ${reason}`,
+        role: MessageRole.SYSTEM,
+      },
+    });
+
+    // Fire-and-forget: send holding DM to customer
+    try {
+      await this.instagramService.sendMessage(
+        salonId,
+        conversation.externalUserId,
+        "Thanks for your patience! A team member will be with you shortly.",
+      );
+    } catch (err) {
+      this.logger.error(`triggerHandoff: failed to send holding DM for conversation ${conversationId}`, err);
+    }
+
+    // Load salon with user to get owner email
+    try {
+      const salon = await this.prisma.salon.findUnique({
+        where: { id: salonId },
+        include: { user: true },
+      });
+
+      if (salon) {
+        await this.emailService.sendHandoffNotificationEmail(
+          salon.user.email,
+          salon.name,
+          conversation.externalUserName ?? null,
+          reason,
+          conversationId,
+        );
+      }
+    } catch (err) {
+      this.logger.error(`triggerHandoff: failed to send notification email for conversation ${conversationId}`, err);
+    }
+
+    return updated;
+  }
+
+  async sendManualReply(conversationId: string, salonId: string, content: string): Promise<Message> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    if (conversation.salonId !== salonId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    if (conversation.status !== ConversationStatus.HANDOFF) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.CONVERSATION.NOT_IN_HANDOFF,
+            message: 'Conversation is not in HANDOFF status',
+          },
+        ],
+      });
+    }
+
+    const message = await this.prisma.message.create({
+      data: {
+        conversationId,
+        content,
+        role: MessageRole.ASSISTANT,
+      },
+    });
+
+    // Fire-and-forget: send DM to customer
+    try {
+      await this.instagramService.sendMessage(salonId, conversation.externalUserId, content);
+    } catch (err) {
+      this.logger.error(`sendManualReply: failed to send DM for conversation ${conversationId}`, err);
+    }
+
+    return message;
+  }
+
+  async resolveHandoff(
+    conversationId: string,
+    salonId: string,
+    action: 'return_to_ai' | 'close',
+  ): Promise<ConversationWithMessages> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    if (conversation.salonId !== salonId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    if (conversation.status !== ConversationStatus.HANDOFF) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.CONVERSATION.NOT_IN_HANDOFF,
+            message: 'Conversation is not in HANDOFF status',
+          },
+        ],
+      });
+    }
+
+    let newStatus: ConversationStatus;
+    let newAssignedTo: ConversationAssignedTo;
+    let systemMessageContent: string;
+
+    if (action === 'return_to_ai') {
+      newStatus = ConversationStatus.ACTIVE;
+      newAssignedTo = ConversationAssignedTo.AI;
+      systemMessageContent = 'Conversation returned to AI';
+    } else {
+      newStatus = ConversationStatus.CLOSED;
+      newAssignedTo = ConversationAssignedTo.HUMAN;
+      systemMessageContent = 'Conversation closed by staff';
+    }
+
+    const updated = await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        status: newStatus,
+        assignedTo: newAssignedTo,
+      },
+      include: conversationWithMessagesInclude,
+    });
+
+    await this.prisma.message.create({
+      data: {
+        conversationId,
+        content: systemMessageContent,
+        role: MessageRole.SYSTEM,
+      },
+    });
+
+    return updated;
   }
 
   async findConversation(id: string): Promise<ConversationWithMessages> {
@@ -228,12 +486,52 @@ export class ConversationService {
     return conversation;
   }
 
-  async findConversationsBySalon(salonId: string): Promise<ConversationWithMessages[]> {
-    return this.prisma.conversation.findMany({
-      where: { salonId },
+  async findConversationById(id: string, salonId: string): Promise<ConversationWithMessages> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id },
       include: conversationWithMessagesInclude,
-      orderBy: { updatedAt: 'desc' },
     });
+
+    if (!conversation || conversation.salonId !== salonId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
+      });
+    }
+
+    return conversation;
+  }
+
+  async findConversationsBySalon(
+    salonId: string,
+    params?: FindConversationsBySalonParams,
+  ): Promise<FindConversationsBySalonResult | ConversationWithMessages[]> {
+    // Legacy overload: no params returns plain array (backwards compat)
+    if (!params) {
+      return this.prisma.conversation.findMany({
+        where: { salonId },
+        include: conversationWithMessagesInclude,
+        orderBy: { updatedAt: 'desc' },
+      });
+    }
+
+    const { status, limit, offset } = params;
+    const where: Prisma.ConversationWhereInput = {
+      salonId,
+      ...(status !== undefined && { status }),
+    };
+
+    const [conversations, total] = await Promise.all([
+      this.prisma.conversation.findMany({
+        where,
+        include: conversationWithMessagesInclude,
+        orderBy: { updatedAt: 'desc' },
+        take: limit,
+        skip: offset,
+      }),
+      this.prisma.conversation.count({ where }),
+    ]);
+
+    return { conversations, total };
   }
 
   private async findOrCreateConversation(
@@ -242,12 +540,13 @@ export class ConversationService {
     externalUserName: string | undefined,
     channel: ConversationChannel,
   ) {
+    // Match ACTIVE or HANDOFF conversations — don't create a new one if one is in progress
     const existing = await this.prisma.conversation.findFirst({
       where: {
         salonId,
         externalUserId,
         channel,
-        status: ConversationStatus.ACTIVE,
+        status: { in: [ConversationStatus.ACTIVE, ConversationStatus.HANDOFF] },
       },
     });
 

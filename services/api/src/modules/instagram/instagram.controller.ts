@@ -174,11 +174,15 @@ export class InstagramController {
               content: event.message!.text!,
               externalMessageId: event.message!.mid,
             });
-            await this.instagramService.sendMessage(
-              connection.salon.id,
-              event.sender!.id,
-              result.assistantContent,
-            );
+            // Skip sending DM if handoff was triggered or conversation is already in HANDOFF
+            // (the holding message is sent by triggerHandoff; staff handles replies in HANDOFF mode)
+            if (result.assistantContent !== null) {
+              await this.instagramService.sendMessage(
+                connection.salon.id,
+                event.sender!.id,
+                result.assistantContent,
+              );
+            }
           } catch (err) {
             this.logger.error('Error processing Instagram webhook event', err);
           }
