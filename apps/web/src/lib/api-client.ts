@@ -1,4 +1,17 @@
-import type { ApiError, AuthResponse, AuthUser, PaymentMethodInfo } from '@receptionist/shared';
+import type {
+  ApiError,
+  AuthResponse,
+  AuthUser,
+  PaymentMethodInfo,
+  Salon,
+  SalonService,
+  CreateSalonRequest,
+  UpdateSalonRequest,
+  CreateSalonServiceRequest,
+  UpdateSalonServiceRequest,
+  InstagramConnection,
+  CalendlyConnection,
+} from '@receptionist/shared';
 
 export type { PaymentMethodInfo };
 
@@ -175,6 +188,71 @@ export const authApi = {
       method: 'POST',
       body: { token, password },
     });
+  },
+};
+
+export const salonApi = {
+  getSalon(): Promise<Salon> {
+    return apiClient<Salon>('/salons/me');
+  },
+
+  createSalon(body: CreateSalonRequest): Promise<Salon> {
+    return apiClient<Salon>('/salons', { method: 'POST', body });
+  },
+
+  updateSalon(id: string, body: UpdateSalonRequest): Promise<Salon> {
+    return apiClient<Salon>(`/salons/${id}`, { method: 'PATCH', body });
+  },
+
+  getSalonServices(salonId: string): Promise<SalonService[]> {
+    return apiClient<SalonService[]>(`/salons/${salonId}/services`);
+  },
+
+  createSalonService(salonId: string, body: CreateSalonServiceRequest): Promise<SalonService> {
+    return apiClient<SalonService>(`/salons/${salonId}/services`, { method: 'POST', body });
+  },
+
+  updateSalonService(
+    salonId: string,
+    serviceId: string,
+    body: UpdateSalonServiceRequest,
+  ): Promise<SalonService> {
+    return apiClient<SalonService>(`/salons/${salonId}/services/${serviceId}`, {
+      method: 'PATCH',
+      body,
+    });
+  },
+
+  deleteSalonService(salonId: string, serviceId: string): Promise<void> {
+    return apiClient<void>(`/salons/${salonId}/services/${serviceId}`, { method: 'DELETE' });
+  },
+};
+
+export const instagramApi = {
+  getInstagramAuthUrl(salonId: string): Promise<{ url: string }> {
+    return apiClient<{ url: string }>(`/instagram/auth-url?salonId=${salonId}`);
+  },
+
+  getInstagramStatus(salonId: string): Promise<InstagramConnection | null> {
+    return apiClient<InstagramConnection | null>(`/instagram/status?salonId=${salonId}`);
+  },
+
+  disconnectInstagram(salonId: string): Promise<void> {
+    return apiClient<void>(`/instagram/disconnect`, { method: 'POST', body: { salonId } });
+  },
+};
+
+export const calendlyApi = {
+  getCalendlyAuthUrl(salonId: string): Promise<{ url: string }> {
+    return apiClient<{ url: string }>(`/calendly/auth-url?salonId=${salonId}`);
+  },
+
+  getCalendlyStatus(salonId: string): Promise<CalendlyConnection | null> {
+    return apiClient<CalendlyConnection | null>(`/calendly/status?salonId=${salonId}`);
+  },
+
+  disconnectCalendly(salonId: string): Promise<void> {
+    return apiClient<void>(`/calendly/disconnect`, { method: 'POST', body: { salonId } });
   },
 };
 
