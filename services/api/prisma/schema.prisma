@@ -54,7 +54,9 @@ model Subscription {
   cancelAtPeriodEnd     Boolean   @default(false) @map("cancel_at_period_end")
   cancelAt              DateTime? @map("cancel_at") @db.Timestamptz
   currentPeriodStart    DateTime @map("current_period_start") @db.Timestamptz
-  currentPeriodEnd      DateTime @map("current_period_end") @db.Timestamptz
+  currentPeriodEnd      DateTime  @map("current_period_end") @db.Timestamptz
+  trialStart            DateTime? @map("trial_start") @db.Timestamptz
+  trialEnd              DateTime? @map("trial_end")   @db.Timestamptz
   salonId               String?  @map("salon_id")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
