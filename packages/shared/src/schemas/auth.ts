@@ -12,6 +12,8 @@ export const AuthUserSubscriptionSchema = z.object({
   currentPeriodEnd: z.string(),
   cancelAt: z.string().nullable(),
   status: z.string(),
+  trialStart: z.string().nullable(),
+  trialEnd: z.string().nullable(),
 });
 
 export const AuthUserSchema = z.object({

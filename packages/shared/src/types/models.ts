@@ -17,6 +17,8 @@ export interface Subscription {
   status: string;
   currentPeriodStart: Date;
   currentPeriodEnd: Date;
+  trialStart: Date | null;
+  trialEnd: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -109,6 +109,9 @@ export class BillingService {
       success_url: `${this.frontendUrl}/dashboard?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${this.frontendUrl}/dashboard?checkout=cancelled`,
       metadata,
+      subscription_data: {
+        trial_period_days: 14,
+      },
     });
 
     if (!session.url) {
@@ -226,6 +229,12 @@ export class BillingService {
         currentPeriodEnd: new Date(
           (stripeSubscription.items.data[0]?.current_period_end ?? 0) * 1000,
         ),
+        trialStart: stripeSubscription.trial_start
+          ? new Date(stripeSubscription.trial_start * 1000)
+          : null,
+        trialEnd: stripeSubscription.trial_end
+          ? new Date(stripeSubscription.trial_end * 1000)
+          : null,
       },
     });
 
@@ -280,6 +289,12 @@ export class BillingService {
           (subscription.items.data[0]?.current_period_start ?? 0) * 1000,
         ),
         currentPeriodEnd: new Date((subscription.items.data[0]?.current_period_end ?? 0) * 1000),
+        trialStart: subscription.trial_start
+          ? new Date(subscription.trial_start * 1000)
+          : null,
+        trialEnd: subscription.trial_end
+          ? new Date(subscription.trial_end * 1000)
+          : null,
       },
     });
   }

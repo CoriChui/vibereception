@@ -11,6 +11,8 @@ export interface AuthUserSubscription {
   currentPeriodEnd: string;
   cancelAt: string | null;
   status: string;
+  trialStart: string | null;
+  trialEnd: string | null;
 }
 
 export interface AuthUser {

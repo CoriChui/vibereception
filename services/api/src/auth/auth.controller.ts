@@ -233,6 +233,8 @@ export class AuthController {
         currentPeriodEnd: s.currentPeriodEnd.toISOString(),
         cancelAt: s.cancelAt?.toISOString() ?? null,
         status: s.status,
+        trialStart: s.trialStart?.toISOString() ?? null,
+        trialEnd: s.trialEnd?.toISOString() ?? null,
       })),
     });
   }

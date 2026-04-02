@@ -15,6 +15,12 @@ export class AuthUserSubscriptionDto {
 
   @ApiProperty()
   status!: string;
+
+  @ApiPropertyOptional()
+  trialStart!: string | null;
+
+  @ApiPropertyOptional()
+  trialEnd!: string | null;
 }
 
 export class AuthUserDto {
