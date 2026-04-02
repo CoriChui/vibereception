@@ -51,6 +51,7 @@ export const ApiEnvSchema = z.object({
   CALENDLY_CLIENT_ID: z.string().optional(),
   CALENDLY_CLIENT_SECRET: z.string().optional(),
   CALENDLY_WEBHOOK_SIGNING_KEY: z.string().optional(),
+  CALENDLY_REDIRECT_URI: z.string().optional(),
 
   // Server
   PORT: z

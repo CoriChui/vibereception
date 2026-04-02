@@ -90,11 +90,23 @@ export class CalendlyController {
   @Get('callback')
   @ApiOperation({ summary: 'OAuth callback from Calendly (public)' })
   async handleCallback(
-    @Query('code') code: string,
-    @Query('state') state: string,
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') error: string | undefined,
     @Res() res: Response,
   ) {
     const frontendUrl = this.config.get('frontendUrl', { infer: true });
+
+    if (error) {
+      this.logger.warn(`Calendly OAuth denied: ${error}`);
+      return res.redirect(`${frontendUrl}/settings/calendly?error=oauth_denied`);
+    }
+
+    if (!code || !state) {
+      this.logger.warn('Calendly callback missing code or state');
+      return res.redirect(`${frontendUrl}/settings/calendly?error=oauth_failed`);
+    }
+
     try {
       await this.calendlyService.handleCallback(code, state);
       res.redirect(`${frontendUrl}/settings/calendly?connected=true`);

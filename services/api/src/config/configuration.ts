@@ -72,6 +72,7 @@ export interface AppConfig {
     clientId: string;
     clientSecret: string;
     webhookSigningKey: string;
+    redirectUri: string;
   };
 }
 
@@ -133,6 +134,7 @@ export const configuration = (): AppConfig => {
       clientId: env.CALENDLY_CLIENT_ID ?? '',
       clientSecret: env.CALENDLY_CLIENT_SECRET ?? '',
       webhookSigningKey: env.CALENDLY_WEBHOOK_SIGNING_KEY ?? '',
+      redirectUri: env.CALENDLY_REDIRECT_URI ?? '',
     },
   };
 };

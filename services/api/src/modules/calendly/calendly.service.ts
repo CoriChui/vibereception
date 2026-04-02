@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CalendlyConnection } from '@prisma/client';
+import { createHmac } from 'crypto';
 import { ErrorCodes } from '@receptionist/shared';
 import type { AppConfig } from '../../config/configuration.js';
 import { decrypt, encrypt } from '../../common/crypto.js';
@@ -54,25 +55,61 @@ export class CalendlyService {
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
+  private buildState(salonId: string, encryptionKey: string): string {
+    const timestamp = Date.now().toString();
+    const hmac = createHmac('sha256', encryptionKey)
+      .update(`${salonId}:${timestamp}`)
+      .digest('hex');
+    return `${salonId}:${timestamp}:${hmac}`;
+  }
+
+  private verifyState(state: string, encryptionKey: string): string {
+    const parts = state.split(':');
+    if (parts.length !== 3) {
+      throw new BadRequestException({
+        errors: [{ code: ErrorCodes.CALENDLY.OAUTH_FAILED, message: 'Invalid OAuth state' }],
+      });
+    }
+    const [salonId, timestamp, receivedHmac] = parts;
+    const expectedHmac = createHmac('sha256', encryptionKey)
+      .update(`${salonId}:${timestamp}`)
+      .digest('hex');
+    if (receivedHmac !== expectedHmac) {
+      throw new BadRequestException({
+        errors: [
+          { code: ErrorCodes.CALENDLY.OAUTH_FAILED, message: 'Invalid OAuth state signature' },
+        ],
+      });
+    }
+    const tenMinutes = 10 * 60 * 1000;
+    if (Date.now() - parseInt(timestamp, 10) > tenMinutes) {
+      throw new BadRequestException({
+        errors: [{ code: ErrorCodes.CALENDLY.OAUTH_FAILED, message: 'OAuth state has expired' }],
+      });
+    }
+    return salonId;
+  }
+
   getAuthUrl(salonId: string): string {
     const clientId = this.config.get('calendly.clientId', { infer: true });
-    const frontendUrl = this.config.get('frontendUrl', { infer: true });
-    const redirectUri = `${frontendUrl.replace(/\/$/, '')}/api/calendly/callback`;
+    const redirectUri = this.config.get('calendly.redirectUri', { infer: true });
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const state = this.buildState(salonId, encryptionKey);
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: 'code',
-      state: salonId,
+      state,
     });
     return `https://auth.calendly.com/oauth/authorize?${params.toString()}`;
   }
 
-  async handleCallback(code: string, salonId: string): Promise<CalendlyConnection> {
+  async handleCallback(code: string, state: string): Promise<CalendlyConnection> {
     const clientId = this.config.get('calendly.clientId', { infer: true });
     const clientSecret = this.config.get('calendly.clientSecret', { infer: true });
-    const frontendUrl = this.config.get('frontendUrl', { infer: true });
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
-    const redirectUri = `${frontendUrl.replace(/\/$/, '')}/api/calendly/callback`;
+    const redirectUri = this.config.get('calendly.redirectUri', { infer: true });
+    const salonId = this.verifyState(state, encryptionKey);
 
     // Exchange authorization code for tokens
     const tokenRes = await fetch('https://auth.calendly.com/oauth/token', {
