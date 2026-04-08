@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { BookingController } from './booking.controller.js';
 import { BookingService } from './booking.service.js';
+import { ImportJobRunner } from './import/import-job-runner.service.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 
 /*
@@ -13,6 +14,10 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
  * is resolved at runtime through BookingProviderRegistry based on the salon's
  * activeBookingProvider field.
  *
+ * The ImportJobRunner is a long-running background service that polls the
+ * import_jobs table every 5 seconds and dispatches jobs to adapter-registered
+ * handlers (for historical imports) or Smart Import handlers (for file uploads).
+ *
  * NOTE: Concrete adapters are added in subsequent feature tasks. The module
  * starts with just the orchestrator + interface so the rest of the API
  * compiles cleanly. Each adapter task appends itself to the providers array.
@@ -21,7 +26,7 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
 @Module({
   imports: [PrismaModule, ConfigModule],
   controllers: [BookingController],
-  providers: [BookingService, BookingProviderRegistry],
-  exports: [BookingService, BookingProviderRegistry],
+  providers: [BookingService, BookingProviderRegistry, ImportJobRunner],
+  exports: [BookingService, BookingProviderRegistry, ImportJobRunner],
 })
 export class BookingModule {}
