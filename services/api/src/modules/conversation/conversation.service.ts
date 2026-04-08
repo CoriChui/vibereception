@@ -18,11 +18,11 @@ import {
 } from '@prisma/client';
 import { ErrorCodes, LeadStatus as LeadStatusEnum } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { CalendlyService } from '../calendly/calendly.service.js';
+import { BookingService } from '../booking/booking.service.js';
 import { EmailService } from '../email/email.service.js';
 import { InstagramService } from '../instagram/instagram.service.js';
 import { LeadService } from '../lead/lead.service.js';
-import { AnthropicService, CALENDLY_TOOLS, HANDOFF_TOOLS } from './anthropic.service.js';
+import { AnthropicService, BOOKING_TOOLS, HANDOFF_TOOLS } from './anthropic.service.js';
 
 const conversationWithMessagesInclude = {
   messages: {
@@ -75,7 +75,7 @@ export class ConversationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly anthropic: AnthropicService,
-    private readonly calendlyService: CalendlyService,
+    private readonly bookingService: BookingService,
     private readonly leadService: LeadService,
     private readonly emailService: EmailService,
     @Inject(forwardRef(() => InstagramService))
@@ -151,13 +151,15 @@ export class ConversationService {
       orderBy: { createdAt: 'asc' },
     });
 
-    // 6. Check if salon has a Calendly connection
-    const calendlyConnection = await this.prisma.calendlyConnection.findUnique({
-      where: { salonId },
-    });
-    const hasCalendly = calendlyConnection !== null;
+    // 6. Fetch booking capabilities for the active provider
+    //    (every salon has an activeBookingProvider — defaults to BUILT_IN)
+    const bookingCapabilities = await this.bookingService
+      .getCapabilities(salonId)
+      .catch(() => null);
+    const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
+    const bookingTier = bookingCapabilities?.tier ?? 'manual';
 
-    // 7. Build system prompt
+    // 7. Build system prompt with booking tier context
     const systemPrompt = this.anthropic.buildSystemPrompt(
       {
         name: salon.name,
@@ -171,7 +173,7 @@ export class ConversationService {
           durationMinutes: svc.durationMinutes,
         })),
       },
-      { hasCalendly },
+      { hasBooking, bookingTier },
     );
 
     // 8. Filter history to user/assistant messages only and map to AnthropicService format
@@ -182,13 +184,16 @@ export class ConversationService {
         content: msg.content,
       }));
 
-    // 9. Build tools list — HANDOFF_TOOLS always included, CALENDLY_TOOLS when connected
-    const tools = hasCalendly ? [...HANDOFF_TOOLS, ...CALENDLY_TOOLS] : [...HANDOFF_TOOLS];
+    // 9. Build tools list — HANDOFF_TOOLS always included, BOOKING_TOOLS when the
+    //    active provider declares any capability (all tiers support at least
+    //    check_availability or book_appointment)
+    const tools = hasBooking ? [...HANDOFF_TOOLS, ...BOOKING_TOOLS] : [...HANDOFF_TOOLS];
 
     // 10. Track whether a handoff was triggered during tool execution
     let handoffTriggered = false;
 
-    // 11. Build tool call handler
+    // 11. Build tool call handler — dispatches through BookingService
+    //     regardless of which provider is active
     const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
       if (name === 'request_handoff') {
         const reason = (input.reason as string | undefined) ?? 'No reason provided';
@@ -205,19 +210,66 @@ export class ConversationService {
       }
 
       if (name === 'check_availability') {
-        const result = await this.calendlyService.checkAvailability(
-          salonId,
-          input.start_time as string,
-          input.end_time as string,
-        );
-        return JSON.stringify(result);
+        try {
+          const slots = await this.bookingService.listAvailability(
+            salonId,
+            {
+              start: new Date(input.start_time as string),
+              end: new Date(input.end_time as string),
+            },
+          );
+          return JSON.stringify({
+            slots: slots.slice(0, 20).map((s) => ({
+              start: s.start.toISOString(),
+              end: s.end.toISOString(),
+            })),
+            count: slots.length,
+          });
+        } catch (err) {
+          this.logger.error('check_availability failed', err);
+          return JSON.stringify({
+            error: 'Could not check availability',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
 
-      if (name === 'create_booking_link') {
-        const result = await this.calendlyService.createBooking(salonId, {
-          eventTypeUri: input.event_type_uri as string,
+      if (name === 'book_appointment') {
+        try {
+          const serviceName = input.service_name as string;
+          // Match the requested service against the salon's catalog by name
+          const service = salon.services.find(
+            (s) => s.name.toLowerCase() === serviceName.toLowerCase(),
+          );
+          const result = await this.bookingService.createBookingOrLink(salonId, {
+            serviceId: service?.id,
+            serviceName,
+            durationMinutes: (input.duration_minutes as number) ?? service?.durationMinutes ?? 60,
+            startTime: new Date(input.start_time as string),
+            customerName: input.customer_name as string | undefined,
+            customerInstagramId: externalUserId,
+            conversationId: conversation.id,
+            notes: input.notes as string | undefined,
+          });
+          return JSON.stringify(result);
+        } catch (err) {
+          this.logger.error('book_appointment failed', err);
+          return JSON.stringify({
+            error: 'Could not create booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'list_services') {
+        return JSON.stringify({
+          services: salon.services.map((s) => ({
+            name: s.name,
+            price: s.price.toString(),
+            durationMinutes: s.durationMinutes,
+            description: s.description,
+          })),
         });
-        return JSON.stringify(result);
       }
 
       return JSON.stringify({ error: 'Unknown tool' });

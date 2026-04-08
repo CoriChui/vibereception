@@ -21,33 +21,82 @@ interface ConversationMessage {
   content: string;
 }
 
-export const CALENDLY_TOOLS: Anthropic.Tool[] = [
+/**
+ * Generalized booking tools — dispatched through BookingService which
+ * routes to the active provider's adapter. The same tool definitions
+ * work for Calendly (link tier), Google Calendar / Square / Apple / Built-in
+ * (api tier); the result shape differs per provider and the AI reacts
+ * accordingly based on the returned payload.
+ */
+export const BOOKING_TOOLS: Anthropic.Tool[] = [
   {
     name: 'check_availability',
     description:
-      'Check the salon calendar availability for a date range. Use when a customer asks about available appointment times.',
+      'Check the salon calendar availability for a date range. Use when a customer asks about available appointment times. Returns a list of free time slots.',
     input_schema: {
       type: 'object' as const,
       properties: {
         start_time: { type: 'string', description: 'ISO 8601 start datetime' },
         end_time: { type: 'string', description: 'ISO 8601 end datetime' },
+        service_name: {
+          type: 'string',
+          description:
+            'Optional service name to scope availability to a specific service duration',
+        },
       },
       required: ['start_time', 'end_time'],
     },
   },
   {
-    name: 'create_booking_link',
+    name: 'book_appointment',
     description:
-      'Create a one-time booking link for a customer. Use when a customer wants to book an appointment.',
+      'Attempt to book an appointment for the customer. Depending on the salon\'s connected booking system, this will either (a) directly create a confirmed booking and return the booking details, (b) return a one-time self-serve scheduling link the customer must click, or (c) return a handoff instruction if the salon cannot book automatically. Read the returned result carefully and respond to the customer appropriately.',
     input_schema: {
       type: 'object' as const,
       properties: {
-        event_type_uri: { type: 'string', description: 'The Calendly event type URI' },
+        service_name: {
+          type: 'string',
+          description:
+            'Name of the service the customer wants to book (must match one of the salon services listed in the system prompt)',
+        },
+        duration_minutes: {
+          type: 'number',
+          description: 'Duration of the service in minutes (from the salon services list)',
+        },
+        start_time: {
+          type: 'string',
+          description: 'Requested ISO 8601 start datetime for the appointment',
+        },
+        customer_name: {
+          type: 'string',
+          description: 'Customer name if known',
+        },
+        customer_contact: {
+          type: 'string',
+          description: 'Customer phone, email, or Instagram handle if known',
+        },
+        notes: {
+          type: 'string',
+          description: 'Any additional notes about the booking',
+        },
       },
-      required: ['event_type_uri'],
+      required: ['service_name', 'duration_minutes', 'start_time'],
+    },
+  },
+  {
+    name: 'list_services',
+    description:
+      'List the services the salon offers (name, price, duration). Use when the customer asks what you offer. Note: services are also included in the system prompt, so only call this if the customer asks for a full list or wants details you do not already have.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {},
+      required: [],
     },
   },
 ];
+
+/** @deprecated Use BOOKING_TOOLS instead. Kept for one release as a compat alias. */
+export const CALENDLY_TOOLS = BOOKING_TOOLS;
 
 export const HANDOFF_TOOLS: Anthropic.Tool[] = [
   {
@@ -79,7 +128,10 @@ export class AnthropicService {
     }
   }
 
-  buildSystemPrompt(salon: SalonContext, options?: { hasCalendly?: boolean }): string {
+  buildSystemPrompt(
+    salon: SalonContext,
+    options?: { hasBooking?: boolean; bookingTier?: 'link' | 'api' | 'manual' },
+  ): string {
     const lines: string[] = [`You are a helpful, friendly AI receptionist for "${salon.name}".`];
 
     if (salon.description) {
@@ -111,11 +163,23 @@ export class AnthropicService {
       '- Never make up information about services or pricing not listed above.',
     );
 
-    if (options?.hasCalendly) {
-      lines.push(
-        '',
-        'You can check availability and create booking links using the available tools. When a customer wants to book, first check availability, then create a booking link.',
-      );
+    if (options?.hasBooking) {
+      if (options.bookingTier === 'link') {
+        lines.push(
+          '',
+          'You can check availability and generate booking links using the available tools. The salon uses a link-based booking system: when a customer wants to book, call book_appointment and you will receive a self-serve scheduling URL to send them.',
+        );
+      } else if (options.bookingTier === 'api') {
+        lines.push(
+          '',
+          'You can check availability and directly book appointments using the available tools. When a customer wants to book, first call check_availability to confirm the requested time is free, then call book_appointment with the service name, duration, time, and any customer details you have. The booking will be confirmed immediately.',
+        );
+      } else {
+        lines.push(
+          '',
+          'You can check availability using the available tools. For actual booking, you will need to escalate to a team member via handoff — the salon does not support automatic booking.',
+        );
+      }
     }
 
     lines.push(
