@@ -56,10 +56,10 @@ export const ApiEnvSchema = z.object({
   // Server
   PORT: z
     .string()
-    .default('3000')
+    .default('4730')
     .transform((val) => parseInt(val, 10)),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  FRONTEND_URL: z.string().default('http://localhost:3001'),
+  FRONTEND_URL: z.string().default('http://localhost:4731'),
   LOG_LEVEL: z.enum(['verbose', 'debug', 'log', 'warn', 'error']).default('log'),
 });
 
@@ -67,7 +67,7 @@ export type ApiEnv = z.infer<typeof ApiEnvSchema>;
 
 // ── Web app environment (VITE_ prefixed) ────────────────────────────
 export const WebEnvSchema = z.object({
-  VITE_API_URL: z.string().default('http://localhost:3000/api'),
+  VITE_API_URL: z.string().default('http://localhost:4730/api'),
   VITE_GOOGLE_CLIENT_ID: z.string().min(1, 'VITE_GOOGLE_CLIENT_ID is required'),
 });
 

@@ -14,7 +14,6 @@ import type { User } from '@prisma/client';
 import type { Response } from 'express';
 import { ErrorCodes } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
-import { SubscriptionGuard } from '../../common/guards/subscription.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -33,7 +32,7 @@ export class CalendlyController {
   ) {}
 
   @Get('auth-url')
-  @UseGuards(JwtAuthGuard, SubscriptionGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get Calendly OAuth URL for the current user salon' })
   async getAuthUrl(@CurrentUser() user: User) {
@@ -48,7 +47,7 @@ export class CalendlyController {
   }
 
   @Get('status')
-  @UseGuards(JwtAuthGuard, SubscriptionGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get Calendly connection status for the current user salon' })
   async getStatus(@CurrentUser() user: User) {
@@ -63,7 +62,7 @@ export class CalendlyController {
   }
 
   @Delete('disconnect')
-  @UseGuards(JwtAuthGuard, SubscriptionGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Disconnect Calendly for the current user salon' })
   async disconnect(@CurrentUser() user: User) {

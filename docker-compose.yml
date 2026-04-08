@@ -3,7 +3,7 @@ services:
     image: postgres:16
     restart: unless-stopped
     ports:
-      - '5462:5432'
+      - '55432:5432'
     environment:
       POSTGRES_USER: receptionist
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -33,7 +33,7 @@ services:
       DATABASE_URL: postgresql://receptionist:${POSTGRES_PASSWORD}@postgres:5432/receptionist_db
       NODE_ENV: production
     ports:
-      - '3000:3000'
+      - '4730:4730'
     networks:
       - receptionist-internal
     profiles:

@@ -45,18 +45,28 @@ async function bootstrap() {
 
   const isProduction = process.env.NODE_ENV === 'production';
 
-  if (isProduction) {
-    (app.getHttpAdapter().getInstance() as import('express').Express).set('trust proxy', 1);
-  }
+  // Always trust the first proxy hop: in production we're behind a load
+  // balancer, in dev we're behind ngrok — both set X-Forwarded-For. Without
+  // this, express-rate-limit can't identify clients and emits a noisy
+  // ERR_ERL_UNEXPECTED_X_FORWARDED_FOR validation error on every request.
+  (app.getHttpAdapter().getInstance() as import('express').Express).set('trust proxy', 1);
 
   app.enableCors({
-    origin: isProduction ? process.env.FRONTEND_URL : 'http://localhost:3001',
+    // In dev, allow both localhost (direct Vite access) and the ngrok URL
+    // (used for OAuth flows that need same-origin cookies).
+    origin: isProduction
+      ? process.env.FRONTEND_URL
+      : ['http://localhost:4731', process.env.FRONTEND_URL ?? 'http://localhost:4731'].filter(
+          (v, i, a) => a.indexOf(v) === i,
+        ),
     credentials: true,
   });
 
+  // In dev, StrictMode double-mounts effects and HMR reloads drain any tight
+  // auth bucket in seconds — raise the limit so local testing isn't blocked.
   const authLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 10,
+    limit: isProduction ? 10 : 200,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
   });

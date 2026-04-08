@@ -1,8 +1,10 @@
 import {
   BadRequestException,
-  ConflictException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
+  ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -19,6 +21,8 @@ import { UsersService } from '../users/users.service.js';
 import { MetaConversionsService } from '../modules/meta/meta-conversions.service.js';
 import type { MetaContextDto } from '../modules/meta/dto/meta-context.dto.js';
 import { EmailService } from '../modules/email/email.service.js';
+import { encrypt } from '../common/crypto.js';
+import { InstagramService } from '../modules/instagram/instagram.service.js';
 
 interface AuthResult {
   token: string;
@@ -59,6 +63,8 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly metaConversionsService: MetaConversionsService,
     private readonly emailService: EmailService,
+    @Inject(forwardRef(() => InstagramService))
+    private readonly instagramService: InstagramService,
   ) {
     this.googleClient = new OAuth2Client(
       this.configService.get('google.clientId', { infer: true }),
@@ -194,6 +200,100 @@ export class AuthService {
       });
       isNewUser = true;
     }
+
+    return this.buildAuthResult(user, isNewUser, meta);
+  }
+
+  /**
+   * Sign in (or sign up) with Instagram OAuth.
+   *
+   * Exchanges the OAuth code for a long-lived Instagram token, then either:
+   * - Looks up an existing User by `instagramUserId` and signs them in, OR
+   * - Creates a new User + Salon + InstagramConnection in a single transaction.
+   *
+   * The connection is fully populated so the new user skips onboarding Step 3.
+   */
+  async signInWithInstagram(code: string, meta?: MetaContextDto): Promise<AuthResult> {
+    const { accessToken, expiresIn, igUserId, username } =
+      await this.instagramService.exchangeCodeForAccessToken(code);
+
+    // Try to find an existing user by Instagram user ID.
+    let user = await this.usersService.findByInstagramUserId(igUserId);
+    let isNewUser = false;
+
+    if (user) {
+      // Existing user — refresh their connection token (it expires every 60 days).
+      const encryptionKey = this.configService.get('encryptionKey', { infer: true });
+      const encryptedAccessToken = encrypt(accessToken, encryptionKey);
+      const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
+
+      const salon = await this.prisma.salon.findUnique({ where: { userId: user.id } });
+      if (salon) {
+        await this.prisma.instagramConnection.upsert({
+          where: { salonId: salon.id },
+          create: {
+            salonId: salon.id,
+            instagramAccountId: igUserId,
+            instagramUsername: username,
+            pageId: '',
+            encryptedAccessToken,
+            tokenExpiresAt,
+          },
+          update: {
+            instagramAccountId: igUserId,
+            instagramUsername: username,
+            encryptedAccessToken,
+            tokenExpiresAt,
+          },
+        });
+      }
+    } else {
+      // New user — create User, default Salon, and InstagramConnection in a single transaction.
+      isNewUser = true;
+      const encryptionKey = this.configService.get('encryptionKey', { infer: true });
+      const encryptedAccessToken = encrypt(accessToken, encryptionKey);
+      const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
+
+      // Synthesized email since Instagram OAuth doesn't return one. Format makes it
+      // easy to identify these accounts and they can update it later.
+      const synthesizedEmail = `ig_${igUserId}@instagram.local`;
+      const displayName = username ?? `IG User ${igUserId}`;
+
+      const created = await this.prisma.$transaction(async (tx) => {
+        const newUser = await tx.user.create({
+          data: {
+            email: synthesizedEmail,
+            name: displayName,
+            instagramUserId: igUserId,
+          },
+        });
+        const newSalon = await tx.salon.create({
+          data: {
+            userId: newUser.id,
+            name: username ? `@${username}` : displayName,
+            timezone: 'America/New_York',
+          },
+        });
+        await tx.instagramConnection.create({
+          data: {
+            salonId: newSalon.id,
+            instagramAccountId: igUserId,
+            instagramUsername: username,
+            pageId: '',
+            encryptedAccessToken,
+            tokenExpiresAt,
+          },
+        });
+        return newUser;
+      });
+
+      user = created;
+    }
+
+    // Subscribe the account to message webhooks so Meta delivers DMs to our
+    // /api/instagram/webhook endpoint. Without this, OAuth succeeds but no
+    // messages ever reach the backend. Non-fatal on failure.
+    await this.instagramService.subscribeToWebhooks(accessToken);
 
     return this.buildAuthResult(user, isNewUser, meta);
   }

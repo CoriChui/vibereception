@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import {
   Body,
   Controller,
@@ -167,6 +168,29 @@ export class AuthController {
       this.logger.error('Google OAuth redirect failed', error);
       res.redirect(302, `${frontendUrl}/login?error=google_auth_failed`);
     }
+  }
+
+  @Get('instagram/url')
+  @ApiOperation({ summary: 'Get Instagram OAuth authorization URL for sign-in' })
+  @ApiResponse({ status: 200 })
+  getInstagramAuthUrl(): ApiResponseDto<{ url: string }> {
+    const appId = this.configService.get('instagram.appId', { infer: true });
+    const callbackUrl = this.configService.get('instagram.callbackUrl', { infer: true });
+    // Auth-mode state prefix lets the existing /api/instagram/callback distinguish
+    // sign-in flows from the connect-account flow (which uses a salonId as state).
+    const csrf = randomBytes(16).toString('hex');
+    const state = `auth:${csrf}`;
+    const params = new URLSearchParams({
+      client_id: appId,
+      redirect_uri: callbackUrl,
+      scope:
+        'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments',
+      response_type: 'code',
+      state,
+    });
+    return ApiResponseDto.ok({
+      url: `https://www.instagram.com/oauth/authorize?${params.toString()}`,
+    });
   }
 
   @Post('forgot-password')

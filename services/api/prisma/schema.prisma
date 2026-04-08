@@ -19,6 +19,7 @@ model User {
   avatarUrl        String?        @map("avatar_url")
   passwordHash     String?        @map("password_hash")
   googleId         String?        @unique @map("google_id")
+  instagramUserId  String?        @unique @map("instagram_user_id")
   role             UserRole       @default(USER) @map("role")
   stripeCustomerId String?        @map("stripe_customer_id")
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz

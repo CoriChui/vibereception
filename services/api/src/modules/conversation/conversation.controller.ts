@@ -14,7 +14,6 @@ import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class
 import { Type } from 'class-transformer';
 import { ConversationStatus, ErrorCodes } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
-import { SubscriptionGuard } from '../../common/guards/subscription.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -58,7 +57,9 @@ class ResolveHandoffDto {
 
 @ApiTags('conversations')
 @Controller('salons/:salonId/conversations')
-@UseGuards(JwtAuthGuard, SubscriptionGuard)
+// Subscription gating happens at the AI processing layer (conversation.service.ts),
+// not at the read/write API level — users need to view their dashboard during onboarding.
+@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ConversationController {
   constructor(

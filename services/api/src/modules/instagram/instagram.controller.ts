@@ -3,28 +3,45 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  forwardRef,
   Get,
+  Inject,
   Logger,
   NotFoundException,
   Post,
   Query,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
 import { ConversationChannel } from '@prisma/client';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ErrorCodes } from '@receptionist/shared';
+import { AuthService } from '../../auth/auth.service.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
-import { SubscriptionGuard } from '../../common/guards/subscription.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
+import { extractClientIp } from '../../common/extract-client-ip.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConversationService } from '../conversation/conversation.service.js';
 import { InstagramService } from './instagram.service.js';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../../config/configuration.js';
+
+const AUTH_COOKIE_NAME = 'receptionist_token';
+
+function authCookieOptions(isProduction: boolean) {
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax' as const,
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    path: '/',
+    ...(isProduction && { domain: '.receptionist.ai' }),
+  };
+}
 
 interface WebhookMessagingEntry {
   sender?: { id: string };
@@ -47,13 +64,16 @@ export class InstagramController {
 
   constructor(
     private readonly instagramService: InstagramService,
+    @Inject(forwardRef(() => ConversationService))
     private readonly conversationService: ConversationService,
+    @Inject(forwardRef(() => AuthService))
+    private readonly authService: AuthService,
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
   @Get('auth-url')
-  @UseGuards(JwtAuthGuard, SubscriptionGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get Instagram OAuth URL for the current user salon' })
   async getAuthUrl(@CurrentUser() user: User) {
@@ -68,7 +88,7 @@ export class InstagramController {
   }
 
   @Get('status')
-  @UseGuards(JwtAuthGuard, SubscriptionGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get Instagram connection status for the current user salon' })
   async getStatus(@CurrentUser() user: User) {
@@ -83,7 +103,7 @@ export class InstagramController {
   }
 
   @Delete('disconnect')
-  @UseGuards(JwtAuthGuard, SubscriptionGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Disconnect Instagram for the current user salon' })
   async disconnect(@CurrentUser() user: User) {
@@ -110,9 +130,32 @@ export class InstagramController {
   async handleCallback(
     @Query('code') code: string,
     @Query('state') state: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    // The state parameter encodes the flow type:
+    // - "auth:<csrf>" → sign-in flow (creates or signs in a User via Instagram OAuth)
+    // - "<salonId>"   → connect-account flow (links IG to existing logged-in user's salon)
+    if (state.startsWith('auth:')) {
+      try {
+        const result = await this.authService.signInWithInstagram(code, {
+          clientIp: extractClientIp(req),
+          userAgent: req.get('user-agent'),
+        });
+        res.cookie(AUTH_COOKIE_NAME, result.token, authCookieOptions(isProduction));
+        const target = result.isNewUser ? '/onboarding' : '/dashboard';
+        res.redirect(`${frontendUrl}${target}`);
+      } catch (err) {
+        this.logger.error('Instagram OAuth sign-in failed', err);
+        res.redirect(`${frontendUrl}/login?error=instagram_auth_failed`);
+      }
+      return;
+    }
+
+    // Default: connect-account flow (existing behavior — state is the salonId)
     try {
       await this.instagramService.handleCallback(code, state);
       res.redirect(`${frontendUrl}/settings/instagram?connected=true`);
