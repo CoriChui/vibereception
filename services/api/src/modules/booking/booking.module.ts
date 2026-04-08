@@ -7,6 +7,7 @@ import { ImportJobRunner } from './import/import-job-runner.service.js';
 import { ExtractorService } from './import/extractor.service.js';
 import { SmartImportService } from './import/smart-import.service.js';
 import { SmartImportController } from './import/smart-import.controller.js';
+import { AppleCalendarBookingProvider } from './providers/apple-calendar.provider.js';
 import { BuiltInBookingProvider } from './providers/built-in.provider.js';
 import { CalendlyBookingProvider } from './providers/calendly.provider.js';
 import { GoogleCalendarBookingProvider } from './providers/google-calendar.provider.js';
@@ -43,6 +44,7 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
     CalendlyBookingProvider,
     GoogleCalendarBookingProvider,
     SquareBookingProvider,
+    AppleCalendarBookingProvider,
   ],
   exports: [BookingService, BookingProviderRegistry, ImportJobRunner, SmartImportService],
 })

@@ -21,6 +21,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingService } from './booking.service.js';
+import { AppleCalendarBookingProvider } from './providers/apple-calendar.provider.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 
 /** Map URL slug → BookingProvider enum value for the generic OAuth callback. */
@@ -48,6 +49,7 @@ export class BookingController {
     private readonly registry: BookingProviderRegistry,
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly appleProvider: AppleCalendarBookingProvider,
   ) {}
 
   // ── Salon resolution helper ───────────────────────────────────────
@@ -221,5 +223,30 @@ export class BookingController {
       this.logger.error(`${provider} OAuth callback failed`, err);
       return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_failed`);
     }
+  }
+
+  // ── Apple Calendar ASP connect ───────────────────────────────────
+
+  /**
+   * Apple Calendar has no OAuth flow — instead the user provides an
+   * Apple ID + app-specific password directly. The frontend wizard
+   * (Task 13) collects these and posts here. Validates against iCloud
+   * CalDAV via PROPFIND, then stores the encrypted ASP.
+   */
+  @Post('apple/connect')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Connect Apple Calendar via Apple ID + app-specific password' })
+  async connectApple(
+    @CurrentUser() user: User,
+    @Body() body: { appleId: string; appSpecificPassword: string },
+  ) {
+    const salon = await this.getSalonForUser(user.id);
+    await this.appleProvider.connectWithAsp({
+      salonId: salon.id,
+      appleId: body.appleId,
+      appSpecificPassword: body.appSpecificPassword,
+    });
+    return ApiResponseDto.ok({ connected: true, provider: 'APPLE_CALENDAR' });
   }
 }
