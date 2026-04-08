@@ -5,6 +5,7 @@ import { BookingController } from './booking.controller.js';
 import { BookingService } from './booking.service.js';
 import { ImportJobRunner } from './import/import-job-runner.service.js';
 import { BuiltInBookingProvider } from './providers/built-in.provider.js';
+import { CalendlyBookingProvider } from './providers/calendly.provider.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 
 /*
@@ -32,6 +33,7 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
     BookingProviderRegistry,
     ImportJobRunner,
     BuiltInBookingProvider,
+    CalendlyBookingProvider,
   ],
   exports: [BookingService, BookingProviderRegistry, ImportJobRunner],
 })
