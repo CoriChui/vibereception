@@ -356,6 +356,143 @@ export const leadApi = {
   },
 };
 
+// ── Booking ────────────────────────────────────────────────────────
+
+export interface BookingProviderStatus {
+  activeProvider: string;
+  connection: {
+    id: string;
+    provider: string;
+    status: string;
+    externalAccountId: string | null;
+    externalDisplayName: string | null;
+    tokenExpiresAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  capabilities: {
+    provider: string;
+    tier: 'link' | 'api' | 'manual';
+    canCheckAvailability: boolean;
+    canCreateBooking: boolean;
+    canGenerateLink: boolean;
+    canCancel: boolean;
+    canReschedule: boolean;
+    supportsServices: boolean;
+    supportsStaff: boolean;
+    supportsWebhooks: boolean;
+  } | null;
+  registeredProviders: string[];
+}
+
+export interface BookingRecord {
+  id: string;
+  externalBookingId: string | null;
+  serviceName: string;
+  durationMinutes: number;
+  startTime: string;
+  endTime: string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+  customerName: string | null;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  notes: string | null;
+}
+
+export const bookingApi = {
+  getStatus(): Promise<BookingProviderStatus> {
+    return apiClient<BookingProviderStatus>('/booking/status');
+  },
+  switchProvider(provider: string): Promise<{ activeProvider: string }> {
+    return apiClient<{ activeProvider: string }>('/booking/switch', {
+      method: 'POST',
+      body: { provider },
+    });
+  },
+  listBookings(start: Date, end: Date): Promise<{ bookings: BookingRecord[] }> {
+    const params = new URLSearchParams({
+      start: start.toISOString(),
+      end: end.toISOString(),
+    });
+    return apiClient<{ bookings: BookingRecord[] }>(`/booking/bookings?${params.toString()}`);
+  },
+  getAuthUrl(provider: string): Promise<{ url: string }> {
+    return apiClient<{ url: string }>(`/booking/auth-url/${provider}`);
+  },
+  connectApple(appleId: string, appSpecificPassword: string): Promise<{ connected: boolean }> {
+    return apiClient<{ connected: boolean }>('/booking/apple/connect', {
+      method: 'POST',
+      body: { appleId, appSpecificPassword },
+    });
+  },
+  // Smart Import
+  smartImportUpload(input: {
+    source: 'SMART_IMPORT_CSV' | 'SMART_IMPORT_PASTE';
+    rawText: string;
+  }): Promise<{ jobId: string; status: string }> {
+    return apiClient<{ jobId: string; status: string }>('/booking/import/upload', {
+      method: 'POST',
+      body: input,
+    });
+  },
+  smartImportJob(jobId: string): Promise<SmartImportJob> {
+    return apiClient<SmartImportJob>(`/booking/import/jobs/${jobId}`);
+  },
+  smartImportCommit(
+    jobId: string,
+  ): Promise<{ customersCreated: number; bookingsCreated: number; bookingsSkipped: number }> {
+    return apiClient<{
+      customersCreated: number;
+      bookingsCreated: number;
+      bookingsSkipped: number;
+    }>(`/booking/import/jobs/${jobId}/commit`, {
+      method: 'POST',
+      body: { consent: true },
+    });
+  },
+};
+
+export interface SmartImportJob {
+  id: string;
+  source: string;
+  status: 'PENDING' | 'RUNNING' | 'AWAITING_PREVIEW' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  totalRecords: number;
+  processedRecords: number;
+  errorMessage: string | null;
+  createdAt: string;
+  completedAt: string | null;
+  preview: unknown;
+}
+
+// ── Customers ──────────────────────────────────────────────────────
+
+export interface CustomerListItem {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  instagramId: string | null;
+  provider: string | null;
+  bookingCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export const customerApi = {
+  list(params?: {
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedResponse<CustomerListItem[]>> {
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const qs = query.toString();
+    return apiClientPaginated<CustomerListItem[]>(`/customers${qs ? `?${qs}` : ''}`);
+  },
+};
+
 export const billingApi = {
   createCheckoutSession(priceId: string): Promise<{ url: string }> {
     return apiClient<{ url: string }>('/billing/checkout', {

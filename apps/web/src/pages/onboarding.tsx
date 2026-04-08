@@ -6,7 +6,7 @@ import { ONBOARDING_STEPS } from '@/components/onboarding/onboarding-stepper';
 import { SalonProfileStep } from '@/components/onboarding/steps/salon-profile-step';
 import { ServicesStep } from '@/components/onboarding/steps/services-step';
 import { InstagramStep } from '@/components/onboarding/steps/instagram-step';
-import { CalendlyStep } from '@/components/onboarding/steps/calendly-step';
+import { BookingProviderStep } from '@/components/onboarding/steps/booking-provider-step';
 import { AiToneStep } from '@/components/onboarding/steps/ai-tone-step';
 import { ReviewActivateStep } from '@/components/onboarding/steps/review-activate-step';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
@@ -19,7 +19,7 @@ import {
 
 const ONBOARDING_FLAG = 'onboarding-in-progress';
 const INSTAGRAM_STEP = 2;
-const CALENDLY_STEP = 3;
+const BOOKING_STEP = 3;
 const AI_TONE_STEP = 4;
 const REVIEW_STEP = 5;
 
@@ -104,13 +104,8 @@ export default function OnboardingPage() {
     nextStep();
   }
 
-  function handleCalendlyCompleted() {
-    markCompleted(CALENDLY_STEP);
-    nextStep();
-  }
-
-  function handleCalendlySkip() {
-    markCompleted(CALENDLY_STEP);
+  function handleBookingCompleted() {
+    markCompleted(BOOKING_STEP);
     nextStep();
   }
 
@@ -153,24 +148,11 @@ export default function OnboardingPage() {
           </div>
         );
 
-      case CALENDLY_STEP:
-        return (
-          <div className="space-y-10">
-            {salonId ? (
-              <CalendlyStep
-                salonId={salonId}
-                onCompleted={handleCalendlyCompleted}
-                onSkip={handleCalendlySkip}
-              />
-            ) : (
-              <EditorialFormError>
-                Salon not found. Please complete step 1 first.
-              </EditorialFormError>
-            )}
-            <div className="flex items-center border-t border-border pt-8">
-              <EditorialCancelButton onClick={prevStep}>← Back</EditorialCancelButton>
-            </div>
-          </div>
+      case BOOKING_STEP:
+        return salonId ? (
+          <BookingProviderStep onCompleted={handleBookingCompleted} onBack={prevStep} />
+        ) : (
+          <EditorialFormError>Salon not found. Please complete step 1 first.</EditorialFormError>
         );
 
       case AI_TONE_STEP:

@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { BookingController } from './booking.controller.js';
 import { BookingService } from './booking.service.js';
+import { CustomersController } from './customers.controller.js';
 import { ImportJobRunner } from './import/import-job-runner.service.js';
 import { ExtractorService } from './import/extractor.service.js';
 import { SmartImportService } from './import/smart-import.service.js';
@@ -33,7 +34,7 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
 
 @Module({
   imports: [PrismaModule, ConfigModule],
-  controllers: [BookingController, SmartImportController],
+  controllers: [BookingController, SmartImportController, CustomersController],
   providers: [
     BookingService,
     BookingProviderRegistry,
