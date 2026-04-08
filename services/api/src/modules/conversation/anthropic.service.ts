@@ -40,8 +40,7 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
         end_time: { type: 'string', description: 'ISO 8601 end datetime' },
         service_name: {
           type: 'string',
-          description:
-            'Optional service name to scope availability to a specific service duration',
+          description: 'Optional service name to scope availability to a specific service duration',
         },
       },
       required: ['start_time', 'end_time'],
@@ -50,7 +49,7 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
   {
     name: 'book_appointment',
     description:
-      'Attempt to book an appointment for the customer. Depending on the salon\'s connected booking system, this will either (a) directly create a confirmed booking and return the booking details, (b) return a one-time self-serve scheduling link the customer must click, or (c) return a handoff instruction if the salon cannot book automatically. Read the returned result carefully and respond to the customer appropriately.',
+      "Attempt to book an appointment for the customer. Depending on the salon's connected booking system, this will either (a) directly create a confirmed booking and return the booking details, (b) return a one-time self-serve scheduling link the customer must click, or (c) return a handoff instruction if the salon cannot book automatically. Read the returned result carefully and respond to the customer appropriately.",
     input_schema: {
       type: 'object' as const,
       properties: {

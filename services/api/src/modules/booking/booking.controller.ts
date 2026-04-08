@@ -90,10 +90,7 @@ export class BookingController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Switch the active booking provider for the current salon' })
-  async switchProvider(
-    @CurrentUser() user: User,
-    @Body() body: { provider: BookingProviderEnum },
-  ) {
+  async switchProvider(@CurrentUser() user: User, @Body() body: { provider: BookingProviderEnum }) {
     const salon = await this.getSalonForUser(user.id);
     const updated = await this.bookingService.switchProvider(salon.id, body.provider);
     return ApiResponseDto.ok({ activeProvider: updated.activeBookingProvider });

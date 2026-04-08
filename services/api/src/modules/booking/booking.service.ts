@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { BookingProvider as BookingProviderEnum, Salon } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -123,11 +118,7 @@ export class BookingService {
 
   // ── Reads ─────────────────────────────────────────────────────────
 
-  async listAvailability(
-    salonId: string,
-    range: DateRange,
-    serviceId?: string,
-  ): Promise<Slot[]> {
+  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
     const adapter = await this.getAdapter(salonId);
     if (!adapter.capabilities.canCheckAvailability) {
       return [];
@@ -148,10 +139,7 @@ export class BookingService {
    *
    * The result type tells the AI conversation engine what to say next.
    */
-  async createBookingOrLink(
-    salonId: string,
-    params: CreateBookingParams,
-  ): Promise<BookingResult> {
+  async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
     await this.assertActiveSubscription(salonId);
     const adapter = await this.getAdapter(salonId);
     if (!adapter.capabilities.canCreateBooking && !adapter.capabilities.canGenerateLink) {

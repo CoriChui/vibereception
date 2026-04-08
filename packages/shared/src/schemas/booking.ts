@@ -66,12 +66,7 @@ export const BookingStatusSchema = z.enum([
 ]);
 export type BookingStatus = z.infer<typeof BookingStatusSchema>;
 
-export const BookingCreatedViaSchema = z.enum([
-  'AI_BOT',
-  'MANUAL',
-  'PROVIDER_SYNC',
-  'IMPORTED',
-]);
+export const BookingCreatedViaSchema = z.enum(['AI_BOT', 'MANUAL', 'PROVIDER_SYNC', 'IMPORTED']);
 export type BookingCreatedVia = z.infer<typeof BookingCreatedViaSchema>;
 
 export const BookingSchema = z.object({

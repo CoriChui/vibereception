@@ -211,13 +211,10 @@ export class ConversationService {
 
       if (name === 'check_availability') {
         try {
-          const slots = await this.bookingService.listAvailability(
-            salonId,
-            {
-              start: new Date(input.start_time as string),
-              end: new Date(input.end_time as string),
-            },
-          );
+          const slots = await this.bookingService.listAvailability(salonId, {
+            start: new Date(input.start_time as string),
+            end: new Date(input.end_time as string),
+          });
           return JSON.stringify({
             slots: slots.slice(0, 20).map((s) => ({
               start: s.start.toISOString(),

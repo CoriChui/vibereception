@@ -42,10 +42,7 @@ import type {
  * in the UI. The adapter itself does not convert — callers provide UTC.
  */
 
-type BusinessHours = Record<
-  string,
-  { open: boolean; start: string; end: string }
->;
+type BusinessHours = Record<string, { open: boolean; start: string; end: string }>;
 
 const DAY_OF_WEEK_KEYS = [
   'sunday',
@@ -96,20 +93,17 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     // No-op — the connection is implicit in Salon.activeBookingProvider.
   }
 
-  async disconnect(salonId: string): Promise<void> {
+  disconnect(salonId: string): Promise<void> {
     // "Disconnecting" built-in means switching to a different provider.
     // That's the user's responsibility via the Settings Booking panel.
     // We just log and return so the BookingController doesn't throw.
     this.logger.log(`Built-in provider disconnect requested for salon ${salonId} (no-op)`);
+    return Promise.resolve();
   }
 
   // ── Availability (computed from business hours − existing bookings) ──
 
-  async listAvailability(
-    salonId: string,
-    range: DateRange,
-    serviceId?: string,
-  ): Promise<Slot[]> {
+  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
       select: { businessHours: true, timezone: true },
@@ -168,9 +162,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
           // Skip slots outside the requested range
           if (slotEnd > range.start && slotStart < range.end) {
             // Skip if overlaps any existing booking
-            const overlaps = bookings.some(
-              (b) => b.startTime < slotEnd && b.endTime > slotStart,
-            );
+            const overlaps = bookings.some((b) => b.startTime < slotEnd && b.endTime > slotStart);
             if (!overlaps) {
               slots.push({ start: slotStart, end: slotEnd });
             }
@@ -216,10 +208,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
 
   // ── Create booking (write to local Booking table) ────────────────
 
-  async createBookingOrLink(
-    salonId: string,
-    params: CreateBookingParams,
-  ): Promise<BookingResult> {
+  async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
     const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
 
     // Upsert the customer record so we deduplicate across repeated bookings
@@ -318,9 +307,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       });
       if (!booking) {
         throw new NotFoundException({
-          errors: [
-            { code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' },
-          ],
+          errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
         });
       }
       return booking;
@@ -330,9 +317,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     });
     if (!booking) {
       throw new NotFoundException({
-        errors: [
-          { code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' },
-        ],
+        errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
       });
     }
     return booking;
@@ -393,11 +378,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
 }
 
 /** Fuzzy dedupe key: lower(name trimmed) + last 4 of phone digits + email domain. */
-function buildDedupeKey(input: {
-  name?: string;
-  phone?: string;
-  email?: string;
-}): string | null {
+function buildDedupeKey(input: { name?: string; phone?: string; email?: string }): string | null {
   const name = input.name?.trim().toLowerCase().replace(/\s+/g, ' ') ?? '';
   const phoneDigits = (input.phone ?? '').replace(/\D/g, '');
   const lastFour = phoneDigits.slice(-4);

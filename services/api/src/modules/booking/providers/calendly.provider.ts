@@ -7,10 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'crypto';
-import type {
-  BookingConnection,
-  BookingProvider as BookingProviderEnum,
-} from '@prisma/client';
+import type { BookingConnection, BookingProvider as BookingProviderEnum } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { decrypt, encrypt } from '../../../common/crypto.js';
 import type { AppConfig } from '../../../config/configuration.js';
@@ -295,10 +292,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
 
   // ── Writes (link-tier hand-off) ──────────────────────────────────
 
-  async createBookingOrLink(
-    salonId: string,
-    params: CreateBookingParams,
-  ): Promise<BookingResult> {
+  async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
@@ -389,9 +383,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     const tenMinutes = 10 * 60 * 1000;
     if (Date.now() - parseInt(timestamp, 10) > tenMinutes) {
       throw new BadRequestException({
-        errors: [
-          { code: ErrorCodes.BOOKING.INVALID_STATE, message: 'OAuth state has expired' },
-        ],
+        errors: [{ code: ErrorCodes.BOOKING.INVALID_STATE, message: 'OAuth state has expired' }],
       });
     }
     return salonId;
@@ -490,9 +482,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         const externalId = event.uri.split('/').pop() ?? event.uri;
         const startTime = new Date(event.start_time);
         const endTime = new Date(event.end_time);
-        const durationMinutes = Math.round(
-          (endTime.getTime() - startTime.getTime()) / 60_000,
-        );
+        const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / 60_000);
         try {
           await this.prisma.booking.upsert({
             where: {

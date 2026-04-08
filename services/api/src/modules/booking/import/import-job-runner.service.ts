@@ -2,11 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import type { ImportJob, ImportJobSource, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service.js';
-import type {
-  ImportJobContext,
-  ImportJobHandler,
-  ImportJobResult,
-} from './import-job.types.js';
+import type { ImportJobContext, ImportJobHandler, ImportJobResult } from './import-job.types.js';
 
 /*
  * ImportJobRunner — lightweight in-process background runner for the
@@ -46,10 +42,7 @@ export class ImportJobRunner {
   }
 
   /** Create a new import job and return its id. */
-  async enqueue(params: {
-    salonId: string;
-    source: ImportJobSource;
-  }): Promise<ImportJob> {
+  async enqueue(params: { salonId: string; source: ImportJobSource }): Promise<ImportJob> {
     const job = await this.prisma.importJob.create({
       data: {
         salonId: params.salonId,
@@ -166,9 +159,7 @@ export class ImportJobRunner {
     // Otherwise mark COMPLETED outright. Prisma requires an explicit
     // DbNull sentinel to write SQL NULL to a Json column.
     const stagedDataValue =
-      result.stagedData === undefined
-        ? undefined
-        : (result.stagedData as Prisma.InputJsonValue);
+      result.stagedData === undefined ? undefined : (result.stagedData as Prisma.InputJsonValue);
     await this.prisma.importJob.update({
       where: { id: job.id },
       data: {
