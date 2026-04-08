@@ -10,6 +10,8 @@ const OverviewPage = lazy(() => import('@/pages/dashboard/overview'));
 const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
 const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
 const LeadsPage = lazy(() => import('@/pages/dashboard/leads'));
+const CustomersPage = lazy(() => import('@/pages/dashboard/customers'));
+const BookingsPage = lazy(() => import('@/pages/dashboard/bookings'));
 const SettingsPage = lazy(() => import('@/pages/dashboard/settings'));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -96,6 +98,22 @@ export function AppRoutes() {
             element={
               <Suspense>
                 <LeadsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="customers"
+            element={
+              <Suspense>
+                <CustomersPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="bookings"
+            element={
+              <Suspense>
+                <BookingsPage />
               </Suspense>
             }
           />

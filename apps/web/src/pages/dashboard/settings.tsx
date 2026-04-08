@@ -7,6 +7,7 @@ import { SalonProfileForm } from '@/components/salon/salon-profile-form';
 import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { AiToneForm } from '@/components/salon/ai-tone-form';
 import { OAuthConnectionCard } from '@/components/onboarding/steps/oauth-connection-card';
+import { BookingProviderPanel } from '@/components/dashboard/booking-provider-panel';
 import { salonApi, instagramApi, calendlyApi, billingApi } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import type { SalonProfileFormValues } from '@/components/salon/salon-profile-form';
@@ -167,6 +168,7 @@ export default function SettingsPage() {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="services">Services</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          <TabsTrigger value="booking">Booking</TabsTrigger>
           <TabsTrigger value="ai">AI</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
         </TabsList>
@@ -253,6 +255,17 @@ export default function SettingsPage() {
               />
             )}
           </div>
+        </TabsContent>
+
+        {/* ── Booking ── */}
+        <TabsContent value="booking" className="mt-10 space-y-10">
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            Switch booking providers, re-import historical data, and review past Smart Imports.
+          </p>
+          <BookingProviderPanel />
         </TabsContent>
 
         {/* ── AI ── */}

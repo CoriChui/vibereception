@@ -11,7 +11,7 @@ export const ONBOARDING_STEPS = [
   { label: 'Salon Profile' },
   { label: 'Services' },
   { label: 'Instagram' },
-  { label: 'Calendly' },
+  { label: 'Booking' },
   { label: 'AI Tone' },
   { label: 'Review' },
 ] as const;
