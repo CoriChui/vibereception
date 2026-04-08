@@ -1,21 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  CheckCircle2,
-  ChevronLeft,
-  AlertTriangle,
-  Pencil,
-  Loader2,
-  Instagram,
-  Calendar,
-  Store,
-  Scissors,
-  Bot,
-} from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { EditorialSubmitButton, EditorialCancelButton } from '@/components/ui/editorial-sheet';
 import { salonApi, instagramApi, calendlyApi, ApiClientError } from '@/lib/api-client';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
 
@@ -94,174 +81,204 @@ export function ReviewActivateStep({ onBack }: ReviewActivateStepProps) {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Review &amp; Activate</CardTitle>
-        <CardDescription>
-          Check everything looks good, then activate your AI receptionist.
-        </CardDescription>
-      </CardHeader>
+    <div className="space-y-12">
+      {/* ── Editorial header ──────────────────────────────────────────── */}
+      <header className="space-y-6">
+        <h2
+          className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Review &amp; activate
+        </h2>
+        <div className="h-px w-12 bg-accent" />
+        <p
+          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          One last look before VibeReception begins answering your DMs.
+        </p>
+      </header>
 
-      <CardContent className="space-y-6">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <>
-            {/* ── Warning banner ─────────────────────────────────────────── */}
-            {!canActivate && (
-              <div className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div className="space-y-1">
-                  <p className="font-medium">Some required steps are incomplete</p>
-                  <p className="text-destructive/80">
-                    Please complete:{' '}
-                    {missingRequired.map((s) => STEP_LABELS[s]).join(', ')}
-                  </p>
+      {isLoading ? (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+        </div>
+      ) : (
+        <>
+          {/* ── Warning banner — left hairline destructive ─────────── */}
+          {!canActivate && (
+            <div className="border-l border-destructive pl-5">
+              <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-destructive">
+                Required steps incomplete
+              </p>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+                Please complete:{' '}
+                <span className="text-foreground">
+                  {missingRequired.map((s) => STEP_LABELS[s]).join(', ')}
+                </span>
+              </p>
+            </div>
+          )}
+
+          {/* ── Summary sections ─────────────────────────────────────── */}
+          <ol className="divide-y divide-border/60 border-y border-border/60">
+            {/* 1. Salon Profile */}
+            <SummarySection
+              title="Salon Profile"
+              completed={completedSteps.includes(0)}
+              onEdit={() => goToStep(0)}
+            >
+              {salon ? (
+                <div className="space-y-2">
+                  <p className="text-[15px] font-medium text-foreground">{salon.name}</p>
+                  {(salon.phone || salon.timezone) && (
+                    <ul className="space-y-1 text-[13px] text-muted-foreground">
+                      {salon.phone && <li>{salon.phone}</li>}
+                      {salon.timezone && <li>{salon.timezone}</li>}
+                    </ul>
+                  )}
                 </div>
-              </div>
-            )}
+              ) : (
+                <p
+                  className="font-display text-[13px] italic text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  Not configured yet
+                </p>
+              )}
+            </SummarySection>
 
-            {/* ── Summary sections ─────────────────────────────────────── */}
-            <div className="space-y-4">
-              {/* 1. Salon Profile */}
-              <SummarySection
-                icon={<Store className="h-4 w-4" />}
-                title="Salon Profile"
-                completed={completedSteps.includes(0)}
-                onEdit={() => goToStep(0)}
-              >
-                {salon ? (
-                  <ul className="space-y-0.5 text-sm text-muted-foreground">
-                    <li>
-                      <span className="font-medium text-foreground">{salon.name}</span>
+            {/* 2. Services */}
+            <SummarySection
+              title="Services"
+              completed={completedSteps.includes(1)}
+              onEdit={() => goToStep(1)}
+            >
+              {services.length > 0 ? (
+                <ul className="divide-y divide-border/40">
+                  {services.map((service) => (
+                    <li
+                      key={service.id}
+                      className="flex items-baseline justify-between py-2 first:pt-0 last:pb-0"
+                    >
+                      <span className="text-[13px] font-medium uppercase tracking-[0.12em] text-foreground">
+                        {service.name}
+                      </span>
+                      <span className="font-display text-[13px] tabular-nums text-muted-foreground">
+                        ${parseFloat(service.price).toFixed(2)}
+                      </span>
                     </li>
-                    {salon.phone && <li>Phone: {salon.phone}</li>}
-                    {salon.timezone && <li>Timezone: {salon.timezone}</li>}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">Not configured yet</p>
-                )}
-              </SummarySection>
+                  ))}
+                </ul>
+              ) : (
+                <p
+                  className="font-display text-[13px] italic text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  No services added
+                </p>
+              )}
+            </SummarySection>
 
-              <Separator />
-
-              {/* 2. Services */}
-              <SummarySection
-                icon={<Scissors className="h-4 w-4" />}
-                title="Services"
-                completed={completedSteps.includes(1)}
-                onEdit={() => goToStep(1)}
-              >
-                {services.length > 0 ? (
-                  <ul className="space-y-1 text-sm text-muted-foreground">
-                    {services.map((service) => (
-                      <li key={service.id} className="flex items-center justify-between">
-                        <span className="font-medium text-foreground">{service.name}</span>
-                        <span>${parseFloat(service.price).toFixed(2)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">No services added</p>
-                )}
-              </SummarySection>
-
-              <Separator />
-
-              {/* 3. Instagram */}
-              <SummarySection
-                icon={<Instagram className="h-4 w-4" />}
-                title="Instagram"
-                completed={completedSteps.includes(2)}
-                onEdit={() => goToStep(2)}
-              >
-                {instagramConnection ? (
-                  <div className="flex items-center gap-2 text-sm">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                    <span className="text-muted-foreground">
-                      Connected as{' '}
-                      <span className="font-medium text-foreground">
-                        @{instagramConnection.instagramUsername}
-                      </span>
+            {/* 3. Instagram */}
+            <SummarySection
+              title="Instagram"
+              completed={completedSteps.includes(2)}
+              onEdit={() => goToStep(2)}
+            >
+              {instagramConnection ? (
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
+                  />
+                  <span className="text-[13px] text-muted-foreground">
+                    Connected as{' '}
+                    <span className="font-medium text-foreground">
+                      @{instagramConnection.instagramUsername}
                     </span>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">Not connected</p>
-                )}
-              </SummarySection>
+                  </span>
+                </div>
+              ) : (
+                <p
+                  className="font-display text-[13px] italic text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  Not connected
+                </p>
+              )}
+            </SummarySection>
 
-              <Separator />
-
-              {/* 4. Calendly */}
-              <SummarySection
-                icon={<Calendar className="h-4 w-4" />}
-                title="Calendly"
-                completed={completedSteps.includes(3)}
-                onEdit={() => goToStep(3)}
-                optional
-              >
-                {calendlyConnection ? (
-                  <div className="flex items-center gap-2 text-sm">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                    <span className="text-muted-foreground">
-                      Connected as{' '}
-                      <span className="font-medium text-foreground">
-                        {calendlyConnection.calendlyUsername}
-                      </span>
+            {/* 4. Calendly */}
+            <SummarySection
+              title="Calendly"
+              completed={completedSteps.includes(3)}
+              onEdit={() => goToStep(3)}
+              optional
+            >
+              {calendlyConnection ? (
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
+                  />
+                  <span className="text-[13px] text-muted-foreground">
+                    Connected as{' '}
+                    <span className="font-medium text-foreground">
+                      {calendlyConnection.calendlyUsername}
                     </span>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">Skipped</p>
-                )}
-              </SummarySection>
+                  </span>
+                </div>
+              ) : (
+                <p
+                  className="font-display text-[13px] italic text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  Skipped
+                </p>
+              )}
+            </SummarySection>
 
-              <Separator />
+            {/* 5. AI Tone */}
+            <SummarySection
+              title="AI Tone"
+              completed={completedSteps.includes(4)}
+              onEdit={() => goToStep(4)}
+            >
+              {salon?.tone ? (
+                <p
+                  className="font-display text-[13px] italic leading-relaxed text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  {truncate(salon.tone)}
+                </p>
+              ) : (
+                <p
+                  className="font-display text-[13px] italic text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  Using default tone
+                </p>
+              )}
+            </SummarySection>
+          </ol>
 
-              {/* 5. AI Tone */}
-              <SummarySection
-                icon={<Bot className="h-4 w-4" />}
-                title="AI Tone"
-                completed={completedSteps.includes(4)}
-                onEdit={() => goToStep(4)}
-              >
-                {salon?.tone ? (
-                  <p className="text-sm text-muted-foreground">{truncate(salon.tone)}</p>
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">Using default tone</p>
-                )}
-              </SummarySection>
-            </div>
-
-            {/* ── Actions ───────────────────────────────────────────────── */}
-            <div className="flex items-center justify-between pt-2">
-              <Button variant="ghost" onClick={onBack} className="gap-1.5">
-                <ChevronLeft className="h-4 w-4" />
-                Back
-              </Button>
-
-              <Button
-                onClick={handleActivate}
-                disabled={!canActivate}
-                size="lg"
-                className="gap-2"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Activate AI Receptionist
-              </Button>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          {/* ── Footer actions ───────────────────────────────────────── */}
+          <div className="flex items-center justify-between border-t border-border pt-8">
+            <EditorialCancelButton onClick={onBack}>← Back</EditorialCancelButton>
+            <EditorialSubmitButton type="button" onClick={handleActivate} disabled={!canActivate}>
+              Activate VibeReception
+            </EditorialSubmitButton>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
 // ── SummarySection sub-component ─────────────────────────────────────────────
 
 interface SummarySectionProps {
-  icon: React.ReactNode;
   title: string;
   completed: boolean;
   onEdit: () => void;
@@ -270,7 +287,6 @@ interface SummarySectionProps {
 }
 
 function SummarySection({
-  icon,
   title,
   completed,
   onEdit,
@@ -278,32 +294,46 @@ function SummarySection({
   children,
 }: SummarySectionProps) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground">{icon}</span>
-          <span className="text-sm font-semibold text-foreground">{title}</span>
+    <li className="py-6">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className={
+              completed
+                ? 'block h-[7px] w-[7px] shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
+                : 'block h-[7px] w-[7px] shrink-0 rounded-full border border-muted-foreground/40'
+            }
+          />
+          <span
+            className={
+              completed
+                ? 'text-[11px] font-medium uppercase tracking-[0.22em] text-foreground'
+                : 'text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground'
+            }
+          >
+            {title}
+          </span>
           {optional && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-              Optional
+            <span
+              className="font-display text-[10px] italic text-muted-foreground/50"
+              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+            >
+              *optional*
             </span>
-          )}
-          {completed && (
-            <CheckCircle2 className="h-3.5 w-3.5 text-green-500" aria-label="Completed" />
           )}
         </div>
 
         <button
           type="button"
           onClick={onEdit}
-          className="flex items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:text-foreground"
         >
-          <Pencil className="h-3 w-3" />
           Edit
         </button>
       </div>
 
-      <div className="pl-6">{children}</div>
-    </div>
+      <div className="mt-4 pl-[19px]">{children}</div>
+    </li>
   );
 }

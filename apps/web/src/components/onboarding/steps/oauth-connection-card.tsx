@@ -1,5 +1,5 @@
-import { CheckCircle2, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 
 interface OAuthConnectionCardProps {
   platform: string;
@@ -25,51 +25,80 @@ export function OAuthConnectionCard({
   onSkip,
 }: OAuthConnectionCardProps) {
   return (
-    <div className="rounded-lg border border-border bg-card p-6 space-y-4">
-      <div className="space-y-1">
-        <h3 className="text-base font-semibold text-foreground">Connect {platform}</h3>
-        <p className="text-sm text-muted-foreground">{description}</p>
+    <div className="border border-border bg-transparent p-8 space-y-7">
+      <div className="space-y-3">
+        <h3
+          className="font-display text-[26px] font-light leading-tight tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Connect {platform}
+        </h3>
+        <div className="h-px w-8 bg-accent" />
+        <p
+          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          {description}
+        </p>
       </div>
 
       {connected ? (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0" />
-            <span className="text-sm font-medium text-foreground">
-              {username ? `Connected as @${username}` : 'Connected'}
+        <div className="flex items-center justify-between gap-4 pt-2">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="block h-1.5 w-1.5 rounded-full bg-accent" />
+            <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+              {username ? (
+                <>
+                  Connected as <span className="text-foreground">@{username}</span>
+                </>
+              ) : (
+                'Connected'
+              )}
             </span>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
             onClick={onDisconnect}
             disabled={isLoading}
-            className="text-destructive hover:text-destructive"
+            className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
           >
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Disconnect'}
-          </Button>
+            {isLoading ? (
+              <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.5} />
+            ) : (
+              'Disconnect'
+            )}
+          </button>
         </div>
       ) : (
-        <div className="flex items-center gap-3">
-          <Button onClick={onConnect} disabled={isLoading} className="gap-2">
-            {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Connecting…
-              </>
-            ) : (
-              `Connect ${platform}`
+        <div className="flex items-center justify-between gap-4 pt-2">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="block h-1.5 w-1.5 rounded-full border border-muted-foreground/40"
+            />
+            <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+              Not connected
+            </span>
+          </div>
+          <div className="flex items-center gap-6">
+            {isOptional && onSkip && (
+              <button
+                type="button"
+                onClick={onSkip}
+                className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Skip
+              </button>
             )}
-          </Button>
-          {isOptional && onSkip && (
-            <button
+            <EditorialSubmitButton
               type="button"
-              onClick={onSkip}
-              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+              onClick={onConnect}
+              loading={isLoading}
+              loadingText="Connecting"
             >
-              Skip for now
-            </button>
-          )}
+              Connect {platform}
+            </EditorialSubmitButton>
+          </div>
         </div>
       )}
     </div>

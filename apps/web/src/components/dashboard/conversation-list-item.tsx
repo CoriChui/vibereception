@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import type { Conversation } from '@receptionist/shared';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from './status-badge';
-import { Badge } from '@/components/ui/badge';
 
 interface ConversationListItemProps {
   conversation: Conversation;
@@ -44,41 +43,47 @@ export function ConversationListItem({ conversation }: ConversationListItemProps
     <Link
       to={`/dashboard/conversations/${conversation.id}`}
       className={cn(
-        'flex items-start gap-3 border-b px-4 py-3 transition-colors hover:bg-accent/50',
-        isHandoff && 'border-l-2 border-l-amber-400',
+        'flex items-start gap-4 border-b border-border px-2 py-5 transition-colors hover:bg-muted/40',
+        isHandoff && 'border-l border-l-destructive pl-4',
       )}
     >
-      {/* Avatar placeholder */}
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground uppercase">
+      {/* Monogram — hairline ring circle */}
+      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-border/70 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
         {userName.slice(0, 2)}
       </div>
 
       {/* Main content */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">{userName}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="truncate text-[15px] font-medium text-foreground">{userName}</span>
+          <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
             {formatRelativeTime(conversation.updatedAt)}
           </span>
         </div>
 
-        {/* Badges row */}
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {/* Marker row */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <StatusBadge status={conversation.status} size="sm" />
-          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+          <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className="block h-[6px] w-[6px] rounded-full border border-muted-foreground/40"
+            />
             {conversation.channel}
-          </Badge>
+          </span>
           {conversation.assignedTo === 'HUMAN' && (
-            <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-amber-600 border-amber-400">
+            <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-foreground">
+              <span
+                aria-hidden="true"
+                className="block h-[6px] w-[6px] rounded-full border border-destructive"
+              />
               Human
-            </Badge>
+            </span>
           )}
         </div>
 
         {/* Last message preview */}
-        {lastPreview && (
-          <p className="mt-1 truncate text-xs text-muted-foreground">{lastPreview}</p>
-        )}
+        {lastPreview && <p className="truncate text-[13px] text-muted-foreground">{lastPreview}</p>}
       </div>
     </Link>
   );

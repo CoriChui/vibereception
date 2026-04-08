@@ -42,21 +42,35 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ['"General Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        // Body — refined geometric sans, the closest free equivalent to Söhne
+        sans: [
+          '"Inter Tight"',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Helvetica Neue"',
+          'sans-serif',
+        ],
+        // Display — variable serif with optical sizing, editorial feel
+        display: ['Fraunces', '"Times New Roman"', 'Georgia', 'serif'],
       },
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        lg: 'var(--radius)', // 8px
+        md: 'calc(var(--radius) - 2px)', // 6px
+        sm: 'calc(var(--radius) - 4px)', // 4px - IG input radius
       },
       keyframes: {
         'fade-in': {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
         },
+        'slide-up': {
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
       },
       animation: {
-        'fade-in': 'fade-in 250ms ease-out forwards',
+        'fade-in': 'fade-in 200ms ease-out forwards',
+        'slide-up': 'slide-up 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
       },
     },
   },

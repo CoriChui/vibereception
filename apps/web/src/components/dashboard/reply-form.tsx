@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { EditorialTextarea, EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 import { conversationApi } from '@/lib/api-client';
-import { SendHorizonal } from 'lucide-react';
 
 interface ReplyFormProps {
   salonId: string;
@@ -16,8 +14,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
   const queryClient = useQueryClient();
 
   const { mutate: sendReply, isPending } = useMutation({
-    mutationFn: () =>
-      conversationApi.sendReply(salonId, conversationId, { content }),
+    mutationFn: () => conversationApi.sendReply(salonId, conversationId, { content }),
     onSuccess: () => {
       setContent('');
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
@@ -40,25 +37,36 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
     }
   }
 
+  const isDisabled = disabled || isPending || !content.trim();
+
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 items-end">
-      <Textarea
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder={disabled ? 'Conversation is read-only' : 'Type a reply… (⌘+Enter to send)'}
-        disabled={disabled || isPending}
-        rows={2}
-        className="flex-1 resize-none"
-      />
-      <Button
-        type="submit"
-        size="icon"
-        disabled={disabled || isPending || !content.trim()}
-        aria-label="Send reply"
-      >
-        <SendHorizonal className="h-4 w-4" />
-      </Button>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="editorial-field">
+        <label
+          htmlFor="reply-content"
+          className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
+        >
+          Reply
+        </label>
+        <div className="mt-4">
+          <EditorialTextarea
+            id="reply-content"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              disabled ? 'Conversation is read-only' : 'Type a reply… (\u2318+Enter to send)'
+            }
+            disabled={disabled || isPending}
+            rows={3}
+          />
+        </div>
+      </div>
+      <div className="flex items-center justify-end">
+        <EditorialSubmitButton type="submit" loading={isPending} disabled={isDisabled}>
+          Send reply
+        </EditorialSubmitButton>
+      </div>
     </form>
   );
 }

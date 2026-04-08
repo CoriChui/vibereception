@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2, Clock, DollarSign, PackageOpen } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Pencil, Trash2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ServiceFormDialog } from '@/components/onboarding/steps/service-form-dialog';
+import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 import { salonApi } from '@/lib/api-client';
 import type { SalonService } from '@receptionist/shared';
 
@@ -62,79 +62,92 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
 
   return (
     <>
-      {/* Header row with Add button */}
-      <div className="flex items-center justify-between">
-        <span />
-        <Button size="sm" onClick={handleAddService} className="gap-1.5">
-          <Plus className="h-4 w-4" />
-          Add Service
-        </Button>
-      </div>
-
-      {/* Services list */}
       {services.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border py-12 text-center">
-          <PackageOpen className="h-10 w-10 text-muted-foreground/50" />
-          <div>
-            <p className="text-sm font-medium text-foreground">No services yet</p>
-            <p className="text-sm text-muted-foreground">
-              Add at least one service to continue.
-            </p>
+        // ── Empty state — quiet editorial invitation ──────────────────────
+        <div className="border border-dashed border-border/60 px-8 py-20 text-center">
+          <p
+            className="font-display text-[20px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            No services yet.
+          </p>
+          <p className="mt-4 text-[10px] uppercase tracking-[0.25em] text-muted-foreground/60">
+            Add at least one to continue.
+          </p>
+          <div className="mt-10 flex items-center justify-center">
+            <EditorialSubmitButton type="button" onClick={handleAddService}>
+              Add your first service
+            </EditorialSubmitButton>
           </div>
-          <Button variant="outline" size="sm" onClick={handleAddService} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            Add your first service
-          </Button>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {services.map((service) => (
-            <li
-              key={service.id}
-              className="flex items-start justify-between rounded-lg border border-border bg-card p-4 gap-4"
+        <>
+          {/* ── Header row — quiet "+ Add a service" link aligned right ───── */}
+          <div className="flex items-center justify-end pb-2">
+            <button
+              type="button"
+              onClick={handleAddService}
+              className="group flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
             >
-              <div className="flex-1 min-w-0 space-y-1">
-                <p className="font-medium leading-snug truncate">{service.name}</p>
-                {service.description && (
-                  <p className="text-sm text-muted-foreground line-clamp-2">
-                    {service.description}
-                  </p>
-                )}
-                <div className="flex items-center gap-4 pt-0.5">
-                  <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                    <DollarSign className="h-3.5 w-3.5" />
-                    {parseFloat(service.price).toFixed(2)}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                    <Clock className="h-3.5 w-3.5" />
-                    {service.durationMinutes} min
-                  </span>
-                </div>
-              </div>
+              <span
+                className="font-display text-[14px] italic leading-none transition-colors group-hover:text-accent"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+              >
+                +
+              </span>
+              Add a service
+            </button>
+          </div>
 
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => handleEditService(service)}
-                  aria-label={`Edit ${service.name}`}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-destructive hover:text-destructive"
-                  onClick={() => setDeletingService(service)}
-                  aria-label={`Delete ${service.name}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+          {/* ── Services list — divided by hairlines ───────────────────────── */}
+          <ul className="divide-y divide-border/60 border-y border-border/60">
+            {services.map((service) => (
+              <li key={service.id} className="group flex items-start justify-between gap-6 py-6">
+                <div className="min-w-0 flex-1 space-y-2">
+                  {/*
+                   * Using <p> rather than <h3> because globals.css maps all
+                   * heading tags to Fraunces display with opsz:144, which
+                   * over-weights a 15px list-item label. A list-item label is
+                   * body text, not a display headline — semantic <p> is
+                   * correct and avoids the global serif override.
+                   */}
+                  <p className="text-[15px] font-medium leading-snug text-foreground">
+                    {service.name}
+                  </p>
+                  {service.description && (
+                    <p className="text-[13px] leading-relaxed text-muted-foreground">
+                      {service.description}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-4 pt-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
+                    <span className="tabular-nums">${parseFloat(service.price).toFixed(2)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{service.durationMinutes} min</span>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-5 opacity-60 transition-opacity group-hover:opacity-100">
+                  <button
+                    type="button"
+                    onClick={() => handleEditService(service)}
+                    aria-label={`Edit ${service.name}`}
+                    className="text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingService(service)}
+                    aria-label={`Delete ${service.name}`}
+                    className="text-muted-foreground transition-colors hover:text-destructive"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {/* Add/Edit dialog */}

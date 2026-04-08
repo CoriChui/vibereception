@@ -1,5 +1,11 @@
-import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+/*
+ * Editorial onboarding stepper — a horizontal timeline you'd find in a fine
+ * playbill. A hairline runs through dotted markers, each labelled with a Roman
+ * numeral and a name. Active is filled champagne, completed is hollow champagne,
+ * upcoming is hollow muted.
+ */
 
 export const ONBOARDING_STEPS = [
   { label: 'Salon Profile' },
@@ -9,6 +15,8 @@ export const ONBOARDING_STEPS = [
   { label: 'AI Tone' },
   { label: 'Review' },
 ] as const;
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 
 type StepStatus = 'completed' | 'current' | 'upcoming';
 
@@ -30,57 +38,77 @@ export function OnboardingStepper({
   onStepClick,
 }: OnboardingStepperProps) {
   return (
-    <nav aria-label="Onboarding progress" className="flex flex-col gap-1">
-      {ONBOARDING_STEPS.map((step, index) => {
-        const status = getStepStatus(index, currentStep, completedSteps);
-        const isClickable = status === 'completed' || status === 'current';
+    <nav aria-label="Onboarding progress" className="relative w-full">
+      {/* Hairline that runs behind all the markers */}
+      <div aria-hidden="true" className="absolute left-0 right-0 top-[28px] h-px bg-border" />
 
-        return (
-          <button
-            key={step.label}
-            type="button"
-            onClick={() => isClickable && onStepClick?.(index)}
-            disabled={!isClickable}
-            aria-current={status === 'current' ? 'step' : undefined}
-            className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors',
-              status === 'current' && 'bg-accent text-accent-foreground',
-              status === 'completed' && 'cursor-pointer hover:bg-accent/50 text-muted-foreground',
-              status === 'upcoming' && 'cursor-default text-muted-foreground/50',
-            )}
-          >
-            {/* Step indicator circle */}
-            <span
-              className={cn(
-                'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
-                status === 'completed' &&
-                  'border-primary bg-primary text-primary-foreground',
-                status === 'current' &&
-                  'border-primary text-primary',
-                status === 'upcoming' && 'border-muted-foreground/30 text-muted-foreground/40',
-              )}
-            >
-              {status === 'completed' ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <span>{index + 1}</span>
-              )}
-            </span>
+      <ol className="relative grid grid-cols-6 gap-x-2">
+        {ONBOARDING_STEPS.map((step, index) => {
+          const status = getStepStatus(index, currentStep, completedSteps);
+          const isClickable = status === 'completed' || status === 'current';
 
-            {/* Step label */}
-            <span
-              className={cn(
-                'text-sm font-medium',
-                status === 'current' && 'text-foreground',
-                status === 'completed' && 'text-muted-foreground',
-                status === 'upcoming' && 'text-muted-foreground/50',
-              )}
-            >
-              {step.label}
-            </span>
-          </button>
-        );
-      })}
+          return (
+            <li key={step.label} className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => isClickable && onStepClick?.(index)}
+                disabled={!isClickable}
+                aria-current={status === 'current' ? 'step' : undefined}
+                aria-label={`${step.label}, step ${index + 1} of ${ONBOARDING_STEPS.length}`}
+                className={cn(
+                  'group flex w-full flex-col items-center focus:outline-none',
+                  isClickable ? 'cursor-pointer' : 'cursor-default',
+                )}
+              >
+                {/* Roman numeral above the dot */}
+                <span
+                  className={cn(
+                    'mb-3 font-display text-[11px] italic leading-none transition-colors',
+                    status === 'current' && 'text-accent',
+                    status === 'completed' && 'text-muted-foreground group-hover:text-foreground',
+                    status === 'upcoming' && 'text-muted-foreground/40',
+                  )}
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                >
+                  {ROMAN[index]}
+                </span>
+
+                {/* Dot marker — sits on the hairline */}
+                <span
+                  className={cn(
+                    'relative z-10 flex items-center justify-center bg-background transition-all duration-300 ease-out',
+                    status === 'current' && 'h-[10px] w-[10px]',
+                    status !== 'current' && 'h-[8px] w-[8px]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'h-full w-full rounded-full transition-all duration-300 ease-out',
+                      status === 'current' &&
+                        'bg-accent shadow-[0_0_0_4px_hsl(var(--accent)/0.15)]',
+                      status === 'completed' &&
+                        'bg-accent group-hover:shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
+                      status === 'upcoming' && 'border border-muted-foreground/40',
+                    )}
+                  />
+                </span>
+
+                {/* Step label */}
+                <span
+                  className={cn(
+                    'mt-4 text-center text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
+                    status === 'current' && 'text-foreground',
+                    status === 'completed' && 'text-muted-foreground group-hover:text-foreground',
+                    status === 'upcoming' && 'text-muted-foreground/50',
+                  )}
+                >
+                  {step.label}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }

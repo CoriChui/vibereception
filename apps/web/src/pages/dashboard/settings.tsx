@@ -1,10 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, ExternalLink } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 import { SalonProfileForm } from '@/components/salon/salon-profile-form';
 import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { AiToneForm } from '@/components/salon/ai-tone-form';
@@ -153,8 +151,16 @@ export default function SettingsPage() {
   // ── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="p-10 space-y-10 max-w-4xl">
+      <header className="space-y-6">
+        <h1
+          className="font-display text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Settings
+        </h1>
+        <div className="h-px w-12 bg-accent" />
+      </header>
 
       <Tabs defaultValue="profile">
         <TabsList>
@@ -166,231 +172,215 @@ export default function SettingsPage() {
         </TabsList>
 
         {/* ── Profile ── */}
-        <TabsContent value="profile" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Salon Profile</CardTitle>
-              <CardDescription>
-                Update your salon information, business hours, and contact details.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {salonLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <SalonProfileForm
-                  defaultValues={profileDefaultValues}
-                  onSubmit={handleProfileSave}
-                  isPending={profileMutation.isPending}
-                  submitLabel="Save changes"
-                  error={profileMutation.error instanceof Error ? profileMutation.error : null}
-                />
-              )}
-            </CardContent>
-          </Card>
+        <TabsContent value="profile" className="mt-10 space-y-10">
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            Update your salon information, business hours, and contact details.
+          </p>
+          {salonLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+            </div>
+          ) : (
+            <SalonProfileForm
+              defaultValues={profileDefaultValues}
+              onSubmit={handleProfileSave}
+              isPending={profileMutation.isPending}
+              submitLabel="Save changes"
+              error={profileMutation.error instanceof Error ? profileMutation.error : null}
+            />
+          )}
         </TabsContent>
 
         {/* ── Services ── */}
-        <TabsContent value="services" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Services Catalog</CardTitle>
-              <CardDescription>
-                Manage the services your salon offers. These are used by the AI to answer booking
-                questions.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {salonLoading || !salon ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <ServicesCatalog salonId={salon.id} />
-              )}
-            </CardContent>
-          </Card>
+        <TabsContent value="services" className="mt-10 space-y-10">
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            Manage the services your salon offers. These are used by VibeReception to answer booking
+            questions.
+          </p>
+          {salonLoading || !salon ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+            </div>
+          ) : (
+            <ServicesCatalog salonId={salon.id} />
+          )}
         </TabsContent>
 
         {/* ── Integrations ── */}
-        <TabsContent value="integrations" className="mt-4 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Instagram</CardTitle>
-              <CardDescription>
-                Connect your Instagram account so the AI can respond to DMs on your behalf.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {salonLoading || instagramLoading ? (
-                <div className="flex items-center justify-center py-6">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <OAuthConnectionCard
-                  platform="Instagram"
-                  description="Allow the AI Receptionist to read and reply to Instagram Direct Messages."
-                  connected={!!instagramStatus}
-                  username={instagramStatus?.instagramUsername ?? null}
-                  onConnect={() => void handleInstagramConnect()}
-                  onDisconnect={() => instagramDisconnectMutation.mutate()}
-                  isLoading={instagramDisconnectMutation.isPending}
-                />
-              )}
-            </CardContent>
-          </Card>
+        <TabsContent value="integrations" className="mt-10 space-y-10">
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            Connect the tools VibeReception needs to read DMs and book appointments.
+          </p>
+          <div className="space-y-6">
+            {salonLoading || instagramLoading ? (
+              <div className="flex items-center justify-center py-6">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+              </div>
+            ) : (
+              <OAuthConnectionCard
+                platform="Instagram"
+                description="Allow VibeReception to read and reply to Instagram Direct Messages."
+                connected={!!instagramStatus}
+                username={instagramStatus?.instagramUsername ?? null}
+                onConnect={() => void handleInstagramConnect()}
+                onDisconnect={() => instagramDisconnectMutation.mutate()}
+                isLoading={instagramDisconnectMutation.isPending}
+              />
+            )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Calendly</CardTitle>
-              <CardDescription>
-                Connect Calendly so the AI can share booking links and check appointment
-                availability.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {salonLoading || calendlyLoading ? (
-                <div className="flex items-center justify-center py-6">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <OAuthConnectionCard
-                  platform="Calendly"
-                  description="Allow the AI Receptionist to access your Calendly scheduling links."
-                  connected={!!calendlyStatus}
-                  username={calendlyStatus?.calendlyUsername ?? null}
-                  onConnect={() => void handleCalendlyConnect()}
-                  onDisconnect={() => calendlyDisconnectMutation.mutate()}
-                  isLoading={calendlyDisconnectMutation.isPending}
-                />
-              )}
-            </CardContent>
-          </Card>
+            {salonLoading || calendlyLoading ? (
+              <div className="flex items-center justify-center py-6">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+              </div>
+            ) : (
+              <OAuthConnectionCard
+                platform="Calendly"
+                description="Allow VibeReception to access your Calendly scheduling links."
+                connected={!!calendlyStatus}
+                username={calendlyStatus?.calendlyUsername ?? null}
+                onConnect={() => void handleCalendlyConnect()}
+                onDisconnect={() => calendlyDisconnectMutation.mutate()}
+                isLoading={calendlyDisconnectMutation.isPending}
+              />
+            )}
+          </div>
         </TabsContent>
 
         {/* ── AI ── */}
-        <TabsContent value="ai" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>AI Tone</CardTitle>
-              <CardDescription>
-                Customise the personality and communication style your AI Receptionist uses.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {salonLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <AiToneForm
-                  defaultTone={salon?.tone ?? ''}
-                  salonName={salon?.name ?? ''}
-                  onSubmit={handleToneSave}
-                  isPending={toneMutation.isPending}
-                  submitLabel="Save changes"
-                />
-              )}
-            </CardContent>
-          </Card>
+        <TabsContent value="ai" className="mt-10 space-y-10">
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            Shape how VibeReception speaks on your behalf.
+          </p>
+          {salonLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+            </div>
+          ) : (
+            <AiToneForm
+              defaultTone={salon?.tone ?? ''}
+              salonName={salon?.name ?? ''}
+              onSubmit={handleToneSave}
+              isPending={toneMutation.isPending}
+              submitLabel="Save changes"
+            />
+          )}
         </TabsContent>
 
         {/* ── Billing ── */}
-        <TabsContent value="billing" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Subscription</CardTitle>
-              <CardDescription>Manage your plan and billing information.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {isTrialing && (
-                <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-muted/30 p-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary">Trial</Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Your free trial ends in{' '}
-                      <span className="font-medium text-foreground">{daysRemaining} day{daysRemaining !== 1 ? 's' : ''}</span>.
-                      {subscription?.trialEnd && (
-                        <> Trial expires on {formatDate(subscription.trialEnd)}.</>
-                      )}
-                    </p>
-                  </div>
-                </div>
-              )}
+        <TabsContent value="billing" className="mt-10 space-y-10">
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            Manage your plan and billing information.
+          </p>
 
-              {isActive && !isTrialing && (
-                <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-muted/30 p-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Badge className="bg-green-500/15 text-green-700 border-green-300">Active</Badge>
-                    </div>
-                    {subscription?.currentPeriodEnd && (
-                      <p className="text-sm text-muted-foreground">
-                        Current period ends on{' '}
-                        <span className="font-medium text-foreground">
-                          {formatDate(subscription.currentPeriodEnd)}
-                        </span>
-                        .
-                      </p>
-                    )}
-                    {subscription?.cancelAtPeriodEnd && (
-                      <p className="text-sm text-destructive">
-                        Your subscription will cancel at the end of the billing period.
-                      </p>
-                    )}
+          <div className="space-y-6">
+            {isTrialing && (
+              <div className="flex items-start justify-between gap-4 border border-border p-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="block h-1.5 w-1.5 rounded-full border border-muted-foreground/40"
+                    />
+                    <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                      Trial
+                    </span>
                   </div>
+                  <p className="text-sm text-muted-foreground">
+                    Your free trial ends in{' '}
+                    <span className="font-medium text-foreground">
+                      {daysRemaining} day{daysRemaining !== 1 ? 's' : ''}
+                    </span>
+                    .
+                    {subscription?.trialEnd && (
+                      <> Trial expires on {formatDate(subscription.trialEnd)}.</>
+                    )}
+                  </p>
                 </div>
-              )}
+              </div>
+            )}
 
-              {!isTrialing && !isActive && (
-                <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-muted/30 p-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="destructive">Inactive</Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      You don&apos;t have an active subscription. Upgrade to unlock all features.
-                    </p>
+            {isActive && !isTrialing && (
+              <div className="flex items-start justify-between gap-4 border border-border p-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden="true" className="block h-1.5 w-1.5 rounded-full bg-accent" />
+                    <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                      Active
+                    </span>
                   </div>
+                  {subscription?.currentPeriodEnd && (
+                    <p className="text-sm text-muted-foreground">
+                      Current period ends on{' '}
+                      <span className="font-medium text-foreground">
+                        {formatDate(subscription.currentPeriodEnd)}
+                      </span>
+                      .
+                    </p>
+                  )}
+                  {subscription?.cancelAtPeriodEnd && (
+                    <p className="text-sm text-destructive">
+                      Your subscription will cancel at the end of the billing period.
+                    </p>
+                  )}
                 </div>
-              )}
-            </CardContent>
-            <CardFooter className="flex gap-3 flex-wrap">
-              {(isActive || isTrialing) && (
-                <Button
-                  variant="outline"
-                  onClick={() => billingPortalMutation.mutate()}
-                  disabled={billingPortalMutation.isPending}
-                  className="gap-2"
-                >
-                  {billingPortalMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ExternalLink className="h-4 w-4" />
-                  )}
-                  Manage Billing
-                </Button>
-              )}
-              {!isActive && !isTrialing && (
-                <Button
-                  onClick={() => billingPortalMutation.mutate()}
-                  disabled={billingPortalMutation.isPending}
-                  className="gap-2"
-                >
-                  {billingPortalMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ExternalLink className="h-4 w-4" />
-                  )}
-                  Upgrade Plan
-                </Button>
-              )}
-            </CardFooter>
-          </Card>
+              </div>
+            )}
+
+            {!isTrialing && !isActive && (
+              <div className="flex items-start justify-between gap-4 border border-border p-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="block h-1.5 w-1.5 rounded-full border border-destructive"
+                    />
+                    <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                      Inactive
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    You don&apos;t have an active subscription. Upgrade to unlock all features.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center border-t border-border pt-8">
+            {(isActive || isTrialing) && (
+              <EditorialSubmitButton
+                type="button"
+                onClick={() => billingPortalMutation.mutate()}
+                loading={billingPortalMutation.isPending}
+              >
+                Manage billing
+              </EditorialSubmitButton>
+            )}
+            {!isActive && !isTrialing && (
+              <EditorialSubmitButton
+                type="button"
+                onClick={() => billingPortalMutation.mutate()}
+                loading={billingPortalMutation.isPending}
+              >
+                Upgrade plan
+              </EditorialSubmitButton>
+            )}
+          </div>
         </TabsContent>
       </Tabs>
     </div>

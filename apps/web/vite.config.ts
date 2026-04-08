@@ -11,11 +11,17 @@ export default defineConfig({
     },
   },
   server: {
-    port: 3001,
+    port: 4731,
     allowedHosts: true,
+    // HMR over ngrok: client connects via WSS to the public domain
+    hmr: {
+      protocol: 'wss',
+      host: 'uncupped-unmagnetised-ervin.ngrok-free.dev',
+      clientPort: 443,
+    },
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:4730',
         changeOrigin: true,
       },
     },

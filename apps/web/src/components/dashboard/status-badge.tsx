@@ -1,8 +1,14 @@
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import type { BadgeProps } from '@/components/ui/badge';
+
+/*
+ * Editorial status indicator — a small dot beside an uppercase tracking-wide
+ * label. No bright greens or blues, no pill chrome. The dot fills with
+ * champagne for active states, sits hollow muted for resting states, and
+ * uses the destructive wine for handoff/error.
+ */
 
 type StatusBadgeSize = 'sm' | 'default';
+type DotKind = 'filled-accent' | 'hollow-muted' | 'hollow-destructive' | 'filled-foreground';
 
 interface StatusBadgeProps {
   status: string;
@@ -11,38 +17,56 @@ interface StatusBadgeProps {
 }
 
 interface StatusConfig {
-  variant: BadgeProps['variant'];
   label: string;
-  className?: string;
+  dot: DotKind;
 }
 
 const STATUS_CONFIG: Record<string, StatusConfig> = {
   // Conversation statuses
-  ACTIVE: { variant: 'default', label: 'Active', className: 'bg-green-600 text-white border-green-600' },
-  HANDOFF: { variant: 'destructive', label: 'Handoff' },
-  CLOSED: { variant: 'secondary', label: 'Closed' },
+  ACTIVE: { label: 'Active', dot: 'filled-accent' },
+  HANDOFF: { label: 'Handoff', dot: 'hollow-destructive' },
+  CLOSED: { label: 'Closed', dot: 'hollow-muted' },
   // Lead statuses
-  NEW: { variant: 'default', label: 'New' },
-  ENGAGED: { variant: 'outline', label: 'Engaged' },
-  BOOKED: { variant: 'default', label: 'Booked', className: 'bg-blue-600 text-white border-blue-600' },
-  LOST: { variant: 'secondary', label: 'Lost' },
+  NEW: { label: 'New', dot: 'filled-foreground' },
+  ENGAGED: { label: 'Engaged', dot: 'filled-accent' },
+  BOOKED: { label: 'Booked', dot: 'filled-accent' },
+  LOST: { label: 'Lost', dot: 'hollow-muted' },
 };
 
-const FALLBACK_CONFIG: StatusConfig = { variant: 'outline', label: '' };
+const FALLBACK_CONFIG: StatusConfig = { label: '', dot: 'hollow-muted' };
+
+function getDotClasses(kind: DotKind): string {
+  switch (kind) {
+    case 'filled-accent':
+      return 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]';
+    case 'filled-foreground':
+      return 'bg-foreground shadow-[0_0_0_3px_hsl(var(--foreground)/0.1)]';
+    case 'hollow-destructive':
+      return 'border border-destructive';
+    case 'hollow-muted':
+    default:
+      return 'border border-muted-foreground/40';
+  }
+}
 
 export function StatusBadge({ status, size = 'default', className }: StatusBadgeProps) {
   const config = STATUS_CONFIG[status] ?? { ...FALLBACK_CONFIG, label: status };
+  const dotSize = size === 'sm' ? 'h-[6px] w-[6px]' : 'h-[7px] w-[7px]';
 
   return (
-    <Badge
-      variant={config.variant}
+    <span
       className={cn(
-        config.className,
-        size === 'sm' && 'px-1.5 py-0 text-[10px]',
+        'inline-flex items-center gap-2.5 text-foreground',
+        size === 'sm' ? 'text-[9px] tracking-[0.22em]' : 'text-[10px] tracking-[0.25em]',
+        'font-medium uppercase',
         className,
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn('block rounded-full', dotSize, getDotClasses(config.dot))}
+      />
       {config.label}
-    </Badge>
+    </span>
   );
 }

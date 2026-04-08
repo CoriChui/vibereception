@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { salonApi, ApiClientError } from '@/lib/api-client';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
-import { SalonProfileForm, type SalonProfileFormValues } from '@/components/salon/salon-profile-form';
+import {
+  SalonProfileForm,
+  type SalonProfileFormValues,
+} from '@/components/salon/salon-profile-form';
 import { type BusinessHours } from './business-hours-editor';
 
 // ── Component props ──────────────────────────────────────────────────────────
@@ -90,30 +92,36 @@ export function SalonProfileStep({ onNext, onBack: _onBack }: SalonProfileStepPr
 
   // ── Render ──────────────────────────────────────────────────────────────
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Tell us about your salon</CardTitle>
-        <CardDescription>
+    <div className="space-y-10">
+      <header className="space-y-6">
+        <h2
+          className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Tell us about your salon
+        </h2>
+        <div className="h-px w-12 bg-accent" />
+        <p
+          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
           This information helps us personalise your AI receptionist.
-        </CardDescription>
-      </CardHeader>
+        </p>
+      </header>
 
-      <CardContent>
-        {isSalonLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <SalonProfileForm
-            defaultValues={defaultValues}
-            onSubmit={handleSubmit}
-            isPending={isPending}
-            submitLabel="Continue"
-            error={mutationError instanceof Error ? mutationError : null}
-          />
-        )}
-      </CardContent>
-    </Card>
+      {isSalonLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <SalonProfileForm
+          defaultValues={defaultValues}
+          onSubmit={handleSubmit}
+          isPending={isPending}
+          submitLabel="Continue"
+          error={mutationError instanceof Error ? mutationError : null}
+        />
+      )}
+    </div>
   );
 }
-

@@ -1,3 +1,14 @@
+/*
+ * Receptionist design system — "quiet luxury / editorial"
+ *
+ * Inspired by Aesop, Diptyque, and other refined personal-care brands.
+ * Warm dark palette, oversized editorial serif headlines, refined sans body.
+ * Single CTA pages, generous whitespace, champagne accents used only for
+ * hover/focus states. Aimed at beauty salon owners who care about aesthetics.
+ */
+
+/* Fonts are loaded in index.html before any JS runs (no FOUT) */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -17,7 +28,181 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+
+  /* Champagne gradient text used for the wordmark accent */
+  .accent-text {
+    background: linear-gradient(180deg, #f5efe6 0%, #c9a87e 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Subtle film grain — adds the texture of high-end print */
+  .grain::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    z-index: 1;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Cinematic vignette — radial darkening at edges, like a stage spotlight */
+  .vignette::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at center,
+      transparent 0%,
+      transparent 40%,
+      hsl(var(--background) / 0.6) 100%
+    );
+    z-index: 0;
+  }
 }
+
+/*
+ * "The First Welcome" — orchestrated reveal sequence for the login page.
+ * Keyframes and animation classes live OUTSIDE @layer so Tailwind doesn't
+ * purge them when scanning content.
+ */
+
+@keyframes draw-line {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes letter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-only {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fade-out-page {
+  to { opacity: 0; }
+}
+
+.anim-line {
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: draw-line 1000ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.anim-letter {
+  display: inline-block;
+  opacity: 0;
+  animation: letter-rise 800ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-fade-rise {
+  opacity: 0;
+  animation: fade-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-fade {
+  opacity: 0;
+  animation: fade-only 800ms ease-out forwards;
+}
+
+/* CTA hover: champagne underline draws across */
+.cta-line {
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 500ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.cta-button:hover .cta-line {
+  transform: scaleX(1);
+}
+
+/* Wordmark hover — variable font weight shift */
+.wordmark-hover {
+  transition: font-variation-settings 600ms ease-out;
+}
+.wordmark-hover:hover {
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'wght' 380;
+}
+
+/* Page exit fade-to-black on CTA click */
+.page-exit {
+  animation: fade-out-page 400ms ease-in forwards;
+}
+
+/*
+ * Editorial sheet — slides in from the right like pulling a drawer from a quiet
+ * studio. Uses Radix's data-state attribute so it animates on both open and close.
+ */
+@keyframes editorial-sheet-in {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+@keyframes editorial-sheet-out {
+  from { transform: translateX(0); }
+  to   { transform: translateX(100%); }
+}
+@keyframes editorial-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes editorial-backdrop-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+.editorial-sheet[data-state='open'] {
+  animation: editorial-sheet-in 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.editorial-sheet[data-state='closed'] {
+  animation: editorial-sheet-out 320ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.editorial-backdrop[data-state='open'] {
+  animation: editorial-backdrop-in 280ms ease-out forwards;
+}
+.editorial-backdrop[data-state='closed'] {
+  animation: editorial-backdrop-out 240ms ease-in forwards;
+}
+
+/* Staggered field reveal inside the sheet — picks up the same language as
+   the login page "first welcome". Up to 8 fields, each ~40ms apart. */
+@keyframes editorial-field-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.editorial-field {
+  opacity: 0;
+  animation: editorial-field-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: 240ms;
+}
+.editorial-field:nth-child(2) { animation-delay: 280ms; }
+.editorial-field:nth-child(3) { animation-delay: 320ms; }
+.editorial-field:nth-child(4) { animation-delay: 360ms; }
+.editorial-field:nth-child(5) { animation-delay: 400ms; }
+.editorial-field:nth-child(6) { animation-delay: 440ms; }
+.editorial-field:nth-child(7) { animation-delay: 480ms; }
+.editorial-field:nth-child(8) { animation-delay: 520ms; }
 
 html {
   scroll-behavior: smooth;
@@ -27,49 +212,64 @@ html {
 }
 
 @layer base {
+  /* Light mode — warm cream paper, ink black text, champagne accent */
   :root {
-    --background: 180 10% 98%;
-    --foreground: 200 15% 8%;
-    --card: 0 0% 100%;
-    --card-foreground: 200 15% 8%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 200 15% 8%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 180 8% 93%;
-    --secondary-foreground: 200 15% 8%;
-    --muted: 180 8% 93%;
-    --muted-foreground: 200 8% 45%;
-    --accent: 180 8% 93%;
-    --accent-foreground: 200 15% 8%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 180 8% 88%;
-    --input: 180 8% 88%;
-    --ring: 221 83% 53%;
-    --radius: 0.5rem;
+    --background: 38 30% 96%;       /* #FAF8F4 - warm cream paper */
+    --foreground: 24 12% 10%;       /* #1F1C18 - deep ink */
+    --card: 38 30% 96%;
+    --card-foreground: 24 12% 10%;
+    --popover: 38 30% 96%;
+    --popover-foreground: 24 12% 10%;
+
+    /* Primary = ink (inverted CTA) */
+    --primary: 24 12% 10%;
+    --primary-foreground: 38 30% 96%;
+
+    --secondary: 38 20% 92%;        /* #F0EBE0 - soft elevation */
+    --secondary-foreground: 24 12% 10%;
+    --muted: 38 20% 92%;
+    --muted-foreground: 30 6% 38%;  /* #645F58 - muted brown-grey */
+
+    --accent: 33 35% 65%;           /* #C9A87E - champagne */
+    --accent-foreground: 24 12% 10%;
+
+    --destructive: 354 50% 38%;     /* #92313D - deep wine */
+    --destructive-foreground: 38 30% 96%;
+
+    --border: 38 12% 86%;           /* #DDD8CF - subtle warm border */
+    --input: 38 12% 86%;
+    --ring: 33 35% 65%;
+
+    --radius: 0.125rem;             /* 2px - editorial precision */
   }
 
+  /* Dark mode — warm near-black, candlelight cream, champagne accent */
   .dark {
-    --background: 220 16% 5.5%;
-    --foreground: 210 20% 92%;
-    --card: 220 14% 7.5%;
-    --card-foreground: 210 20% 92%;
-    --popover: 220 14% 7.5%;
-    --popover-foreground: 210 20% 92%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 220 12% 11%;
-    --secondary-foreground: 210 20% 92%;
-    --muted: 220 12% 11%;
-    --muted-foreground: 215 12% 48%;
-    --accent: 220 12% 11%;
-    --accent-foreground: 210 20% 92%;
-    --destructive: 0 62% 40%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 220 12% 12%;
-    --input: 220 12% 12%;
-    --ring: 217 91% 60%;
+    --background: 24 8% 5%;         /* #0E0C0A - warm near-black */
+    --foreground: 38 20% 92%;       /* #F5EFE6 - warm cream */
+    --card: 24 8% 5%;
+    --card-foreground: 38 20% 92%;
+    --popover: 24 6% 10%;           /* #1B1815 - elevated */
+    --popover-foreground: 38 20% 92%;
+
+    /* Primary = cream (inverted CTA on dark) */
+    --primary: 38 20% 92%;
+    --primary-foreground: 24 8% 5%;
+
+    --secondary: 24 6% 10%;         /* #1B1815 - slight elevation */
+    --secondary-foreground: 38 20% 92%;
+    --muted: 24 6% 10%;
+    --muted-foreground: 30 8% 55%;  /* #918B7E - warm grey */
+
+    --accent: 33 35% 65%;           /* #C9A87E - champagne */
+    --accent-foreground: 24 8% 5%;
+
+    --destructive: 354 68% 50%;     /* #C42939 - vivid wine */
+    --destructive-foreground: 38 20% 92%;
+
+    --border: 30 8% 12%;            /* #211D18 - very subtle warm border */
+    --input: 30 8% 12%;
+    --ring: 33 35% 65%;
   }
 }
 
@@ -80,7 +280,18 @@ html {
 
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: 'cv11', 'ss01';
-    letter-spacing: -0.011em;
+    font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'cv11' 1, 'ss01' 1;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  /* Display headings use Fraunces — variable serif with optical sizing */
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: 'Fraunces', 'Times New Roman', Georgia, serif;
+    font-optical-sizing: auto;
+    font-variation-settings: 'opsz' 144, 'SOFT' 100;
+    font-weight: 300;
+    letter-spacing: -0.02em;
   }
 }

@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import {
+  EditorialSubmitButton,
+  EditorialCancelButton,
+  EditorialFormError,
+} from '@/components/ui/editorial-sheet';
 import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { salonApi } from '@/lib/api-client';
 
@@ -13,7 +16,12 @@ interface ServicesStepProps {
   isLast?: boolean;
 }
 
-export function ServicesStep({ onNext, onBack, isFirst = false, isLast = false }: ServicesStepProps) {
+export function ServicesStep({
+  onNext,
+  onBack,
+  isFirst = false,
+  isLast = false,
+}: ServicesStepProps) {
   const [showMinWarning, setShowMinWarning] = useState(false);
 
   const {
@@ -37,66 +45,53 @@ export function ServicesStep({ onNext, onBack, isFirst = false, isLast = false }
     onNext();
   }
 
-  if (isLoading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Add your services</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Add your services</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-destructive text-sm">
-            Failed to load services. Please refresh the page.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Add your services</CardTitle>
-      </CardHeader>
+    <div className="space-y-10">
+      {/* ── Editorial header ──────────────────────────────────────────── */}
+      <header className="space-y-6">
+        <h2
+          className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Add your services
+        </h2>
+        <div className="h-px w-12 bg-accent" />
+        <p
+          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          Compose the menu your receptionist will offer on your behalf.
+        </p>
+      </header>
 
-      <CardContent className="space-y-6">
-        {salonId && <ServicesCatalog salonId={salonId} />}
-
-        {showMinWarning && (
-          <p className="text-sm text-destructive font-medium">
-            Please add at least one service before continuing.
-          </p>
-        )}
-
-        <div className="flex items-center justify-between pt-2">
-          <Button
-            variant="ghost"
-            onClick={onBack}
-            disabled={isFirst}
-            className="gap-1.5"
-          >
-            Back
-          </Button>
-
-          <Button onClick={handleContinue} className="gap-1.5">
-            {isLast ? 'Finish' : 'Continue'}
-          </Button>
+      {/* ── Body ───────────────────────────────────────────────────────── */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
         </div>
-      </CardContent>
-    </Card>
+      ) : error ? (
+        <EditorialFormError>Failed to load services. Please refresh the page.</EditorialFormError>
+      ) : (
+        <div className="space-y-6">
+          {salonId && <ServicesCatalog salonId={salonId} />}
+
+          {showMinWarning && (
+            <EditorialFormError>
+              Please add at least one service before continuing.
+            </EditorialFormError>
+          )}
+        </div>
+      )}
+
+      {/* ── Footer navigation ──────────────────────────────────────────── */}
+      <div className="flex items-center justify-between border-t border-border pt-8">
+        <EditorialCancelButton onClick={onBack} disabled={isFirst}>
+          ← Back
+        </EditorialCancelButton>
+        <EditorialSubmitButton type="button" onClick={handleContinue}>
+          {isLast ? 'Finish' : 'Continue'}
+        </EditorialSubmitButton>
+      </div>
+    </div>
   );
 }

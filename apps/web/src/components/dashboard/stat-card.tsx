@@ -1,60 +1,65 @@
-import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Card, CardContent } from '@/components/ui/card';
+
+/*
+ * Editorial stat tile — no chrome card, no big bold number. The value is set
+ * in Fraunces at a refined display size, with a tracking-wide uppercase label
+ * above and a small italic footnote below. Tiles share hairline dividers via
+ * the parent grid's `gap-px` / `bg-border` trick.
+ */
 
 export interface StatCardProps {
-  title: string;
+  label: string;
   value: string | number;
-  icon: LucideIcon;
   description?: string;
   variant?: 'default' | 'warning';
 }
 
-export function StatCard({ title, value, icon: Icon, description, variant = 'default' }: StatCardProps) {
+export function StatCard({ label, value, description, variant = 'default' }: StatCardProps) {
   return (
-    <Card
-      className={cn(
-        'relative overflow-hidden',
-        variant === 'warning' && 'border-amber-400 dark:border-amber-500',
+    <div className="relative flex flex-col gap-4 bg-background p-8">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'block h-[7px] w-[7px] rounded-full',
+            variant === 'warning'
+              ? 'border border-destructive'
+              : 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
+          )}
+        />
+        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+          {label}
+        </span>
+      </div>
+
+      <p
+        className="font-display text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground tabular-nums"
+        style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+      >
+        {value}
+      </p>
+
+      {description && (
+        <p
+          className="font-display text-[13px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          {description}
+        </p>
       )}
-    >
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between">
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="text-3xl font-bold tracking-tight">{value}</p>
-            {description && (
-              <p className="text-xs text-muted-foreground">{description}</p>
-            )}
-          </div>
-          <div
-            className={cn(
-              'rounded-lg p-2',
-              variant === 'warning'
-                ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
-                : 'bg-primary/10 text-primary',
-            )}
-          >
-            <Icon className="h-5 w-5" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    </div>
   );
 }
 
 export function StatCardSkeleton() {
   return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between">
-          <div className="flex flex-col gap-2">
-            <div className="h-4 w-28 animate-pulse rounded bg-muted" />
-            <div className="h-8 w-16 animate-pulse rounded bg-muted" />
-          </div>
-          <div className="h-9 w-9 animate-pulse rounded-lg bg-muted" />
-        </div>
-      </CardContent>
-    </Card>
+    <div className="relative flex flex-col gap-4 bg-background p-8">
+      <div className="flex items-center gap-3">
+        <div className="h-[7px] w-[7px] animate-pulse rounded-full bg-muted" />
+        <div className="h-2.5 w-28 animate-pulse bg-muted" />
+      </div>
+      <div className="h-10 w-20 animate-pulse bg-muted" />
+      <div className="h-3 w-36 animate-pulse bg-muted" />
+    </div>
   );
 }

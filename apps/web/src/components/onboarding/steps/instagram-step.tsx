@@ -41,13 +41,12 @@ export function InstagramStep({ salonId, onCompleted }: InstagramStepProps) {
     },
   });
 
-  const isLoading =
-    isStatusLoading || connectMutation.isPending || disconnectMutation.isPending;
+  const isLoading = isStatusLoading || connectMutation.isPending || disconnectMutation.isPending;
 
   return (
     <OAuthConnectionCard
       platform="Instagram"
-      description="Connect your Instagram Business account so Receptionist can read and reply to DMs on your behalf."
+      description="Connect your Instagram Business account so VibeReception can read and reply to DMs on your behalf."
       connected={!!connection}
       username={connection?.instagramUsername ?? null}
       onConnect={() => connectMutation.mutate()}

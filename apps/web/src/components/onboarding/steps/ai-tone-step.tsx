@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { salonApi, ApiClientError } from '@/lib/api-client';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
 import { AiToneForm } from '@/components/salon/ai-tone-form';
@@ -29,8 +28,7 @@ export function AiToneStep({ onNext, onBack }: AiToneStepProps) {
 
   // ── Mutation ─────────────────────────────────────────────────────────────
   const updateMutation = useMutation({
-    mutationFn: ({ id, t }: { id: string; t: string }) =>
-      salonApi.updateSalon(id, { tone: t }),
+    mutationFn: ({ id, t }: { id: string; t: string }) => salonApi.updateSalon(id, { tone: t }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['salon', 'me'] });
     },
@@ -49,31 +47,37 @@ export function AiToneStep({ onNext, onBack }: AiToneStepProps) {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Set your AI tone</CardTitle>
-        <CardDescription>
-          Describe how your AI receptionist should communicate with clients. You can write your own
-          instructions or pick a preset below.
-        </CardDescription>
-      </CardHeader>
+    <div className="space-y-10">
+      <header className="space-y-6">
+        <h2
+          className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Set your tone
+        </h2>
+        <div className="h-px w-12 bg-accent" />
+        <p
+          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          Shape the voice VibeReception will use when speaking on your behalf.
+        </p>
+      </header>
 
-      <CardContent className="space-y-6">
-        {isSalonLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <AiToneForm
-            defaultTone={salon?.tone ?? ''}
-            salonName={salon?.name}
-            onSubmit={handleSubmit}
-            isPending={updateMutation.isPending}
-            submitLabel="Continue"
-            onBack={onBack}
-          />
-        )}
-      </CardContent>
-    </Card>
+      {isSalonLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+        </div>
+      ) : (
+        <AiToneForm
+          defaultTone={salon?.tone ?? ''}
+          salonName={salon?.name}
+          onSubmit={handleSubmit}
+          isPending={updateMutation.isPending}
+          submitLabel="Continue"
+          onBack={onBack}
+        />
+      )}
+    </div>
   );
 }

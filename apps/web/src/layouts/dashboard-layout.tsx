@@ -1,32 +1,32 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutDashboard, MessageSquare, Users, Settings, Menu, LogOut } from 'lucide-react';
+import { Menu, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { salonApi } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
 
+/*
+ * Dashboard layout — quiet luxury aesthetic.
+ * - Vertical sidebar with serif numbered nav (editorial typography)
+ * - Salon name displayed as a refined header in Fraunces
+ * - No icons in nav (more elegant)
+ * - Fine hairline dividers, generous whitespace
+ */
+
 const NAV_ITEMS = [
-  { label: 'Overview', to: '/dashboard', icon: LayoutDashboard, end: true },
-  { label: 'Conversations', to: '/dashboard/conversations', icon: MessageSquare, end: false },
-  { label: 'Leads', to: '/dashboard/leads', icon: Users, end: false },
-  { label: 'Settings', to: '/dashboard/settings', icon: Settings, end: false },
+  { label: 'Overview', to: '/dashboard', end: true },
+  { label: 'Conversations', to: '/dashboard/conversations', end: false },
+  { label: 'Leads', to: '/dashboard/leads', end: false },
+  { label: 'Settings', to: '/dashboard/settings', end: false },
 ] as const;
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav className="flex flex-col gap-1 px-3">
-      {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
+    <nav className="flex flex-col">
+      {NAV_ITEMS.map(({ label, to, end }, index) => (
         <NavLink
           key={to}
           to={to}
@@ -34,15 +34,27 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(
-              'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-              isActive
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+              'group flex items-baseline justify-between border-b border-border py-5 transition-colors',
+              isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )
           }
         >
-          <Icon className="h-4 w-4 shrink-0" />
-          {label}
+          {({ isActive }) => (
+            <>
+              <span className="flex items-baseline gap-4">
+                <span className="font-display text-[10px] font-light tabular-nums tracking-widest">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className="text-[13px] font-medium tracking-wide">{label}</span>
+              </span>
+              <span
+                className={cn(
+                  'h-px w-6 bg-accent transition-all',
+                  isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-50',
+                )}
+              />
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -64,35 +76,38 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Salon name header */}
-      <div className="px-6 py-5">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Salon</p>
-        <p className="mt-1 truncate text-sm font-semibold text-foreground">
-          {salon?.name ?? '—'}
+    <div className="flex h-full flex-col px-8 py-10">
+      {/* Brand mark */}
+      <div className="mb-12">
+        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+          VibeReception
         </p>
       </div>
 
-      <Separator />
+      {/* Salon name as editorial header */}
+      <div className="mb-12">
+        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+          Salon
+        </p>
+        <h2 className="mt-3 truncate font-display text-2xl font-light leading-tight tracking-tight text-foreground">
+          {salon?.name ?? '—'}
+        </h2>
+      </div>
 
       {/* Navigation */}
-      <ScrollArea className="flex-1 py-4">
-        <NavItems onNavigate={onNavigate} />
-      </ScrollArea>
+      <NavItems onNavigate={onNavigate} />
 
-      <Separator />
+      <div className="flex-1" />
 
       {/* Logout */}
-      <div className="p-3">
-        <Button
-          variant="ghost"
-          className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
-          onClick={handleLogout}
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          Log out
-        </Button>
-      </div>
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="group flex items-center gap-3 pt-8 text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <LogOut className="h-3 w-3" strokeWidth={1.5} />
+        Sign out
+      </button>
     </div>
   );
 }
@@ -101,22 +116,26 @@ export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-background">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r lg:flex lg:flex-col">
+    <div className="grain relative flex h-screen bg-background">
+      {/* Desktop sidebar — wider, more breathing room */}
+      <aside className="hidden w-[280px] shrink-0 border-r border-border lg:flex lg:flex-col">
         <SidebarContent />
       </aside>
 
-      {/* Mobile header + sheet */}
+      {/* Main column */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 items-center border-b px-4 lg:hidden">
+        {/* Mobile header */}
+        <header className="flex h-14 items-center justify-between border-b border-border px-6 lg:hidden">
+          <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            VibeReception
+          </span>
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Open menu">
-                <Menu className="h-5 w-5" />
+                <Menu className="h-5 w-5" strokeWidth={1.5} />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-64 p-0">
+            <SheetContent side="left" className="w-[280px] p-0">
               <SheetHeader className="sr-only">
                 <SheetTitle>Navigation</SheetTitle>
               </SheetHeader>
@@ -125,7 +144,7 @@ export default function DashboardLayout() {
           </Sheet>
         </header>
 
-        {/* Page content */}
+        {/* Page content — pages own their own padding via `p-10 space-y-10` */}
         <main className="flex-1 overflow-y-auto">
           <Outlet />
         </main>

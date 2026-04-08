@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+
+import { PageHeader } from '@/components/ui/page-header';
+import { EditorialSubmitButton, EditorialCancelButton } from '@/components/ui/editorial-sheet';
 import { conversationApi, salonApi } from '@/lib/api-client';
 import { ConversationListItem } from '@/components/dashboard/conversation-list-item';
+import { cn } from '@/lib/utils';
 import type { ConversationStatus } from '@receptionist/shared';
 
 const PAGE_SIZE = 20;
@@ -44,8 +47,8 @@ export default function ConversationsPage() {
   const total = data?.pagination.total ?? 0;
   const hasMore = offset + PAGE_SIZE < total;
 
-  function handleTabChange(value: string) {
-    setActiveFilter(value as FilterStatus);
+  function handleFilterChange(value: FilterStatus) {
+    setActiveFilter(value);
     setOffset(0);
   }
 
@@ -57,40 +60,43 @@ export default function ConversationsPage() {
     setOffset(0);
   }
 
-  return (
-    <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="border-b px-6 py-4">
-        <h1 className="text-xl font-semibold">Conversations</h1>
-        {total > 0 && (
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {total} conversation{total !== 1 ? 's' : ''}
-          </p>
-        )}
-      </div>
+  const description =
+    total > 0
+      ? `${total} conversation${total !== 1 ? 's' : ''} handled by VibeReception.`
+      : 'Every message VibeReception handles on your behalf lives here.';
 
-      {/* Filter tabs */}
-      <div className="border-b px-4 py-2">
-        <Tabs value={activeFilter} onValueChange={handleTabChange}>
-          <TabsList className="h-8 w-auto bg-transparent p-0 gap-1">
-            {FILTER_TABS.map(({ value, label }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="h-8 rounded-md px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
-              >
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+  return (
+    <div className="p-10 space-y-10 max-w-4xl">
+      <PageHeader title="Conversations" description={description} />
+
+      {/* Filter rail */}
+      <div className="flex items-center gap-10 border-b border-border overflow-x-auto">
+        {FILTER_TABS.map(({ value, label }) => {
+          const active = activeFilter === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => handleFilterChange(value)}
+              className={cn(
+                'relative -mb-px pb-4 pt-2 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors focus:outline-none',
+                'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-accent after:opacity-0 after:transition-opacity after:content-[""]',
+                active
+                  ? 'text-foreground after:opacity-100'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto">
+      <div>
         {isLoading && (
-          <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
-            Loading conversations…
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
           </div>
         )}
 
@@ -101,9 +107,17 @@ export default function ConversationsPage() {
         )}
 
         {!isLoading && !isError && conversations.length === 0 && (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">No conversations yet</p>
-            <p className="text-xs text-muted-foreground">
+          <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <p
+              className="font-display text-[20px] font-light italic leading-snug text-foreground"
+              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+            >
+              No conversations yet
+            </p>
+            <p
+              className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+            >
               {activeFilter === 'ALL'
                 ? 'Conversations will appear here once customers reach out.'
                 : `No ${activeFilter.toLowerCase()} conversations at the moment.`}
@@ -111,22 +125,23 @@ export default function ConversationsPage() {
           </div>
         )}
 
-        {!isLoading && conversations.map((conversation) => (
-          <ConversationListItem key={conversation.id} conversation={conversation} />
-        ))}
+        {!isLoading &&
+          conversations.map((conversation) => (
+            <ConversationListItem key={conversation.id} conversation={conversation} />
+          ))}
 
         {/* Pagination */}
-        {!isLoading && conversations.length > 0 && (
-          <div className="flex items-center justify-center gap-3 py-4">
+        {!isLoading && conversations.length > 0 && (hasMore || offset > 0) && (
+          <div className="flex items-center justify-center gap-8 py-10">
             {hasMore && (
-              <Button variant="outline" size="sm" onClick={handleLoadMore}>
+              <EditorialSubmitButton type="button" onClick={handleLoadMore}>
                 Load more
-              </Button>
+              </EditorialSubmitButton>
             )}
             {offset > 0 && (
-              <Button variant="ghost" size="sm" onClick={handleShowLess}>
+              <EditorialCancelButton type="button" onClick={handleShowLess}>
                 Show less
-              </Button>
+              </EditorialCancelButton>
             )}
           </div>
         )}

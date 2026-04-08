@@ -1,21 +1,120 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { useNavigate } from 'react-router-dom';
+import { Instagram, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { ApiClientError } from '@/lib/api-client';
-import { CONVERSION_LABELS, GA4_ID } from '@/lib/tracking';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
+import { authApi } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+
+/*
+ * "The First Welcome" — cinematic editorial reveal.
+ *
+ * State-driven animation (inline styles + transitions).
+ * Avoids CSS class detection issues with the Tailwind purger.
+ */
+
+const WORDMARK = 'VibeReception';
+
+// Each phase is the elapsed time (ms from animation start) when that element appears.
+const PHASES = {
+  topMark: 80,
+  topMarkRight: 160,
+  topLine: 240,
+  wordmarkStart: 400,
+  letterStep: 28,
+  bottomHairline: 900,
+  tagline: 1050,
+  cta: 1250,
+  trustLine: 1400,
+  bottomLine: 1500,
+  footer: 1600,
+} as const;
+
+function toRoman(num: number): string {
+  const map: [number, string][] = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let result = '';
+  for (const [value, symbol] of map) {
+    while (num >= value) {
+      result += symbol;
+      num -= value;
+    }
+  }
+  return result;
+}
 
 export default function LoginPage() {
-  const { loginWithGoogle, loginWithEmail, isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
+  const [serial, setSerial] = useState<string>('001');
+
+  // elapsed = ms since animation started; drives all reveal transitions
+  const [elapsed, setElapsed] = useState(0);
+
+  // Per-visitor serial number
+  useEffect(() => {
+    const stored = localStorage.getItem('receptionist:serial');
+    const next = stored ? parseInt(stored, 10) + 1 : 1;
+    localStorage.setItem('receptionist:serial', String(next));
+    setSerial(String(next).padStart(3, '0'));
+  }, []);
+
+  // Run the animation timeline.
+  // We MUST wait for fonts to be ready before starting. Our @font-face rules
+  // use font-display: block, which keeps text invisible until the font loads.
+  // If we start the animation before fonts are ready, the whole fade-in happens
+  // behind invisible text and the user only sees the final frame. We race
+  // fonts.ready against a 600ms timeout so we never stall indefinitely.
+  useEffect(() => {
+    let cancelled = false;
+    let rafId: number | null = null;
+
+    async function run() {
+      try {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise<void>((resolve) => setTimeout(resolve, 600)),
+        ]);
+      } catch {
+        // fall through — start animation anyway
+      }
+
+      if (cancelled) return;
+
+      const start = performance.now();
+      function tick() {
+        if (cancelled) return;
+        const e = performance.now() - start;
+        setElapsed(e);
+        if (e < 2100) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    run();
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -23,175 +122,172 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, isLoading, navigate]);
 
-  // ViewContent event for retargeting audiences
   useEffect(() => {
     fbq('track', 'ViewContent', { content_name: 'login_page' });
   }, []);
 
-  async function handleGoogleSuccess(response: CredentialResponse) {
-    const idToken = response.credential;
-    if (!idToken) {
-      setError('No credential received from Google');
-      return;
-    }
-
+  async function handleInstagramSignIn() {
     try {
       setError(null);
       setIsSubmitting(true);
-      const { isNewUser, metaEventId } = await loginWithGoogle(idToken);
-      if (isNewUser) {
-        fbq('track', 'CompleteRegistration', {}, { eventID: metaEventId });
-        gtag('event', 'sign_up', { send_to: GA4_ID, method: 'google' });
-        gtag('event', 'conversion', {
-          send_to: CONVERSION_LABELS.SIGNUP,
-          value: 1.5,
-          currency: 'USD',
-        });
-      } else {
-        fbq('track', 'Lead', { content_name: 'returning_login' }, { eventID: metaEventId });
-        gtag('event', 'login', { send_to: GA4_ID, method: 'google' });
-      }
-      navigate('/dashboard', { replace: true });
+      setIsExiting(true);
+      const { url } = await authApi.getInstagramSignInUrl();
+      setTimeout(() => {
+        window.location.href = url;
+      }, 400);
     } catch {
-      setError('Failed to sign in. Please try again.');
+      setError('Something went wrong. Please try again.');
       setIsSubmitting(false);
+      setIsExiting(false);
     }
   }
 
-  function handleGoogleError() {
-    setError('Google Sign-In failed. Please try again.');
-  }
+  // Smooth easing curve for fade-rise
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
-  async function handleEmailSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const email = formData.get('email') as string;
-    const password = formData.get('password') as string;
+  // Returns 0..1 progress for an element that should reveal at `phase` ms
+  // and finish revealing `duration` ms later
+  const progress = (phase: number, duration = 400) => {
+    const t = (elapsed - phase) / duration;
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    return ease(t);
+  };
 
-    if (!email || !password) {
-      setError('Please enter your email and password.');
-      return;
-    }
+  // Style helpers
+  const fadeStyle = (phase: number, duration = 400): React.CSSProperties => {
+    const p = progress(phase, duration);
+    return { opacity: p };
+  };
 
-    try {
-      setError(null);
-      setIsSubmitting(true);
-      const { metaEventId } = await loginWithEmail(email, password);
-      fbq('track', 'Lead', { content_name: 'email_login' }, { eventID: metaEventId });
-      gtag('event', 'login', { send_to: GA4_ID, method: 'email' });
-      navigate('/dashboard', { replace: true });
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError('Failed to sign in. Please try again.');
-      }
-      setIsSubmitting(false);
-    }
-  }
+  const fadeRiseStyle = (phase: number, duration = 400): React.CSSProperties => {
+    const p = progress(phase, duration);
+    return {
+      opacity: p,
+      transform: `translateY(${(1 - p) * 8}px)`,
+    };
+  };
 
-  if (isLoading || isAuthenticated) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </main>
-    );
-  }
+  const lineStyle = (phase: number, duration = 500): React.CSSProperties => {
+    const p = progress(phase, duration);
+    return {
+      transformOrigin: 'left center',
+      transform: `scaleX(${p})`,
+    };
+  };
+
+  const letterStyle = (phase: number, duration = 400): React.CSSProperties => {
+    const p = progress(phase, duration);
+    return {
+      display: 'inline-block',
+      opacity: p,
+      transform: `translateY(${(1 - p) * 0.35}em)`,
+    };
+  };
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        {/* Logo */}
-        <div className="mb-10 text-center">
-          <a
-            href="https://receptionist.ai"
-            className="inline-flex items-center gap-2 text-2xl font-bold tracking-tight"
+    <main
+      className={cn(
+        'vignette grain relative flex min-h-screen flex-col bg-background px-8 sm:px-12',
+        isExiting && 'page-exit',
+      )}
+    >
+      {/* Top hairline */}
+      <div className="absolute inset-x-0 top-0 h-px bg-border" style={lineStyle(PHASES.topLine)} />
+
+      {/* Header */}
+      <header className="relative z-10 flex items-center justify-between pt-10">
+        <span
+          className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
+          style={fadeStyle(PHASES.topMark)}
+        >
+          VibeReception
+        </span>
+        <span
+          className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground tabular-nums"
+          style={fadeStyle(PHASES.topMarkRight)}
+        >
+          № {serial}
+        </span>
+      </header>
+
+      {/* Hero */}
+      <section className="relative z-10 flex flex-1 items-center justify-center">
+        <div className="w-full max-w-[640px] text-center">
+          <h1
+            className="wordmark-hover font-display text-[88px] font-light leading-[0.85] tracking-[-0.04em] text-foreground sm:text-[128px]"
+            style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 300" }}
           >
-            <img src="/logo.png" alt="" width={28} height={28} />
-            Receptionist
-          </a>
-          <p className="mt-2 text-[14px] text-muted-foreground">Sign in to your dashboard</p>
-        </div>
-
-        <Card>
-          <CardHeader className="pb-4">
-            <h1 className="text-lg font-semibold tracking-tight">Sign in</h1>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Email / password form */}
-            <form onSubmit={handleEmailSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  disabled={isSubmitting}
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  <Link
-                    to="/forgot-password"
-                    className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  disabled={isSubmitting}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Sign in
-              </Button>
-            </form>
-
-            {/* Divider */}
-            <div className="relative">
-              <Separator />
-              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
-                or continue with
+            {WORDMARK.split('').map((letter, i) => (
+              <span key={i} style={letterStyle(PHASES.wordmarkStart + i * PHASES.letterStep)}>
+                {letter}
               </span>
-            </div>
+            ))}
+          </h1>
 
-            {/* Google OAuth */}
-            <div className="flex justify-center">
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={handleGoogleError}
-                theme="filled_black"
-                size="large"
-                width="100%"
-                shape="rectangular"
-              />
-            </div>
+          {/* Champagne hairline */}
+          <div className="mx-auto mt-12 h-px w-12">
+            <div className="h-full w-full bg-accent" style={lineStyle(PHASES.bottomHairline)} />
+          </div>
 
-            {/* Error */}
-            {error && <p className="text-center text-sm text-destructive">{error}</p>}
-          </CardContent>
-        </Card>
-
-        {/* Footer links */}
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          Don&apos;t have an account?{' '}
-          <Link
-            to="/signup"
-            className="font-medium text-foreground underline-offset-4 hover:underline"
+          {/* Tagline */}
+          <p
+            className="mt-10 font-display text-xl font-light italic leading-snug text-muted-foreground sm:text-[26px]"
+            style={fadeRiseStyle(PHASES.tagline)}
           >
-            Sign up
-          </Link>
-        </p>
-      </div>
+            An AI receptionist for the modern beauty salon.
+          </p>
+
+          {/* CTA */}
+          <div className="mx-auto mt-16 max-w-[340px]" style={fadeRiseStyle(PHASES.cta)}>
+            <button
+              type="button"
+              onClick={handleInstagramSignIn}
+              disabled={isSubmitting}
+              className="cta-button group relative flex h-14 w-full items-center justify-center gap-3 rounded-sm bg-primary text-[12px] font-medium uppercase tracking-[0.2em] text-primary-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-60"
+            >
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Instagram className="h-[18px] w-[18px]" strokeWidth={1.25} />
+              )}
+              <span>Step inside</span>
+              <span className="cta-line absolute inset-x-0 -bottom-2 mx-auto h-px w-3/4 bg-accent" />
+            </button>
+
+            <p
+              className="mt-6 text-[10px] uppercase tracking-[0.2em] text-muted-foreground"
+              style={fadeStyle(PHASES.trustLine)}
+            >
+              Continue with Instagram · Takes seconds
+            </p>
+          </div>
+
+          {error && <p className="mt-6 text-xs text-destructive">{error}</p>}
+        </div>
+      </section>
+
+      {/* Bottom hairline */}
+      <div
+        className="absolute inset-x-0 bottom-[68px] h-px bg-border"
+        style={lineStyle(PHASES.bottomLine)}
+      />
+
+      {/* Footer */}
+      <footer
+        className="relative z-10 flex items-center justify-between pb-8 pt-6 text-[10px] uppercase tracking-[0.25em] text-muted-foreground"
+        style={fadeStyle(PHASES.footer)}
+      >
+        <span>© {toRoman(2026)} VibeReception</span>
+        <div className="flex items-center gap-8">
+          <a href="#" className="transition-colors hover:text-foreground">
+            Privacy
+          </a>
+          <a href="#" className="transition-colors hover:text-foreground">
+            Terms
+          </a>
+        </div>
+      </footer>
     </main>
   );
 }

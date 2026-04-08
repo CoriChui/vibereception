@@ -2,6 +2,13 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
+/*
+ * LEGACY fallback textarea.
+ *
+ * For editorial pages, prefer <EditorialTextarea> wrapped in an
+ * <EditorialField> from `@/components/ui/editorial-sheet`. This Textarea
+ * exists only as a neutral shadcn-style fallback.
+ */
 const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<'textarea'>>(
   ({ className, ...props }, ref) => {
     return (

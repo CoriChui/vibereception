@@ -2,12 +2,7 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -15,6 +10,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  EditorialField,
+  EditorialInput,
+  EditorialTextarea,
+  EditorialSubmitButton,
+  EditorialFormError,
+} from '@/components/ui/editorial-sheet';
 import {
   BusinessHoursEditor,
   DEFAULT_BUSINESS_HOURS,
@@ -52,6 +54,11 @@ export interface SalonProfileFormProps {
   submitLabel?: string;
   error?: Error | null;
 }
+
+// Shared className for editorial select triggers — matches the underline input
+// treatment so the dropdown fits the form language instead of looking like a box.
+const EDITORIAL_SELECT_TRIGGER =
+  'h-11 w-full rounded-none border-0 border-b border-border bg-transparent px-0 font-display text-[17px] font-light text-foreground transition-colors focus:border-accent focus:outline-none focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-muted-foreground/40 [&>span]:font-display';
 
 // ── Component ────────────────────────────────────────────────────────────────
 export function SalonProfileForm({
@@ -96,74 +103,72 @@ export function SalonProfileForm({
   }, [defaultValues, reset]);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      {/* Salon name */}
-      <div className="space-y-1.5">
-        <Label htmlFor="salon-name">
-          Salon name <span className="text-destructive">*</span>
-        </Label>
-        <Input
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-12">
+      <EditorialField label="Salon name" htmlFor="salon-name" error={errors.name?.message}>
+        <EditorialInput
           id="salon-name"
-          placeholder="e.g. Glow Beauty Studio"
+          placeholder="Glow Beauty Studio"
+          autoComplete="organization"
           {...register('name')}
           aria-invalid={!!errors.name}
         />
-        {errors.name && (
-          <p className="text-xs text-destructive">{errors.name.message}</p>
-        )}
-      </div>
+      </EditorialField>
 
-      {/* Description */}
-      <div className="space-y-1.5">
-        <Label htmlFor="salon-description">Description</Label>
-        <Textarea
+      <EditorialField
+        label="Description"
+        optional
+        htmlFor="salon-description"
+        error={errors.description?.message}
+      >
+        <EditorialTextarea
           id="salon-description"
-          placeholder="A short description of your salon…"
+          placeholder="A short note about your salon — tone, speciality, atmosphere."
           rows={3}
           {...register('description')}
         />
-        {errors.description && (
-          <p className="text-xs text-destructive">{errors.description.message}</p>
-        )}
-      </div>
+      </EditorialField>
 
-      {/* Phone */}
-      <div className="space-y-1.5">
-        <Label htmlFor="salon-phone">Phone number</Label>
-        <Input
+      <EditorialField
+        label="Phone number"
+        optional
+        htmlFor="salon-phone"
+        error={errors.phone?.message}
+      >
+        <EditorialInput
           id="salon-phone"
           type="tel"
-          placeholder="e.g. (555) 123-4567"
+          placeholder="(555) 123-4567"
+          autoComplete="tel"
           {...register('phone')}
         />
-        {errors.phone && (
-          <p className="text-xs text-destructive">{errors.phone.message}</p>
-        )}
-      </div>
+      </EditorialField>
 
-      {/* Address */}
-      <div className="space-y-1.5">
-        <Label htmlFor="salon-address">Address</Label>
-        <Textarea
+      <EditorialField
+        label="Address"
+        optional
+        htmlFor="salon-address"
+        error={errors.address?.message}
+      >
+        <EditorialTextarea
           id="salon-address"
           placeholder="123 Main St, New York, NY 10001"
           rows={2}
+          autoComplete="street-address"
           {...register('address')}
         />
-        {errors.address && (
-          <p className="text-xs text-destructive">{errors.address.message}</p>
-        )}
-      </div>
+      </EditorialField>
 
-      {/* Timezone */}
-      <div className="space-y-1.5">
-        <Label htmlFor="salon-timezone">Timezone</Label>
+      <EditorialField label="Timezone" htmlFor="salon-timezone" error={errors.timezone?.message}>
         <Controller
           control={control}
           name="timezone"
           render={({ field }) => (
             <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger id="salon-timezone" aria-invalid={!!errors.timezone}>
+              <SelectTrigger
+                id="salon-timezone"
+                className={EDITORIAL_SELECT_TRIGGER}
+                aria-invalid={!!errors.timezone}
+              >
                 <SelectValue placeholder="Select timezone" />
               </SelectTrigger>
               <SelectContent>
@@ -176,14 +181,9 @@ export function SalonProfileForm({
             </Select>
           )}
         />
-        {errors.timezone && (
-          <p className="text-xs text-destructive">{errors.timezone.message}</p>
-        )}
-      </div>
+      </EditorialField>
 
-      {/* Business hours */}
-      <div className="space-y-2">
-        <Label>Business hours</Label>
+      <EditorialField label="Business hours">
         <Controller
           control={control}
           name="businessHours"
@@ -191,21 +191,12 @@ export function SalonProfileForm({
             <BusinessHoursEditor value={field.value} onChange={field.onChange} />
           )}
         />
-      </div>
+      </EditorialField>
 
-      {/* Error */}
-      {error instanceof Error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error.message}
-        </p>
-      )}
+      {error instanceof Error && <EditorialFormError>{error.message}</EditorialFormError>}
 
-      {/* Submit */}
-      <div className="flex items-center justify-end pt-2">
-        <Button type="submit" disabled={isPending} className="gap-1.5">
-          {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {submitLabel}
-        </Button>
+      <div className="flex items-center justify-end pt-4">
+        <EditorialSubmitButton loading={isPending}>{submitLabel}</EditorialSubmitButton>
       </div>
     </form>
   );

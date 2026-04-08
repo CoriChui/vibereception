@@ -1,6 +1,11 @@
-import { Switch } from '@/components/ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 export interface DayHours {
   open: boolean;
@@ -46,49 +51,67 @@ function generateTimeOptions(): string[] {
 const TIME_OPTIONS = generateTimeOptions();
 
 interface BusinessHoursEditorProps {
-  value: BusinessHours;
+  value: BusinessHours | null | undefined;
   onChange: (hours: BusinessHours) => void;
 }
 
 export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProps) {
+  // Default to standard business hours if no value is provided (e.g. salon was created
+  // via Instagram OAuth which doesn't set businessHours).
+  const hours = value ?? DEFAULT_BUSINESS_HOURS;
+
   function handleToggle(day: DayKey, open: boolean) {
-    onChange({ ...value, [day]: { ...value[day], open } });
+    onChange({ ...hours, [day]: { ...hours[day], open } });
   }
 
   function handleStartChange(day: DayKey, start: string) {
-    onChange({ ...value, [day]: { ...value[day], start } });
+    onChange({ ...hours, [day]: { ...hours[day], start } });
   }
 
   function handleEndChange(day: DayKey, end: string) {
-    onChange({ ...value, [day]: { ...value[day], end } });
+    onChange({ ...hours, [day]: { ...hours[day], end } });
   }
 
   return (
-    <div className="space-y-2">
+    <div className="divide-y divide-border/60">
       {DAYS.map(({ key, label }) => {
-        const dayHours = value[key] ?? DEFAULT_BUSINESS_HOURS[key];
+        const dayHours = hours[key] ?? DEFAULT_BUSINESS_HOURS[key];
+        const isOpen = dayHours.open;
         return (
-          <div key={key} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
-            {/* Toggle */}
-            <Switch
-              id={`hours-toggle-${key}`}
-              checked={dayHours.open}
-              onCheckedChange={(checked) => handleToggle(key, checked)}
-            />
-
-            {/* Day label */}
-            <Label
-              htmlFor={`hours-toggle-${key}`}
-              className="w-24 shrink-0 cursor-pointer text-sm font-medium"
+          <div key={key} className="flex items-center gap-6 py-5">
+            {/* Circle indicator + day name (click to toggle) */}
+            <button
+              type="button"
+              onClick={() => handleToggle(key, !isOpen)}
+              aria-pressed={isOpen}
+              aria-label={`${label} — ${isOpen ? 'open' : 'closed'}`}
+              className="group flex items-center gap-5 focus:outline-none"
             >
-              {label}
-            </Label>
+              <span
+                className={cn(
+                  'h-[7px] w-[7px] rounded-full transition-all duration-300 ease-out',
+                  isOpen
+                    ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
+                    : 'border border-muted-foreground/40 group-hover:border-muted-foreground',
+                )}
+              />
+              <span
+                className={cn(
+                  'w-[110px] text-left text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
+                  isOpen
+                    ? 'text-foreground'
+                    : 'text-muted-foreground/60 group-hover:text-muted-foreground',
+                )}
+              >
+                {label}
+              </span>
+            </button>
 
-            {dayHours.open ? (
-              <div className="flex flex-1 items-center gap-2">
-                {/* Start time */}
+            {/* Time range or Closed */}
+            {isOpen ? (
+              <div className="flex flex-1 items-center gap-4">
                 <Select value={dayHours.start} onValueChange={(v) => handleStartChange(key, v)}>
-                  <SelectTrigger className="h-8 w-28 text-xs">
+                  <SelectTrigger className="h-9 w-[88px] rounded-none border-0 border-b border-border bg-transparent px-0 font-display text-[16px] font-light text-foreground focus:border-accent focus:ring-0 focus:ring-offset-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
@@ -99,12 +122,11 @@ export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProp
                     ))}
                   </SelectContent>
                 </Select>
-
-                <span className="text-xs text-muted-foreground">–</span>
-
-                {/* End time */}
+                <span className="text-[9px] uppercase tracking-[0.28em] text-muted-foreground/60">
+                  to
+                </span>
                 <Select value={dayHours.end} onValueChange={(v) => handleEndChange(key, v)}>
-                  <SelectTrigger className="h-8 w-28 text-xs">
+                  <SelectTrigger className="h-9 w-[88px] rounded-none border-0 border-b border-border bg-transparent px-0 font-display text-[16px] font-light text-foreground focus:border-accent focus:ring-0 focus:ring-offset-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
@@ -117,7 +139,9 @@ export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProp
                 </Select>
               </div>
             ) : (
-              <span className="flex-1 text-xs text-muted-foreground">Closed</span>
+              <span className="flex-1 font-display text-[15px] italic text-muted-foreground/50">
+                Closed
+              </span>
             )}
           </div>
         );

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { MessageSquare, AlertTriangle, UserPlus, Users } from 'lucide-react';
 import { conversationApi, leadApi, salonApi } from '@/lib/api-client';
+import { PageHeader } from '@/components/ui/page-header';
 import { StatCard, StatCardSkeleton } from '@/components/dashboard/stat-card';
 
 const REFETCH_INTERVAL = 30_000;
@@ -41,12 +41,17 @@ export default function OverviewPage() {
     refetchInterval: REFETCH_INTERVAL,
   });
 
-  const isLoading = !salonId || loadingActive || loadingHandoff || loadingNewLeads || loadingAllLeads;
+  const isLoading =
+    !salonId || loadingActive || loadingHandoff || loadingNewLeads || loadingAllLeads;
 
   return (
-    <div className="p-6">
-      <h1 className="mb-6 text-2xl font-semibold">Overview</h1>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="p-10 space-y-10 max-w-4xl">
+      <PageHeader
+        title="Overview"
+        description="A quiet pulse of everything VibeReception is handling for you right now."
+      />
+
+      <div className="grid gap-px border border-border bg-border sm:grid-cols-2">
         {isLoading ? (
           <>
             <StatCardSkeleton />
@@ -57,28 +62,24 @@ export default function OverviewPage() {
         ) : (
           <>
             <StatCard
-              title="Active Conversations"
+              label="Active conversations"
               value={activeConversations?.pagination.total ?? 0}
-              icon={MessageSquare}
               description="Currently handled by AI"
             />
             <StatCard
-              title="Needs Attention"
+              label="Needs attention"
               value={handoffConversations?.pagination.total ?? 0}
-              icon={AlertTriangle}
               description="Awaiting human handoff"
               variant="warning"
             />
             <StatCard
-              title="New Leads"
+              label="New leads"
               value={newLeads?.pagination.total ?? 0}
-              icon={UserPlus}
               description="Not yet engaged"
             />
             <StatCard
-              title="Total Leads"
+              label="Total leads"
               value={allLeads?.pagination.total ?? 0}
-              icon={Users}
               description="All time"
             />
           </>

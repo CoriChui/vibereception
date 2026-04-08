@@ -24,7 +24,10 @@ export type { PaymentMethodInfo };
 import { getMetaCookies } from './meta-cookies.js';
 import { getUtmParams } from './utm.js';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+// Default to a relative path so requests go through whatever host serves the SPA.
+// In dev with Vite, /api is proxied to the API server (see vite.config.ts).
+// In production, the same-origin assumption holds because the API is served on the same domain.
+const BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface ApiClientOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
@@ -174,6 +177,11 @@ export const authApi = {
     });
   },
 
+  /** Fetch the Instagram OAuth sign-in URL. The browser should redirect to it. */
+  getInstagramSignInUrl(): Promise<{ url: string }> {
+    return apiClient<{ url: string }>('/auth/instagram/url');
+  },
+
   getMe(): Promise<AuthUser> {
     return apiClient<AuthUser>('/auth/me');
   },
@@ -197,40 +205,48 @@ export const authApi = {
   },
 };
 
+// NOTE: The backend SalonController uses singular `/salon` (no /me, no salonId in path)
+// because the salon is implicit from the JWT. We keep the frontend method signatures
+// stable so callers don't need to change — the salonId/id args are accepted but ignored.
 export const salonApi = {
   getSalon(): Promise<Salon> {
-    return apiClient<Salon>('/salons/me');
+    return apiClient<Salon>('/salon');
   },
 
   createSalon(body: CreateSalonRequest): Promise<Salon> {
-    return apiClient<Salon>('/salons', { method: 'POST', body });
+    return apiClient<Salon>('/salon', { method: 'POST', body });
   },
 
-  updateSalon(id: string, body: UpdateSalonRequest): Promise<Salon> {
-    return apiClient<Salon>(`/salons/${id}`, { method: 'PATCH', body });
+  // The `id` arg is ignored — the backend identifies the salon from the JWT.
+  // Kept in the signature for forward-compatibility if we ever add multi-salon support.
+  updateSalon(_id: string, body: UpdateSalonRequest): Promise<Salon> {
+    return apiClient<Salon>('/salon', { method: 'PATCH', body });
   },
 
-  getSalonServices(salonId: string): Promise<SalonService[]> {
-    return apiClient<SalonService[]>(`/salons/${salonId}/services`);
+  // Services are returned by getSalon() under the `services` field; this helper
+  // extracts them for backward compatibility with callers expecting a list.
+  async getSalonServices(_salonId: string): Promise<SalonService[]> {
+    const salon = (await apiClient<Salon & { services?: SalonService[] }>('/salon')) ?? null;
+    return salon?.services ?? [];
   },
 
-  createSalonService(salonId: string, body: CreateSalonServiceRequest): Promise<SalonService> {
-    return apiClient<SalonService>(`/salons/${salonId}/services`, { method: 'POST', body });
+  createSalonService(_salonId: string, body: CreateSalonServiceRequest): Promise<SalonService> {
+    return apiClient<SalonService>('/salon/services', { method: 'POST', body });
   },
 
   updateSalonService(
-    salonId: string,
+    _salonId: string,
     serviceId: string,
     body: UpdateSalonServiceRequest,
   ): Promise<SalonService> {
-    return apiClient<SalonService>(`/salons/${salonId}/services/${serviceId}`, {
+    return apiClient<SalonService>(`/salon/services/${serviceId}`, {
       method: 'PATCH',
       body,
     });
   },
 
-  deleteSalonService(salonId: string, serviceId: string): Promise<void> {
-    return apiClient<void>(`/salons/${salonId}/services/${serviceId}`, { method: 'DELETE' });
+  deleteSalonService(_salonId: string, serviceId: string): Promise<void> {
+    return apiClient<void>(`/salon/services/${serviceId}`, { method: 'DELETE' });
   },
 };
 
@@ -272,28 +288,42 @@ export const conversationApi = {
     if (params?.limit !== undefined) query.set('limit', String(params.limit));
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
     const qs = query.toString();
-    return apiClientPaginated<Conversation[]>(`/salons/${salonId}/conversations${qs ? `?${qs}` : ''}`);
+    return apiClientPaginated<Conversation[]>(
+      `/salons/${salonId}/conversations${qs ? `?${qs}` : ''}`,
+    );
   },
 
   getById(salonId: string, conversationId: string): Promise<Conversation> {
     return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}`);
   },
 
-  triggerHandoff(salonId: string, conversationId: string, data: HandoffRequest): Promise<Conversation> {
+  triggerHandoff(
+    salonId: string,
+    conversationId: string,
+    data: HandoffRequest,
+  ): Promise<Conversation> {
     return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/handoff`, {
       method: 'POST',
       body: data,
     });
   },
 
-  sendReply(salonId: string, conversationId: string, data: ManualReplyRequest): Promise<Conversation> {
+  sendReply(
+    salonId: string,
+    conversationId: string,
+    data: ManualReplyRequest,
+  ): Promise<Conversation> {
     return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/reply`, {
       method: 'POST',
       body: data,
     });
   },
 
-  resolve(salonId: string, conversationId: string, data: ResolveHandoffRequest): Promise<Conversation> {
+  resolve(
+    salonId: string,
+    conversationId: string,
+    data: ResolveHandoffRequest,
+  ): Promise<Conversation> {
     return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/resolve`, {
       method: 'POST',
       body: data,

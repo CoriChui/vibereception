@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { OnboardingLayout } from '@/components/onboarding/onboarding-layout';
 import { ONBOARDING_STEPS } from '@/components/onboarding/onboarding-stepper';
 import { SalonProfileStep } from '@/components/onboarding/steps/salon-profile-step';
@@ -9,9 +10,12 @@ import { CalendlyStep } from '@/components/onboarding/steps/calendly-step';
 import { AiToneStep } from '@/components/onboarding/steps/ai-tone-step';
 import { ReviewActivateStep } from '@/components/onboarding/steps/review-activate-step';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { salonApi, instagramApi } from '@/lib/api-client';
+import {
+  EditorialCancelButton,
+  EditorialFormError,
+  EditorialSubmitButton,
+} from '@/components/ui/editorial-sheet';
 
 const ONBOARDING_FLAG = 'onboarding-in-progress';
 const INSTAGRAM_STEP = 2;
@@ -20,10 +24,52 @@ const AI_TONE_STEP = 4;
 const REVIEW_STEP = 5;
 
 export default function OnboardingPage() {
-  const { currentStep, completedSteps, goToStep, nextStep, prevStep, markCompleted, salonId } =
-    useOnboarding();
+  const {
+    currentStep,
+    completedSteps,
+    goToStep,
+    nextStep,
+    prevStep,
+    markCompleted,
+    salonId,
+    setSalonId,
+  } = useOnboarding();
 
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Sync salon ID and Instagram connection status from the server.
+  // If the user signed up via Instagram OAuth, their salon + IG connection already exist —
+  // we use this to populate state and auto-skip Step 3.
+  const { data: salon } = useQuery({
+    queryKey: ['salon', 'me'],
+    queryFn: () => salonApi.getSalon(),
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (salon?.id && salon.id !== salonId) {
+      setSalonId(salon.id);
+    }
+  }, [salon?.id, salonId, setSalonId]);
+
+  const { data: instagramConnection } = useQuery({
+    queryKey: ['instagram', 'status', salon?.id],
+    queryFn: () => (salon?.id ? instagramApi.getInstagramStatus(salon.id) : null),
+    enabled: !!salon?.id,
+    retry: false,
+  });
+
+  // If Instagram is already connected (e.g. user signed up via Instagram OAuth), auto-mark
+  // Step 3 as completed and skip past it the first time we land on the page.
+  useEffect(() => {
+    if (instagramConnection && !completedSteps.includes(INSTAGRAM_STEP)) {
+      markCompleted(INSTAGRAM_STEP);
+      // If user is currently on Step 3, advance them past it
+      if (currentStep === INSTAGRAM_STEP) {
+        nextStep();
+      }
+    }
+  }, [instagramConnection, completedSteps, currentStep, markCompleted, nextStep]);
 
   // Handle OAuth redirect: if URL has ?connected=true and we were mid-onboarding,
   // clean up and stay on onboarding (connection status queries will auto-detect + mark completed).
@@ -93,54 +139,38 @@ export default function OnboardingPage() {
 
       case INSTAGRAM_STEP:
         return (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Step 3: Connect Instagram</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {salonId ? (
-                <InstagramStep salonId={salonId} onCompleted={handleInstagramCompleted} />
-              ) : (
-                <p className="text-sm text-destructive">
-                  Salon not found. Please complete step 1 first.
-                </p>
-              )}
-              <div className="flex items-center pt-2">
-                <Button variant="ghost" onClick={prevStep} className="gap-1.5">
-                  <ChevronLeft className="h-4 w-4" />
-                  Back
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="space-y-10">
+            {salonId ? (
+              <InstagramStep salonId={salonId} onCompleted={handleInstagramCompleted} />
+            ) : (
+              <EditorialFormError>
+                Salon not found. Please complete step 1 first.
+              </EditorialFormError>
+            )}
+            <div className="flex items-center border-t border-border pt-8">
+              <EditorialCancelButton onClick={prevStep}>← Back</EditorialCancelButton>
+            </div>
+          </div>
         );
 
       case CALENDLY_STEP:
         return (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Step 4: Connect Calendly</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {salonId ? (
-                <CalendlyStep
-                  salonId={salonId}
-                  onCompleted={handleCalendlyCompleted}
-                  onSkip={handleCalendlySkip}
-                />
-              ) : (
-                <p className="text-sm text-destructive">
-                  Salon not found. Please complete step 1 first.
-                </p>
-              )}
-              <div className="flex items-center pt-2">
-                <Button variant="ghost" onClick={prevStep} className="gap-1.5">
-                  <ChevronLeft className="h-4 w-4" />
-                  Back
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="space-y-10">
+            {salonId ? (
+              <CalendlyStep
+                salonId={salonId}
+                onCompleted={handleCalendlyCompleted}
+                onSkip={handleCalendlySkip}
+              />
+            ) : (
+              <EditorialFormError>
+                Salon not found. Please complete step 1 first.
+              </EditorialFormError>
+            )}
+            <div className="flex items-center border-t border-border pt-8">
+              <EditorialCancelButton onClick={prevStep}>← Back</EditorialCancelButton>
+            </div>
+          </div>
         );
 
       case AI_TONE_STEP:
@@ -151,36 +181,32 @@ export default function OnboardingPage() {
 
       default:
         return (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">
-                Step {currentStep + 1}: {stepLabel}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Placeholder content — individual step forms will be built here */}
-              <p className="text-muted-foreground">
+          <div className="space-y-10">
+            <header className="space-y-6">
+              <h2
+                className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+                style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+              >
+                {stepLabel}
+              </h2>
+              <div className="h-px w-12 bg-accent" />
+              <p
+                className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+              >
                 Configure your {stepLabel.toLowerCase()} settings below.
               </p>
+            </header>
 
-              <div className="flex items-center justify-between pt-2">
-                <Button
-                  variant="ghost"
-                  onClick={prevStep}
-                  disabled={isFirstStep}
-                  className="gap-1.5"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Back
-                </Button>
-
-                <Button onClick={handleNext} className="gap-1.5">
-                  {isLastStep ? 'Finish' : 'Continue'}
-                  {!isLastStep && <ChevronRight className="h-4 w-4" />}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+            <div className="flex items-center justify-between border-t border-border pt-8">
+              <EditorialCancelButton onClick={prevStep} disabled={isFirstStep}>
+                ← Back
+              </EditorialCancelButton>
+              <EditorialSubmitButton type="button" onClick={handleNext}>
+                {isLastStep ? 'Finish' : 'Continue'}
+              </EditorialSubmitButton>
+            </div>
+          </div>
         );
     }
   }

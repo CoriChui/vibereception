@@ -42,13 +42,12 @@ export function CalendlyStep({ salonId, onCompleted, onSkip }: CalendlyStepProps
     },
   });
 
-  const isLoading =
-    isStatusLoading || connectMutation.isPending || disconnectMutation.isPending;
+  const isLoading = isStatusLoading || connectMutation.isPending || disconnectMutation.isPending;
 
   return (
     <OAuthConnectionCard
       platform="Calendly"
-      description="Connect Calendly so Receptionist can book appointments directly from conversations. This is optional — you can connect it later."
+      description="Connect Calendly so VibeReception can book appointments directly from conversations. This is optional — you can connect it later."
       connected={!!connection}
       username={connection?.calendlyUsername ?? null}
       onConnect={() => connectMutation.mutate()}

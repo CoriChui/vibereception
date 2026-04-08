@@ -4,23 +4,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  EditorialSheet,
+  EditorialSheetContent,
+  EditorialSheetBody,
+  EditorialSheetFooter,
+  EditorialSheetSpacer,
+  EditorialField,
+  EditorialInput,
+  EditorialTextarea,
+  EditorialDurationPicker,
+  EditorialSubmitButton,
+  EditorialCancelButton,
+  EditorialFormError,
+} from '@/components/ui/editorial-sheet';
 import { salonApi } from '@/lib/api-client';
 import type { SalonService } from '@receptionist/shared';
 
@@ -133,102 +129,83 @@ export function ServiceFormDialog({
   const durationValue = watch('durationMinutes');
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEditing ? 'Edit Service' : 'Add Service'}</DialogTitle>
-        </DialogHeader>
+    <EditorialSheet open={open} onOpenChange={onOpenChange}>
+      <EditorialSheetContent
+        title={isEditing ? 'Edit service' : 'Add a service'}
+        subtitle={
+          isEditing
+            ? 'Refine the details your clients will see.'
+            : 'Compose a service your receptionist can offer on your behalf.'
+        }
+      >
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-1 flex-col">
+          <EditorialSheetBody>
+            <EditorialField label="Name" htmlFor="service-name" error={errors.name?.message}>
+              <EditorialInput
+                id="service-name"
+                placeholder="Haircut & blowdry"
+                autoFocus
+                {...register('name')}
+              />
+            </EditorialField>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Name */}
-          <div className="space-y-1.5">
-            <Label htmlFor="service-name">Name</Label>
-            <Input
-              id="service-name"
-              placeholder="e.g. Haircut & Blowdry"
-              {...register('name')}
-            />
-            {errors.name && (
-              <p className="text-sm text-destructive">{errors.name.message}</p>
-            )}
-          </div>
-
-          {/* Description */}
-          <div className="space-y-1.5">
-            <Label htmlFor="service-description">
-              Description{' '}
-              <span className="text-muted-foreground font-normal">(optional)</span>
-            </Label>
-            <Textarea
-              id="service-description"
-              placeholder="Brief description of the service"
-              rows={3}
-              {...register('description')}
-            />
-            {errors.description && (
-              <p className="text-sm text-destructive">{errors.description.message}</p>
-            )}
-          </div>
-
-          {/* Price */}
-          <div className="space-y-1.5">
-            <Label htmlFor="service-price">Price ($)</Label>
-            <Input
-              id="service-price"
-              type="text"
-              inputMode="decimal"
-              placeholder="e.g. 75 or 75.00"
-              {...register('price')}
-            />
-            {errors.price && (
-              <p className="text-sm text-destructive">{errors.price.message}</p>
-            )}
-          </div>
-
-          {/* Duration */}
-          <div className="space-y-1.5">
-            <Label htmlFor="service-duration">Duration</Label>
-            <Select
-              value={String(durationValue)}
-              onValueChange={(val) => setValue('durationMinutes', Number(val))}
+            <EditorialField
+              label="Description"
+              optional
+              htmlFor="service-description"
+              error={errors.description?.message}
             >
-              <SelectTrigger id="service-duration">
-                <SelectValue placeholder="Select duration" />
-              </SelectTrigger>
-              <SelectContent>
-                {DURATION_OPTIONS.map((mins) => (
-                  <SelectItem key={mins} value={String(mins)}>
-                    {mins} min
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.durationMinutes && (
-              <p className="text-sm text-destructive">{errors.durationMinutes.message}</p>
+              <EditorialTextarea
+                id="service-description"
+                placeholder="A precision cut followed by a glossy finish"
+                rows={3}
+                {...register('description')}
+              />
+            </EditorialField>
+
+            <EditorialField label="Price" htmlFor="service-price" error={errors.price?.message}>
+              <EditorialInput
+                id="service-price"
+                type="text"
+                inputMode="decimal"
+                placeholder="75"
+                leftAdornment="$"
+                {...register('price')}
+              />
+            </EditorialField>
+
+            <EditorialField label="Duration" error={errors.durationMinutes?.message}>
+              <EditorialDurationPicker
+                value={durationValue}
+                onChange={(val) => setValue('durationMinutes', val, { shouldValidate: true })}
+                presets={DURATION_OPTIONS}
+                min={5}
+                max={480}
+                step={5}
+              />
+            </EditorialField>
+          </EditorialSheetBody>
+
+          <EditorialSheetFooter>
+            {mutationError ? (
+              <EditorialFormError>
+                {mutationError instanceof Error ? mutationError.message : 'Something went wrong'}
+              </EditorialFormError>
+            ) : (
+              <EditorialSheetSpacer />
             )}
-          </div>
-
-          {mutationError && (
-            <p className="text-sm text-destructive">
-              {mutationError instanceof Error ? mutationError.message : 'Something went wrong'}
-            </p>
-          )}
-
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isPending}
-            >
+            <EditorialCancelButton onClick={() => onOpenChange(false)} disabled={isPending}>
               Cancel
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? 'Saving...' : isEditing ? 'Save Changes' : 'Add Service'}
-            </Button>
-          </DialogFooter>
+            </EditorialCancelButton>
+            <EditorialSubmitButton
+              loading={isPending}
+              loadingText={isEditing ? 'Saving' : 'Adding'}
+            >
+              {isEditing ? 'Save changes' : 'Add service'}
+            </EditorialSubmitButton>
+          </EditorialSheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </EditorialSheetContent>
+    </EditorialSheet>
   );
 }

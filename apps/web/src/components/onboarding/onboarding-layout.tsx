@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { OnboardingStepper } from './onboarding-stepper';
 
 interface OnboardingLayoutProps {
@@ -10,6 +9,13 @@ interface OnboardingLayoutProps {
   children: React.ReactNode;
 }
 
+/*
+ * Onboarding layout — full-bleed editorial spread, no sidebar.
+ *
+ * The top bar carries the wordmark on the left and a quiet "Save & Exit" link
+ * on the right. Below, a horizontal stepper sits inside the same content
+ * column as the form, so the eye flows down a single axis.
+ */
 export function OnboardingLayout({
   currentStep,
   completedSteps,
@@ -17,62 +23,42 @@ export function OnboardingLayout({
   children,
 }: OnboardingLayoutProps) {
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-border lg:flex lg:flex-col">
-        <div className="flex flex-col flex-1 px-4 py-8">
-          {/* Logo */}
-          <div className="mb-8 px-3">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-2 text-lg font-bold tracking-tight"
-            >
-              <img src="/logo.png" alt="" width={24} height={24} />
-              Receptionist
-            </Link>
-          </div>
+    <div className="vignette grain relative min-h-screen bg-background">
+      {/* Top hairline */}
+      <div className="absolute inset-x-0 top-0 h-px bg-border" />
 
-          <div className="mb-4 px-3">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Setup
-            </p>
-          </div>
+      {/* Top bar — wordmark + save/exit */}
+      <header className="relative z-10 flex items-center justify-between px-8 pt-10 sm:px-12">
+        <Link
+          to="/dashboard"
+          className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          VibeReception
+        </Link>
+        <Link
+          to="/dashboard"
+          className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <X className="h-3 w-3" strokeWidth={1.5} />
+          Save &amp; Exit
+        </Link>
+      </header>
 
-          <OnboardingStepper
-            currentStep={currentStep}
-            completedSteps={completedSteps}
-            onStepClick={onStepClick}
-          />
-        </div>
-      </aside>
+      {/* Content column */}
+      <main className="relative z-10 mx-auto w-full max-w-[760px] px-8 pb-24 pt-16 sm:px-12">
+        {/* Editorial horizontal stepper */}
+        <OnboardingStepper
+          currentStep={currentStep}
+          completedSteps={completedSteps}
+          onStepClick={onStepClick}
+        />
 
-      {/* Main content */}
-      <div className="flex flex-1 flex-col">
-        {/* Top bar */}
-        <header className="flex h-14 items-center justify-between border-b border-border px-6">
-          {/* Mobile logo */}
-          <Link
-            to="/dashboard"
-            className="inline-flex items-center gap-2 text-base font-bold tracking-tight lg:hidden"
-          >
-            <img src="/logo.png" alt="" width={20} height={20} />
-            Receptionist
-          </Link>
-          <div className="hidden lg:block" />
+        {/* Champagne hairline separator between stepper and form */}
+        <div className="mx-auto mt-16 h-px w-12 bg-accent" />
 
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/dashboard">
-              <X className="mr-1.5 h-4 w-4" />
-              Save &amp; Exit
-            </Link>
-          </Button>
-        </header>
-
-        {/* Page content */}
-        <main className="flex flex-1 flex-col items-center px-4 py-10">
-          <div className="w-full max-w-2xl">{children}</div>
-        </main>
-      </div>
+        {/* Step content */}
+        <div className="mt-16">{children}</div>
+      </main>
     </div>
   );
 }

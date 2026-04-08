@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
-import { ChevronLeft, Loader2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import {
+  EditorialField,
+  EditorialTextarea,
+  EditorialSubmitButton,
+  EditorialCancelButton,
+  EditorialFormError,
+} from '@/components/ui/editorial-sheet';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const MAX_CHARS = 500;
@@ -126,104 +129,133 @@ export function AiToneForm({
   const previewResponse = generatePreviewResponse(tone, salonName ?? '');
 
   return (
-    <div className="space-y-6">
-      {/* Preset chips */}
-      <div className="space-y-2">
-        <Label>Quick presets</Label>
-        <div className="flex flex-wrap gap-2">
-          {TONE_PRESETS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className="rounded-full border border-border bg-card px-3 py-1 text-sm font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {preset.label}
-            </button>
+    <div className="space-y-12">
+      {/* ── Preset chips ───────────────────────────────────────────────── */}
+      {/*
+       * Editorial tone presets — italic Fraunces names separated by small
+       * champagne middle dots, like a list of contributors in a fine journal.
+       * The italic serif deliberately contrasts with the uppercase tracked
+       * "QUICK PRESETS" label above so the hierarchy reads clearly without
+       * doubling up on the same typographic treatment.
+       */}
+      <EditorialField label="Quick presets">
+        <div className="flex flex-wrap items-center gap-y-4 pt-3">
+          {TONE_PRESETS.map((preset, index) => (
+            <div key={preset.label} className="flex items-center">
+              {index > 0 && (
+                <span aria-hidden="true" className="mx-6 text-[18px] leading-none text-accent/50">
+                  ·
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className="group relative font-display text-[18px] font-light italic leading-none text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+              >
+                {preset.label}
+                <span className="pointer-events-none absolute inset-x-0 -bottom-1.5 h-px origin-left scale-x-0 bg-accent transition-transform duration-300 ease-out group-hover:scale-x-100" />
+              </button>
+            </div>
           ))}
         </div>
-      </div>
+      </EditorialField>
 
-      {/* Textarea */}
-      <div className="space-y-1.5">
-        <Label htmlFor="ai-tone">
-          Tone instructions{' '}
-          <span className={isOverLimit ? 'text-destructive' : 'text-muted-foreground'}>
-            ({charCount}/{MAX_CHARS})
+      {/* ── Textarea ───────────────────────────────────────────────────── */}
+      <div className="editorial-field">
+        <div className="flex items-baseline justify-between">
+          <label
+            htmlFor="ai-tone"
+            className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
+          >
+            Tone instructions
+          </label>
+          <span
+            className={
+              isOverLimit
+                ? 'text-[10px] uppercase tracking-[0.22em] text-destructive'
+                : 'text-[10px] uppercase tracking-[0.22em] text-muted-foreground/60'
+            }
+          >
+            {charCount} / {MAX_CHARS}
           </span>
-        </Label>
-        <Textarea
-          id="ai-tone"
-          placeholder="e.g. Respond in a warm, professional tone. Be concise, helpful, and always end with a question to keep the conversation going…"
-          rows={5}
-          value={tone}
-          onChange={(e) => {
-            setTone(e.target.value);
-            setSubmitError(null);
-          }}
-          aria-invalid={isOverLimit}
-          className="resize-none"
-        />
+        </div>
+        <div className="mt-4">
+          <EditorialTextarea
+            id="ai-tone"
+            placeholder="e.g. Respond in a warm, professional tone. Be concise, helpful, and always end with a question to keep the conversation going…"
+            rows={5}
+            value={tone}
+            onChange={(e) => {
+              setTone(e.target.value);
+              setSubmitError(null);
+            }}
+            aria-invalid={isOverLimit}
+          />
+        </div>
         {isOverLimit && (
-          <p className="text-xs text-destructive">
-            Tone instructions cannot exceed {MAX_CHARS} characters.
-          </p>
+          <div className="mt-3">
+            <EditorialFormError>
+              Tone instructions cannot exceed {MAX_CHARS} characters.
+            </EditorialFormError>
+          </div>
         )}
       </div>
 
-      {/* DM Preview */}
-      <div className="space-y-3">
-        <Label>Preview</Label>
-        <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Simulated Instagram DM
-          </p>
+      {/* ── Live preview ───────────────────────────────────────────────── */}
+      <EditorialField label="How it sounds">
+        <div className="border border-border bg-background/40 p-10">
+          <div className="space-y-8">
+            {/* Customer line */}
+            <div className="space-y-2">
+              <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                Client
+              </span>
+              <p className="text-[15px] font-light leading-relaxed text-foreground/90">
+                Hi! I&apos;d like to book a haircut. What times do you have available?
+              </p>
+            </div>
 
-          {/* Customer message (left) */}
-          <div className="flex justify-start">
-            <div className="max-w-[78%] rounded-2xl rounded-tl-sm bg-muted px-4 py-2.5 text-sm text-foreground">
-              Hi! I&apos;d like to book a haircut. What times do you have available?
+            {/* Champagne hairline divider */}
+            <div className="h-px w-8 bg-accent/60" />
+
+            {/* VibeReception line */}
+            <div className="space-y-2">
+              <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                VibeReception
+              </span>
+              <p
+                className="font-display text-[16px] font-light leading-relaxed text-foreground"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+              >
+                {previewResponse}
+              </p>
             </div>
           </div>
 
-          {/* AI response (right) */}
-          <div className="flex justify-end">
-            <div className="max-w-[78%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
-              {previewResponse}
-            </div>
-          </div>
-
-          <p className="text-xs text-muted-foreground/70 text-right">
-            AI Receptionist · preview only
+          <p
+            className="mt-10 text-right font-display text-[11px] font-light italic text-muted-foreground/70"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            This is how VibeReception will respond on your behalf
           </p>
         </div>
-      </div>
+      </EditorialField>
 
-      {/* Submit error */}
-      {submitError && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {submitError}
-        </p>
-      )}
+      {/* ── Submit error ───────────────────────────────────────────────── */}
+      {submitError && <EditorialFormError>{submitError}</EditorialFormError>}
 
-      {/* Actions */}
-      <div className="flex items-center justify-between pt-2">
-        {onBack ? (
-          <Button variant="ghost" onClick={onBack} className="gap-1.5">
-            <ChevronLeft className="h-4 w-4" />
-            Back
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button
+      {/* ── Footer ─────────────────────────────────────────────────────── */}
+      <div className="flex items-center justify-between border-t border-border pt-8">
+        {onBack ? <EditorialCancelButton onClick={onBack}>← Back</EditorialCancelButton> : <span />}
+        <EditorialSubmitButton
+          type="button"
+          loading={isPending}
+          disabled={isOverLimit}
           onClick={() => void handleSubmit()}
-          disabled={isPending || isOverLimit}
-          className="gap-1.5"
         >
-          {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitLabel}
-        </Button>
+        </EditorialSubmitButton>
       </div>
     </div>
   );
