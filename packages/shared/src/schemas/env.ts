@@ -53,6 +53,17 @@ export const ApiEnvSchema = z.object({
   CALENDLY_WEBHOOK_SIGNING_KEY: z.string().optional(),
   CALENDLY_REDIRECT_URI: z.string().optional(),
 
+  // Google Calendar (OAuth — for the multi-provider booking feature)
+  GOOGLE_CALENDAR_CLIENT_ID: z.string().optional(),
+  GOOGLE_CALENDAR_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_CALENDAR_REDIRECT_URI: z.string().optional(),
+
+  // Square Appointments (OAuth — for the multi-provider booking feature)
+  SQUARE_APP_ID: z.string().optional(),
+  SQUARE_APP_SECRET: z.string().optional(),
+  SQUARE_REDIRECT_URI: z.string().optional(),
+  SQUARE_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+
   // Server
   PORT: z
     .string()

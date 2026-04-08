@@ -80,6 +80,37 @@ export type { InstagramConnection } from './schemas/instagram.js';
 export { CalendlyConnectionSchema } from './schemas/calendly.js';
 export type { CalendlyConnection } from './schemas/calendly.js';
 
+export {
+  BookingProviderSchema,
+  BookingCapabilitiesSchema,
+  BookingConnectionStatusSchema,
+  BookingConnectionSchema,
+  BookingStatusSchema,
+  BookingCreatedViaSchema,
+  BookingSchema,
+  CustomerSchema,
+  ImportJobSourceSchema,
+  ImportJobStatusSchema,
+  ImportJobSchema,
+  CustomIntegrationRequestStatusSchema,
+  CustomIntegrationRequestSchema,
+} from './schemas/booking.js';
+export type {
+  BookingProvider,
+  BookingCapabilities,
+  BookingConnectionStatus,
+  BookingConnection,
+  BookingStatus,
+  BookingCreatedVia,
+  Booking,
+  Customer,
+  ImportJobSource,
+  ImportJobStatus,
+  ImportJob,
+  CustomIntegrationRequestStatus,
+  CustomIntegrationRequest,
+} from './schemas/booking.js';
+
 export { LeadStatus, LeadSchema, UpdateLeadRequestSchema } from './schemas/lead.js';
 export type { Lead, UpdateLeadRequest } from './schemas/lead.js';
 
