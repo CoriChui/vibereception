@@ -74,6 +74,17 @@ export interface AppConfig {
     webhookSigningKey: string;
     redirectUri: string;
   };
+  googleCalendar: {
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;
+  };
+  square: {
+    appId: string;
+    appSecret: string;
+    redirectUri: string;
+    environment: 'sandbox' | 'production';
+  };
 }
 
 export const configuration = (): AppConfig => {
@@ -135,6 +146,17 @@ export const configuration = (): AppConfig => {
       clientSecret: env.CALENDLY_CLIENT_SECRET ?? '',
       webhookSigningKey: env.CALENDLY_WEBHOOK_SIGNING_KEY ?? '',
       redirectUri: env.CALENDLY_REDIRECT_URI ?? '',
+    },
+    googleCalendar: {
+      clientId: env.GOOGLE_CALENDAR_CLIENT_ID ?? '',
+      clientSecret: env.GOOGLE_CALENDAR_CLIENT_SECRET ?? '',
+      redirectUri: env.GOOGLE_CALENDAR_REDIRECT_URI ?? '',
+    },
+    square: {
+      appId: env.SQUARE_APP_ID ?? '',
+      appSecret: env.SQUARE_APP_SECRET ?? '',
+      redirectUri: env.SQUARE_REDIRECT_URI ?? '',
+      environment: env.SQUARE_ENVIRONMENT,
     },
   };
 };

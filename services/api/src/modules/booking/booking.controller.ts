@@ -2,21 +2,33 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   NotFoundException,
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type { BookingProvider as BookingProviderEnum, User } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
+import type { AppConfig } from '../../config/configuration.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingService } from './booking.service.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
+
+/** Map URL slug → BookingProvider enum value for the generic OAuth callback. */
+const PROVIDER_SLUG_MAP: Record<string, BookingProviderEnum> = {
+  google: 'GOOGLE_CALENDAR',
+  'google-calendar': 'GOOGLE_CALENDAR',
+  square: 'SQUARE',
+};
 
 /*
  * BookingController — REST surface for the booking layer.
@@ -29,10 +41,13 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
 @ApiTags('booking')
 @Controller('booking')
 export class BookingController {
+  private readonly logger = new Logger(BookingController.name);
+
   constructor(
     private readonly bookingService: BookingService,
     private readonly registry: BookingProviderRegistry,
     private readonly prisma: PrismaService,
+    private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
   // ── Salon resolution helper ───────────────────────────────────────
@@ -158,5 +173,53 @@ export class BookingController {
     const adapter = this.registry.resolve(provider);
     const url = await adapter.getAuthUrl(salon.id);
     return ApiResponseDto.ok({ url });
+  }
+
+  // ── Generic OAuth callback (public) ──────────────────────────────
+
+  /**
+   * Generic OAuth callback for providers whose redirect URI lives under
+   * /api/booking/callback/{slug}. The slug is mapped to a BookingProvider
+   * enum value via PROVIDER_SLUG_MAP, then dispatched to the registered
+   * adapter. On success, redirects to the dashboard settings; on failure,
+   * redirects with an error query param the frontend can surface.
+   */
+  @Get('callback/:slug')
+  @ApiOperation({ summary: 'Provider OAuth callback (public)' })
+  async handleCallback(
+    @Param('slug') slug: string,
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') oauthError: string | undefined,
+    @Res() res: Response,
+  ) {
+    const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    const provider = PROVIDER_SLUG_MAP[slug];
+
+    if (!provider) {
+      this.logger.warn(`Unknown booking callback slug: ${slug}`);
+      return res.redirect(`${frontendUrl}/dashboard/settings?error=unknown_provider`);
+    }
+    if (oauthError) {
+      this.logger.warn(`${provider} OAuth denied: ${oauthError}`);
+      return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_denied`);
+    }
+    if (!code || !state) {
+      this.logger.warn(`${provider} callback missing code or state`);
+      return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_failed`);
+    }
+    if (!this.registry.has(provider)) {
+      this.logger.warn(`${provider} adapter not registered`);
+      return res.redirect(`${frontendUrl}/dashboard/settings?error=provider_not_configured`);
+    }
+
+    try {
+      const adapter = this.registry.resolve(provider);
+      await adapter.handleCallback(code, state);
+      return res.redirect(`${frontendUrl}/dashboard/settings?connected=${slug}`);
+    } catch (err) {
+      this.logger.error(`${provider} OAuth callback failed`, err);
+      return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_failed`);
+    }
   }
 }

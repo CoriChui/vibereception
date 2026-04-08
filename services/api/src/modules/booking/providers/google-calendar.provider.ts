@@ -1,0 +1,888 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac } from 'crypto';
+import {
+  BookingCreatedVia,
+  BookingStatus,
+  type BookingConnection,
+  type BookingProvider as BookingProviderEnum,
+} from '@prisma/client';
+import { ErrorCodes } from '@receptionist/shared';
+import { decrypt, encrypt } from '../../../common/crypto.js';
+import type { AppConfig } from '../../../config/configuration.js';
+import { PrismaService } from '../../../prisma/prisma.service.js';
+import type { BookingProvider } from './booking-provider.interface.js';
+import { BookingProviderRegistry } from './booking-provider.registry.js';
+import type {
+  BookingCapabilities,
+  BookingRecord,
+  BookingRef,
+  BookingResult,
+  CreateBookingParams,
+  DateRange,
+  ProviderTier,
+  RescheduleParams,
+  Slot,
+} from '../types.js';
+
+/*
+ * GoogleCalendarBookingProvider — api-tier adapter.
+ *
+ * Talks to the Google Calendar v3 REST API directly via fetch (no
+ * googleapis SDK to keep deps lean). The salon's primary calendar is
+ * used unconditionally — we deliberately skip the calendar picker UI
+ * for MVP per the feature 11 HANDOFF pragmatic shortcut. If a salon
+ * needs a non-primary calendar later we'll add a picker on top of
+ * BookingConnection.config.
+ *
+ * Historical import (last 12 months) snapshots events into the local
+ * Booking table with event.summary as serviceName. We deliberately do
+ * NOT run the events through Haiku for filtering — Smart Import handles
+ * that for "raw" data sources, but Google events from a salon's calendar
+ * are usually all bookings already, so the LLM step is wasted cost for
+ * MVP. We can layer it on later if needed.
+ *
+ * Webhook watch channels are NOT registered in MVP — users hit
+ * "Refresh" in Settings to pull new events. The watch channel +
+ * push notification flow is added in a follow-up once we have a
+ * verified production callback URL.
+ */
+
+const GOOGLE_OAUTH_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_OAUTH_TOKEN = 'https://oauth2.googleapis.com/token';
+const GOOGLE_CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
+const GOOGLE_CALENDAR_SCOPES = [
+  'https://www.googleapis.com/auth/calendar',
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+];
+
+interface GoogleTokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in: number;
+  scope?: string;
+  token_type?: string;
+  id_token?: string;
+}
+
+interface GoogleUserInfo {
+  email?: string;
+  name?: string;
+}
+
+interface GoogleEvent {
+  id: string;
+  status: string;
+  summary?: string;
+  description?: string;
+  start: { dateTime?: string; date?: string; timeZone?: string };
+  end: { dateTime?: string; date?: string; timeZone?: string };
+  attendees?: Array<{ email?: string; displayName?: string }>;
+  organizer?: { email?: string; displayName?: string };
+}
+
+interface GoogleEventsListResponse {
+  items?: GoogleEvent[];
+  nextPageToken?: string;
+}
+
+interface GoogleFreeBusyResponse {
+  calendars?: Record<string, { busy?: Array<{ start: string; end: string }> }>;
+}
+
+@Injectable()
+export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleInit {
+  private readonly logger = new Logger(GoogleCalendarBookingProvider.name);
+
+  readonly id: BookingProviderEnum = 'GOOGLE_CALENDAR';
+  readonly displayName = 'Google Calendar';
+  readonly tier: ProviderTier = 'api';
+  readonly capabilities: BookingCapabilities = {
+    canCheckAvailability: true,
+    canCreateBooking: true,
+    canGenerateLink: false,
+    canCancel: true,
+    canReschedule: true,
+    supportsServices: false, // Salon services come from SalonService catalog
+    supportsStaff: false,
+    supportsWebhooks: false, // Watch channel deferred per HANDOFF
+  };
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<AppConfig, true>,
+    private readonly registry: BookingProviderRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.register('GOOGLE_CALENDAR', GoogleCalendarBookingProvider);
+  }
+
+  // ── Auth ──────────────────────────────────────────────────────────
+
+  getAuthUrl(salonId: string): string {
+    const clientId = this.config.get('googleCalendar.clientId', { infer: true });
+    const redirectUri = this.config.get('googleCalendar.redirectUri', { infer: true });
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    if (!clientId || !redirectUri) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.PROVIDER_NOT_CONFIGURED,
+            message: 'Google Calendar OAuth credentials are not configured',
+          },
+        ],
+      });
+    }
+    const state = this.buildState(salonId, encryptionKey);
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      access_type: 'offline',
+      include_granted_scopes: 'true',
+      prompt: 'consent', // force refresh_token issuance even on re-auth
+      scope: GOOGLE_CALENDAR_SCOPES.join(' '),
+      state,
+    });
+    return `${GOOGLE_OAUTH_AUTHORIZE}?${params.toString()}`;
+  }
+
+  async handleCallback(code: string, state: string): Promise<void> {
+    const clientId = this.config.get('googleCalendar.clientId', { infer: true });
+    const clientSecret = this.config.get('googleCalendar.clientSecret', { infer: true });
+    const redirectUri = this.config.get('googleCalendar.redirectUri', { infer: true });
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const salonId = this.verifyState(state, encryptionKey);
+
+    const tokenRes = await fetch(GOOGLE_OAUTH_TOKEN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
+        code,
+      }).toString(),
+    });
+    if (!tokenRes.ok) {
+      this.logger.error(`Google token exchange failed: ${await tokenRes.text()}`);
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.TOKEN_EXCHANGE_FAILED,
+            message: 'Google Calendar token exchange failed',
+          },
+        ],
+      });
+    }
+    const tokenData = (await tokenRes.json()) as GoogleTokenResponse;
+    if (!tokenData.refresh_token) {
+      // This happens when the user previously consented and Google declines
+      // to re-issue a refresh token. We force prompt=consent above to
+      // mitigate but log loudly if it still happens.
+      this.logger.warn(
+        `Google Calendar callback for salon ${salonId} returned no refresh_token — token refresh will not work`,
+      );
+    }
+
+    const userInfo = await this.fetchUserInfo(tokenData.access_token);
+
+    const encryptedAccessToken = encrypt(tokenData.access_token, encryptionKey);
+    const encryptedRefreshToken = tokenData.refresh_token
+      ? encrypt(tokenData.refresh_token, encryptionKey)
+      : null;
+    const tokenExpiresAt = new Date(Date.now() + tokenData.expires_in * 1000);
+
+    await this.prisma.bookingConnection.upsert({
+      where: { salonId },
+      create: {
+        salonId,
+        provider: 'GOOGLE_CALENDAR',
+        status: 'ACTIVE',
+        externalAccountId: userInfo.email ?? 'unknown',
+        externalDisplayName: userInfo.name ?? userInfo.email ?? null,
+        encryptedAccessToken,
+        encryptedRefreshToken,
+        tokenExpiresAt,
+        // primaryCalendarId stays "primary" (Google's reserved alias) — we
+        // never resolve it to a real calendar ID for MVP.
+        config: { calendarId: 'primary' },
+      },
+      update: {
+        provider: 'GOOGLE_CALENDAR',
+        status: 'ACTIVE',
+        externalAccountId: userInfo.email ?? 'unknown',
+        externalDisplayName: userInfo.name ?? userInfo.email ?? null,
+        encryptedAccessToken,
+        ...(encryptedRefreshToken ? { encryptedRefreshToken } : {}),
+        tokenExpiresAt,
+        config: { calendarId: 'primary' },
+      },
+    });
+
+    await this.prisma.salon.update({
+      where: { id: salonId },
+      data: { activeBookingProvider: 'GOOGLE_CALENDAR' },
+    });
+
+    // Fire-and-forget historical import — runs synchronously here for the
+    // MVP. For larger calendars we'd push this to ImportJobRunner with a
+    // GOOGLE_CALENDAR_API source; for now we cap at 12 months and let it
+    // block the callback until done.
+    try {
+      const imported = await this.importHistoricalBookings(salonId, 365);
+      this.logger.log(`Google Calendar historical import: ${imported} events for salon ${salonId}`);
+    } catch (err) {
+      this.logger.warn(`Historical import failed for salon ${salonId}: ${(err as Error).message}`);
+    }
+  }
+
+  async disconnect(salonId: string): Promise<void> {
+    await this.prisma.bookingConnection.deleteMany({
+      where: { salonId, provider: 'GOOGLE_CALENDAR' },
+    });
+    await this.prisma.salon.update({
+      where: { id: salonId },
+      data: { activeBookingProvider: 'BUILT_IN' },
+    });
+  }
+
+  async refreshTokenIfNeeded(salonId: string): Promise<void> {
+    const connection = await this.requireConnection(salonId);
+    await this.refreshIfExpiring(connection);
+  }
+
+  // ── Reads ─────────────────────────────────────────────────────────
+
+  /**
+   * Returns FREE slots inside `range`, computed by inverting Google's
+   * /freebusy "busy" windows against the salon's businessHours.
+   * Slot duration defaults to 30 minutes (or the requested service's
+   * duration when serviceId is provided).
+   */
+  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+    const calendarId = this.getCalendarId(fresh);
+
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { businessHours: true, timezone: true },
+    });
+    if (!salon) return [];
+
+    let slotMinutes = 30;
+    if (serviceId) {
+      const service = await this.prisma.salonService.findUnique({
+        where: { id: serviceId },
+        select: { durationMinutes: true },
+      });
+      if (service) slotMinutes = service.durationMinutes;
+    }
+
+    // Pull busy windows for the requested range
+    const freeBusyRes = await fetch(`${GOOGLE_CALENDAR_API}/freeBusy`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        timeMin: range.start.toISOString(),
+        timeMax: range.end.toISOString(),
+        timeZone: salon.timezone,
+        items: [{ id: calendarId }],
+      }),
+    });
+    if (!freeBusyRes.ok) {
+      this.logger.warn(`Google freeBusy failed: ${await freeBusyRes.text()}`);
+      return [];
+    }
+    const freeBusyData = (await freeBusyRes.json()) as GoogleFreeBusyResponse;
+    const busy = freeBusyData.calendars?.[calendarId]?.busy ?? [];
+    const busyWindows = busy.map((b) => ({
+      start: new Date(b.start),
+      end: new Date(b.end),
+    }));
+
+    return computeFreeSlots({
+      range,
+      slotMinutes,
+      businessHours: (salon.businessHours ?? {}) as BusinessHoursMap,
+      busyWindows,
+    });
+  }
+
+  async listBookings(salonId: string, range: DateRange): Promise<BookingRecord[]> {
+    const rows = await this.prisma.booking.findMany({
+      where: {
+        salonId,
+        provider: 'GOOGLE_CALENDAR',
+        startTime: { lt: range.end },
+        endTime: { gt: range.start },
+      },
+      include: { customer: true },
+      orderBy: { startTime: 'asc' },
+    });
+    return rows.map((b) => ({
+      id: b.id,
+      externalBookingId: b.externalBookingId,
+      serviceName: b.serviceName,
+      durationMinutes: b.durationMinutes,
+      startTime: b.startTime,
+      endTime: b.endTime,
+      status: b.status,
+      customerName: b.customer?.name ?? null,
+      customerPhone: b.customer?.phone ?? null,
+      customerEmail: b.customer?.email ?? null,
+      notes: b.notes,
+    }));
+  }
+
+  // ── Writes (api-tier — direct events.insert) ─────────────────────
+
+  async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+    const calendarId = this.getCalendarId(fresh);
+
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { timezone: true },
+    });
+    const timezone = salon?.timezone ?? 'UTC';
+
+    const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
+
+    const eventBody: Record<string, unknown> = {
+      summary: params.serviceName,
+      description: this.buildEventDescription(params),
+      start: { dateTime: params.startTime.toISOString(), timeZone: timezone },
+      end: { dateTime: endTime.toISOString(), timeZone: timezone },
+    };
+    if (params.customerEmail) {
+      eventBody.attendees = [
+        { email: params.customerEmail, displayName: params.customerName ?? undefined },
+      ];
+    }
+
+    const insertRes = await fetch(
+      `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(eventBody),
+      },
+    );
+    if (!insertRes.ok) {
+      const errorText = await insertRes.text();
+      this.logger.error(`Google events.insert failed: ${errorText}`);
+      return { type: 'handoff', reason: 'Could not create Google Calendar event' };
+    }
+    const created = (await insertRes.json()) as GoogleEvent;
+
+    // Mirror into local Booking table
+    const customer = await this.upsertCustomer(salonId, params);
+    let localBookingId = '';
+    try {
+      const localBooking = await this.prisma.booking.create({
+        data: {
+          salonId,
+          customerId: customer?.id ?? null,
+          provider: 'GOOGLE_CALENDAR',
+          externalBookingId: created.id,
+          serviceId: params.serviceId ?? null,
+          serviceName: params.serviceName,
+          durationMinutes: params.durationMinutes,
+          startTime: params.startTime,
+          endTime,
+          status: BookingStatus.CONFIRMED,
+          createdVia: BookingCreatedVia.AI_BOT,
+          notes: params.notes ?? null,
+          conversationId: params.conversationId ?? null,
+        },
+      });
+      localBookingId = localBooking.id;
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code === 'P2002') {
+        // Already mirrored — fetch the existing row.
+        const existing = await this.prisma.booking.findFirst({
+          where: { salonId, provider: 'GOOGLE_CALENDAR', externalBookingId: created.id },
+        });
+        if (existing) localBookingId = existing.id;
+      } else {
+        throw err;
+      }
+    }
+
+    return {
+      type: 'booking',
+      bookingId: localBookingId,
+      confirmedAt: new Date(),
+      serviceName: params.serviceName,
+      startTime: params.startTime,
+      endTime,
+    };
+  }
+
+  async cancelBooking(salonId: string, ref: BookingRef): Promise<void> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+    const calendarId = this.getCalendarId(fresh);
+
+    const booking = await this.findBooking(salonId, ref);
+    if (!booking.externalBookingId) {
+      throw new BadRequestException({
+        errors: [{ code: ErrorCodes.BOOKING.CANCEL_FAILED, message: 'Missing external event id' }],
+      });
+    }
+
+    const res = await fetch(
+      `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(booking.externalBookingId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+    if (!res.ok && res.status !== 404 && res.status !== 410) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: `Google Calendar cancel failed: ${res.status}`,
+          },
+        ],
+      });
+    }
+    await this.prisma.booking.update({
+      where: { id: booking.id },
+      data: { status: BookingStatus.CANCELLED },
+    });
+  }
+
+  async rescheduleBooking(
+    salonId: string,
+    ref: BookingRef,
+    params: RescheduleParams,
+  ): Promise<void> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+    const calendarId = this.getCalendarId(fresh);
+
+    const booking = await this.findBooking(salonId, ref);
+    if (!booking.externalBookingId) {
+      throw new BadRequestException({
+        errors: [
+          { code: ErrorCodes.BOOKING.RESCHEDULE_FAILED, message: 'Missing external event id' },
+        ],
+      });
+    }
+
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { timezone: true },
+    });
+    const timezone = salon?.timezone ?? 'UTC';
+    const duration = params.newDurationMinutes ?? booking.durationMinutes;
+    const endTime = new Date(params.newStartTime.getTime() + duration * 60_000);
+
+    const res = await fetch(
+      `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(booking.externalBookingId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          start: { dateTime: params.newStartTime.toISOString(), timeZone: timezone },
+          end: { dateTime: endTime.toISOString(), timeZone: timezone },
+        }),
+      },
+    );
+    if (!res.ok) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.RESCHEDULE_FAILED,
+            message: `Google Calendar reschedule failed: ${res.status}`,
+          },
+        ],
+      });
+    }
+
+    try {
+      await this.prisma.booking.update({
+        where: { id: booking.id },
+        data: { startTime: params.newStartTime, endTime, durationMinutes: duration },
+      });
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code === 'P2002') {
+        throw new ConflictException({
+          errors: [{ code: ErrorCodes.BOOKING.DOUBLE_BOOKING, message: 'Slot already booked' }],
+        });
+      }
+      throw err;
+    }
+  }
+
+  // ── Historical import (no LLM, snapshot-only) ────────────────────
+
+  /**
+   * Pull the last `daysBack` days of events from the user's primary
+   * calendar and snapshot them into the local Booking table. Per
+   * HANDOFF.md pragmatic shortcut, we deliberately skip running these
+   * through the Haiku extractor — event.summary is used directly as
+   * serviceName. Cancelled events are skipped. All-day events are
+   * skipped (no dateTime, just date).
+   */
+  async importHistoricalBookings(salonId: string, daysBack = 365): Promise<number> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+    const calendarId = this.getCalendarId(fresh);
+
+    const timeMin = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString();
+    let imported = 0;
+    let pageToken: string | undefined;
+    do {
+      const params = new URLSearchParams({
+        timeMin,
+        singleEvents: 'true',
+        showDeleted: 'false',
+        maxResults: '250',
+        orderBy: 'startTime',
+      });
+      if (pageToken) params.set('pageToken', pageToken);
+      const url = `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!res.ok) {
+        this.logger.warn(`Google events.list failed: ${await res.text()}`);
+        break;
+      }
+      const data = (await res.json()) as GoogleEventsListResponse;
+      for (const event of data.items ?? []) {
+        if (event.status === 'cancelled') continue;
+        if (!event.start.dateTime || !event.end.dateTime) continue; // skip all-day
+        const startTime = new Date(event.start.dateTime);
+        const endTime = new Date(event.end.dateTime);
+        if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime())) continue;
+        const durationMinutes = Math.max(
+          1,
+          Math.round((endTime.getTime() - startTime.getTime()) / 60_000),
+        );
+        const summary = event.summary?.trim() || 'Untitled event';
+        try {
+          await this.prisma.booking.upsert({
+            where: {
+              external_booking_idempotency: {
+                salonId,
+                provider: 'GOOGLE_CALENDAR',
+                externalBookingId: event.id,
+              },
+            },
+            create: {
+              salonId,
+              provider: 'GOOGLE_CALENDAR',
+              externalBookingId: event.id,
+              serviceName: summary,
+              durationMinutes,
+              startTime,
+              endTime,
+              status: BookingStatus.CONFIRMED,
+              createdVia: BookingCreatedVia.IMPORTED,
+              notes: event.description ?? null,
+            },
+            update: {
+              serviceName: summary,
+              startTime,
+              endTime,
+              durationMinutes,
+              notes: event.description ?? null,
+            },
+          });
+          imported += 1;
+        } catch (err) {
+          this.logger.warn(`Google import skip ${event.id}: ${(err as Error).message}`);
+        }
+      }
+      pageToken = data.nextPageToken;
+    } while (pageToken);
+
+    return imported;
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────
+
+  private buildState(salonId: string, encryptionKey: string): string {
+    const timestamp = Date.now().toString();
+    const hmac = createHmac('sha256', encryptionKey)
+      .update(`${salonId}:${timestamp}`)
+      .digest('hex');
+    return `${salonId}:${timestamp}:${hmac}`;
+  }
+
+  private verifyState(state: string, encryptionKey: string): string {
+    const parts = state.split(':');
+    if (parts.length !== 3) {
+      throw new BadRequestException({
+        errors: [{ code: ErrorCodes.BOOKING.INVALID_STATE, message: 'Invalid OAuth state' }],
+      });
+    }
+    const [salonId, timestamp, receivedHmac] = parts;
+    const expectedHmac = createHmac('sha256', encryptionKey)
+      .update(`${salonId}:${timestamp}`)
+      .digest('hex');
+    if (receivedHmac !== expectedHmac) {
+      throw new BadRequestException({
+        errors: [
+          { code: ErrorCodes.BOOKING.INVALID_STATE, message: 'Invalid OAuth state signature' },
+        ],
+      });
+    }
+    const tenMinutes = 10 * 60 * 1000;
+    if (Date.now() - parseInt(timestamp, 10) > tenMinutes) {
+      throw new BadRequestException({
+        errors: [{ code: ErrorCodes.BOOKING.INVALID_STATE, message: 'OAuth state has expired' }],
+      });
+    }
+    return salonId;
+  }
+
+  private async fetchUserInfo(accessToken: string): Promise<GoogleUserInfo> {
+    try {
+      const res = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!res.ok) return {};
+      return (await res.json()) as GoogleUserInfo;
+    } catch (err) {
+      this.logger.warn(`Google userinfo fetch failed: ${(err as Error).message}`);
+      return {};
+    }
+  }
+
+  private async requireConnection(salonId: string): Promise<BookingConnection> {
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: { salonId, provider: 'GOOGLE_CALENDAR' },
+    });
+    if (!connection) {
+      throw new NotFoundException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CONNECTION_NOT_FOUND,
+            message: 'Google Calendar not connected',
+          },
+        ],
+      });
+    }
+    return connection;
+  }
+
+  private async refreshIfExpiring(connection: BookingConnection): Promise<BookingConnection> {
+    const fiveMinutesFromNow = new Date(Date.now() + 5 * 60 * 1000);
+    if (connection.tokenExpiresAt && connection.tokenExpiresAt > fiveMinutesFromNow) {
+      return connection;
+    }
+    if (!connection.encryptedRefreshToken) {
+      this.logger.warn(`Google connection ${connection.id} has no refresh token`);
+      return connection;
+    }
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const clientId = this.config.get('googleCalendar.clientId', { infer: true });
+    const clientSecret = this.config.get('googleCalendar.clientSecret', { infer: true });
+    const refreshToken = decrypt(connection.encryptedRefreshToken, encryptionKey);
+
+    const tokenRes = await fetch(GOOGLE_OAUTH_TOKEN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+      }).toString(),
+    });
+    if (!tokenRes.ok) {
+      this.logger.error(`Google token refresh failed: ${await tokenRes.text()}`);
+      return connection;
+    }
+    const tokenData = (await tokenRes.json()) as GoogleTokenResponse;
+    return this.prisma.bookingConnection.update({
+      where: { id: connection.id },
+      data: {
+        encryptedAccessToken: encrypt(tokenData.access_token, encryptionKey),
+        tokenExpiresAt: new Date(Date.now() + tokenData.expires_in * 1000),
+      },
+    });
+  }
+
+  private getCalendarId(connection: BookingConnection): string {
+    const cfg = (connection.config ?? {}) as { calendarId?: string };
+    return cfg.calendarId ?? 'primary';
+  }
+
+  private async findBooking(salonId: string, ref: BookingRef) {
+    if (ref.kind === 'internal') {
+      const booking = await this.prisma.booking.findFirst({ where: { id: ref.id, salonId } });
+      if (!booking) {
+        throw new NotFoundException({
+          errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
+        });
+      }
+      return booking;
+    }
+    const booking = await this.prisma.booking.findFirst({
+      where: { salonId, provider: ref.provider, externalBookingId: ref.externalId },
+    });
+    if (!booking) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
+      });
+    }
+    return booking;
+  }
+
+  private buildEventDescription(params: CreateBookingParams): string {
+    const lines: string[] = [];
+    if (params.customerName) lines.push(`Customer: ${params.customerName}`);
+    if (params.customerPhone) lines.push(`Phone: ${params.customerPhone}`);
+    if (params.customerEmail) lines.push(`Email: ${params.customerEmail}`);
+    if (params.notes) lines.push('', params.notes);
+    lines.push('', 'Booked via VibeReception AI');
+    return lines.join('\n');
+  }
+
+  private async upsertCustomer(
+    salonId: string,
+    params: CreateBookingParams,
+  ): Promise<{ id: string } | null> {
+    if (
+      !params.customerName &&
+      !params.customerPhone &&
+      !params.customerEmail &&
+      !params.customerInstagramId
+    ) {
+      return null;
+    }
+    const dedupeKey = buildDedupeKey({
+      name: params.customerName,
+      phone: params.customerPhone,
+      email: params.customerEmail,
+    });
+    if (dedupeKey) {
+      const existing = await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } });
+      if (existing) {
+        await this.prisma.customer.update({
+          where: { id: existing.id },
+          data: { lastSeenAt: new Date() },
+        });
+        return { id: existing.id };
+      }
+    }
+    const created = await this.prisma.customer.create({
+      data: {
+        salonId,
+        name: params.customerName ?? null,
+        phone: params.customerPhone ?? null,
+        email: params.customerEmail ?? null,
+        instagramId: params.customerInstagramId ?? null,
+        provider: 'GOOGLE_CALENDAR',
+        dedupeKey,
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      },
+    });
+    return { id: created.id };
+  }
+}
+
+// ── Free/Busy → free-slot computation (shared with built-in math) ──
+
+type BusinessHoursMap = Record<string, { open: boolean; start: string; end: string }>;
+
+const DAY_OF_WEEK_KEYS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const;
+
+function computeFreeSlots(input: {
+  range: DateRange;
+  slotMinutes: number;
+  businessHours: BusinessHoursMap;
+  busyWindows: Array<{ start: Date; end: Date }>;
+}): Slot[] {
+  const slots: Slot[] = [];
+  const cursor = new Date(input.range.start);
+  cursor.setUTCMinutes(0, 0, 0);
+
+  while (cursor < input.range.end) {
+    const dayKey = DAY_OF_WEEK_KEYS[cursor.getUTCDay()];
+    const day = input.businessHours[dayKey];
+    if (day?.open) {
+      const [openHour, openMin] = day.start.split(':').map((n) => parseInt(n, 10));
+      const [closeHour, closeMin] = day.end.split(':').map((n) => parseInt(n, 10));
+
+      const dayStart = new Date(cursor);
+      dayStart.setUTCHours(openHour, openMin, 0, 0);
+      const dayEnd = new Date(cursor);
+      dayEnd.setUTCHours(closeHour, closeMin, 0, 0);
+
+      const slotCursor = new Date(dayStart);
+      while (slotCursor.getTime() + input.slotMinutes * 60_000 <= dayEnd.getTime()) {
+        const slotStart = new Date(slotCursor);
+        const slotEnd = new Date(slotCursor.getTime() + input.slotMinutes * 60_000);
+        if (slotEnd > input.range.start && slotStart < input.range.end) {
+          const overlaps = input.busyWindows.some((b) => b.start < slotEnd && b.end > slotStart);
+          if (!overlaps) {
+            slots.push({ start: slotStart, end: slotEnd });
+          }
+        }
+        slotCursor.setUTCMinutes(slotCursor.getUTCMinutes() + input.slotMinutes);
+      }
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    cursor.setUTCHours(0, 0, 0, 0);
+  }
+  return slots;
+}
+
+/** Shared dedupe key — must stay byte-identical to built-in.provider.ts. */
+function buildDedupeKey(input: { name?: string; phone?: string; email?: string }): string | null {
+  const name = input.name?.trim().toLowerCase().replace(/\s+/g, ' ') ?? '';
+  const phoneDigits = (input.phone ?? '').replace(/\D/g, '');
+  const lastFour = phoneDigits.slice(-4);
+  const emailDomain = input.email?.split('@')[1]?.toLowerCase() ?? '';
+  const parts = [name, lastFour, emailDomain].filter(Boolean);
+  return parts.length > 0 ? parts.join('|') : null;
+}
