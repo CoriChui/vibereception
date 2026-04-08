@@ -4,6 +4,7 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
 import { BookingController } from './booking.controller.js';
 import { BookingService } from './booking.service.js';
 import { ImportJobRunner } from './import/import-job-runner.service.js';
+import { BuiltInBookingProvider } from './providers/built-in.provider.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 
 /*
@@ -26,7 +27,12 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
 @Module({
   imports: [PrismaModule, ConfigModule],
   controllers: [BookingController],
-  providers: [BookingService, BookingProviderRegistry, ImportJobRunner],
+  providers: [
+    BookingService,
+    BookingProviderRegistry,
+    ImportJobRunner,
+    BuiltInBookingProvider,
+  ],
   exports: [BookingService, BookingProviderRegistry, ImportJobRunner],
 })
 export class BookingModule {}
