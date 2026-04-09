@@ -912,6 +912,7 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       name: params.customerName,
       phone: params.customerPhone,
       email: params.customerEmail,
+      instagramId: params.customerInstagramId,
     });
     let local = dedupeKey
       ? await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } })

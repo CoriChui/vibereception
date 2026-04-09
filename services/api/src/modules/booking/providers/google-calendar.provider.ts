@@ -796,6 +796,7 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       name: params.customerName,
       phone: params.customerPhone,
       email: params.customerEmail,
+      instagramId: params.customerInstagramId,
     });
     if (dedupeKey) {
       const existing = await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } });

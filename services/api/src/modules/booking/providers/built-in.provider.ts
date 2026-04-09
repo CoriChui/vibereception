@@ -401,6 +401,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       name: params.customerName,
       phone: params.customerPhone,
       email: params.customerEmail,
+      instagramId: params.customerInstagramId,
     });
 
     // Try to find an existing customer with the same dedupeKey. Sandbox

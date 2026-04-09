@@ -352,12 +352,18 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
   }
 }
 
-/** Fuzzy dedupe key — must stay byte-identical to built-in.provider.ts buildDedupeKey. */
-function buildDedupeKey(input: { name?: string; phone?: string; email?: string }): string | null {
+/** Fuzzy dedupe key — must stay byte-identical to utils/dedupe.ts buildDedupeKey. */
+function buildDedupeKey(input: {
+  name?: string;
+  phone?: string;
+  email?: string;
+  instagramId?: string;
+}): string | null {
   const name = input.name?.trim().toLowerCase().replace(/\s+/g, ' ') ?? '';
   const phoneDigits = (input.phone ?? '').replace(/\D/g, '');
   const lastFour = phoneDigits.slice(-4);
   const emailDomain = input.email?.split('@')[1]?.toLowerCase() ?? '';
-  const parts = [name, lastFour, emailDomain].filter(Boolean);
+  const ig = input.instagramId?.toLowerCase() ?? '';
+  const parts = [name, lastFour, emailDomain, ig].filter(Boolean);
   return parts.length > 0 ? parts.join('|') : null;
 }

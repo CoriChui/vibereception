@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'crypto';
-import type { BookingConnection, BookingProvider as BookingProviderEnum } from '@prisma/client';
+import type {
+  BookingConnection,
+  BookingProvider as BookingProviderEnum,
+  Prisma,
+} from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { decrypt, encrypt } from '../../../common/crypto.js';
 import type { AppConfig } from '../../../config/configuration.js';
@@ -833,6 +837,28 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
   async handleInviteeWebhook(payload: CalendlyInviteeWebhookPayload): Promise<void> {
     const inviteePayload = payload.payload;
     const scheduledEvent = inviteePayload.scheduled_event;
+    const externalBookingId = scheduledEvent.uri.split('/').pop() ?? scheduledEvent.uri;
+
+    // ── Audit log: record receipt ────────────────────────────────────
+    // Webhook logging should never cause the webhook itself to fail, so
+    // every interaction with WebhookLog is wrapped in a non-throwing
+    // try/catch. We capture the log row id so we can update status later.
+    let webhookLogId: string | null = null;
+    try {
+      const log = await this.prisma.webhookLog.create({
+        data: {
+          provider: 'CALENDLY',
+          event: payload.event,
+          externalBookingId,
+          salonId: null, // resolved below once we find the connection
+          status: 'received',
+          payload: payload as unknown as Prisma.InputJsonValue,
+        },
+      });
+      webhookLogId = log.id;
+    } catch (logErr) {
+      this.logger.warn(`Failed to create webhook audit log: ${(logErr as Error).message}`);
+    }
 
     // Correlate event → salon by matching the Calendly user URI in
     // event_memberships against our BookingConnection.externalAccountId.
@@ -857,110 +883,152 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       return;
     }
 
-    const externalBookingId = scheduledEvent.uri.split('/').pop() ?? scheduledEvent.uri;
+    // Back-fill salonId on the audit log now that we resolved it.
+    if (webhookLogId) {
+      try {
+        await this.prisma.webhookLog.update({
+          where: { id: webhookLogId },
+          data: { salonId: connection.salonId },
+        });
+      } catch (logErr) {
+        this.logger.warn(
+          `Failed to update webhook audit log salonId: ${(logErr as Error).message}`,
+        );
+      }
+    }
+
     const startTime = new Date(scheduledEvent.start_time);
     const endTime = new Date(scheduledEvent.end_time);
     const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / 60_000);
 
-    if (payload.event === 'invitee.canceled') {
-      // Mark any existing row as cancelled. If we don't have one yet
-      // (e.g. webhook arrived before historical import), there's nothing
-      // to update — log and move on.
-      const existing = await this.prisma.booking.findUnique({
-        where: {
-          external_booking_idempotency: {
+    try {
+      if (payload.event === 'invitee.canceled') {
+        // Mark any existing row as cancelled. If we don't have one yet
+        // (e.g. webhook arrived before historical import), there's nothing
+        // to update — log and move on.
+        const existing = await this.prisma.booking.findUnique({
+          where: {
+            external_booking_idempotency: {
+              salonId: connection.salonId,
+              provider: 'CALENDLY',
+              externalBookingId,
+            },
+          },
+        });
+        if (existing) {
+          await this.prisma.booking.update({
+            where: { id: existing.id },
+            data: { status: 'CANCELLED' },
+          });
+          this.logger.log(
+            `Calendly webhook: cancelled booking ${existing.id} (event ${externalBookingId})`,
+          );
+        } else {
+          this.logger.log(
+            `Calendly webhook: cancel for unknown event ${externalBookingId} — nothing to update`,
+          );
+        }
+      } else {
+        // invitee.created — upsert a CONFIRMED booking row. If we already
+        // have it from the historical import the upsert is a no-op aside
+        // from updating the times (which may have been rescheduled).
+        // Customer linkage: optionally attach by email if we can resolve
+        // one. We deliberately don't create a Customer row here to keep
+        // this path simple; the AI booking path owns Customer creation.
+        let customerId: string | null = null;
+        if (inviteePayload.email) {
+          const customer = await this.prisma.customer.findFirst({
+            where: { salonId: connection.salonId, email: inviteePayload.email },
+            select: { id: true },
+          });
+          customerId = customer?.id ?? null;
+        }
+
+        // Check if this booking was likely originated from a Playground session
+        // by looking for a sandbox booking at approximately the same time slot.
+        // This catches the common case where the AI generated a Calendly link
+        // during a sandbox conversation and the tester clicked through it.
+        const possibleSandboxOrigin = await this.prisma.booking.findFirst({
+          where: {
+            salonId: connection.salonId,
+            isSandbox: true,
+            startTime: {
+              gte: new Date(startTime.getTime() - 60_000),
+              lte: new Date(startTime.getTime() + 60_000),
+            },
+            status: { in: ['PENDING', 'CONFIRMED'] },
+          },
+        });
+        const isSandbox = !!possibleSandboxOrigin;
+
+        await this.prisma.booking.upsert({
+          where: {
+            external_booking_idempotency: {
+              salonId: connection.salonId,
+              provider: 'CALENDLY',
+              externalBookingId,
+            },
+          },
+          create: {
             salonId: connection.salonId,
             provider: 'CALENDLY',
             externalBookingId,
+            serviceName: scheduledEvent.name,
+            durationMinutes,
+            startTime,
+            endTime,
+            status: 'CONFIRMED',
+            createdVia: 'PROVIDER_SYNC',
+            customerId,
+            isSandbox,
+            notes: inviteePayload.name ? `Booked by ${inviteePayload.name}` : null,
           },
-        },
-      });
-      if (existing) {
-        await this.prisma.booking.update({
-          where: { id: existing.id },
-          data: { status: 'CANCELLED' },
+          update: {
+            serviceName: scheduledEvent.name,
+            startTime,
+            endTime,
+            status: 'CONFIRMED',
+            // Only update customerId if we now have one and didn't before.
+            ...(customerId ? { customerId } : {}),
+          },
         });
         this.logger.log(
-          `Calendly webhook: cancelled booking ${existing.id} (event ${externalBookingId})`,
-        );
-      } else {
-        this.logger.log(
-          `Calendly webhook: cancel for unknown event ${externalBookingId} — nothing to update`,
+          `Calendly webhook: upserted booking for event ${externalBookingId} at ${startTime.toISOString()}`,
         );
       }
-      return;
-    }
 
-    // invitee.created — upsert a CONFIRMED booking row. If we already
-    // have it from the historical import the upsert is a no-op aside
-    // from updating the times (which may have been rescheduled).
-    // Customer linkage: optionally attach by email if we can resolve
-    // one. We deliberately don't create a Customer row here to keep
-    // this path simple; the AI booking path owns Customer creation.
-    let customerId: string | null = null;
-    if (inviteePayload.email) {
-      const customer = await this.prisma.customer.findFirst({
-        where: { salonId: connection.salonId, email: inviteePayload.email },
-        select: { id: true },
-      });
-      customerId = customer?.id ?? null;
-    }
-
-    // Check if this booking was likely originated from a Playground session
-    // by looking for a sandbox booking at approximately the same time slot.
-    // This catches the common case where the AI generated a Calendly link
-    // during a sandbox conversation and the tester clicked through it.
-    const possibleSandboxOrigin = await this.prisma.booking.findFirst({
-      where: {
-        salonId: connection.salonId,
-        isSandbox: true,
-        startTime: {
-          gte: new Date(startTime.getTime() - 60_000),
-          lte: new Date(startTime.getTime() + 60_000),
-        },
-        status: { in: ['PENDING', 'CONFIRMED'] },
-      },
-    });
-    const isSandbox = !!possibleSandboxOrigin;
-
-    try {
-      await this.prisma.booking.upsert({
-        where: {
-          external_booking_idempotency: {
-            salonId: connection.salonId,
-            provider: 'CALENDLY',
-            externalBookingId,
-          },
-        },
-        create: {
-          salonId: connection.salonId,
-          provider: 'CALENDLY',
-          externalBookingId,
-          serviceName: scheduledEvent.name,
-          durationMinutes,
-          startTime,
-          endTime,
-          status: 'CONFIRMED',
-          createdVia: 'PROVIDER_SYNC',
-          customerId,
-          isSandbox,
-          notes: inviteePayload.name ? `Booked by ${inviteePayload.name}` : null,
-        },
-        update: {
-          serviceName: scheduledEvent.name,
-          startTime,
-          endTime,
-          status: 'CONFIRMED',
-          // Only update customerId if we now have one and didn't before.
-          ...(customerId ? { customerId } : {}),
-        },
-      });
-      this.logger.log(
-        `Calendly webhook: upserted booking for event ${externalBookingId} at ${startTime.toISOString()}`,
-      );
+      // ── Audit log: mark processed ───────────────────────────────────
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: { status: 'processed' },
+          });
+        } catch (logErr) {
+          this.logger.warn(
+            `Failed to update webhook audit log to processed: ${(logErr as Error).message}`,
+          );
+        }
+      }
     } catch (err) {
+      // ── Audit log: mark failed ──────────────────────────────────────
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: {
+              status: 'failed',
+              error: (err as Error).message,
+            },
+          });
+        } catch (logErr) {
+          this.logger.warn(
+            `Failed to update webhook audit log to failed: ${(logErr as Error).message}`,
+          );
+        }
+      }
       this.logger.error(
-        `Calendly webhook booking upsert failed for ${externalBookingId}: ${(err as Error).message}`,
+        `Calendly webhook processing failed for ${externalBookingId}: ${(err as Error).message}`,
       );
       throw err;
     }

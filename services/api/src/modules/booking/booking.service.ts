@@ -162,6 +162,29 @@ export class BookingService {
     if (!params.isSandbox) {
       await this.assertActiveSubscription(salonId);
     }
+
+    // Cross-provider conflict detection: check if any existing booking
+    // (from any provider) overlaps the requested time slot.
+    if (params.startTime) {
+      const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
+      const conflict = await this.prisma.booking.findFirst({
+        where: {
+          salonId,
+          status: { in: ['PENDING', 'CONFIRMED'] },
+          isSandbox: params.isSandbox ?? false,
+          startTime: { lt: endTime },
+          endTime: { gt: params.startTime },
+        },
+        select: { serviceName: true, startTime: true, provider: true },
+      });
+      if (conflict) {
+        return {
+          type: 'handoff' as const,
+          reason: `Time slot conflicts with an existing ${conflict.serviceName} booking at ${conflict.startTime.toISOString()}. Please suggest a different time.`,
+        };
+      }
+    }
+
     const adapter = await this.getAdapter(salonId);
     if (!adapter.capabilities.canCreateBooking && !adapter.capabilities.canGenerateLink) {
       return {
@@ -406,8 +429,9 @@ export class BookingService {
     });
     const previousProvider = currentSalon?.activeBookingProvider;
     if (previousProvider && previousProvider !== provider) {
-      await this.prisma.bookingConnection.deleteMany({
-        where: { salonId, provider: { not: provider } },
+      await this.prisma.bookingConnection.updateMany({
+        where: { salonId, provider: { not: provider }, status: 'ACTIVE' },
+        data: { status: 'REVOKED' },
       });
 
       // Deactivate services imported from the old provider — they can't

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Plus, Sparkles } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
 import {
@@ -9,6 +9,9 @@ import {
   EditorialSheetContent,
   EditorialCancelButton,
   EditorialSubmitButton,
+  EditorialField,
+  EditorialInput,
+  EditorialTextarea,
 } from '@/components/ui/editorial-sheet';
 import { useToast } from '@/components/ui/editorial-toast';
 import {
@@ -66,6 +69,7 @@ type DetailView =
 export default function BookingsPage() {
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
   const [detail, setDetail] = useState<DetailView>(null);
+  const [newBookingOpen, setNewBookingOpen] = useState(false);
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -132,13 +136,23 @@ export default function BookingsPage() {
         >
           {monthLabel}
         </p>
-        <button
-          type="button"
-          onClick={() => setCursor(startOfMonth(new Date()))}
-          className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Today
-        </button>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setCursor(startOfMonth(new Date()))}
+            className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => setNewBookingOpen(true)}
+            className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+            New booking
+          </button>
+        </div>
       </div>
 
       {/* Calendar grid */}
@@ -268,6 +282,11 @@ export default function BookingsPage() {
             onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
           />
         )}
+      </EditorialSheet>
+
+      {/* New booking slide-out */}
+      <EditorialSheet open={newBookingOpen} onOpenChange={setNewBookingOpen}>
+        <NewBookingSheet onCreated={() => setNewBookingOpen(false)} />
       </EditorialSheet>
     </div>
   );
@@ -539,6 +558,113 @@ function DayListSheet({
             );
           })}
         </ul>
+      </EditorialSheetBody>
+    </EditorialSheetContent>
+  );
+}
+
+// ── Sheet variant: new booking form ──────────────────────────────
+
+function NewBookingSheet({ onCreated }: { onCreated: () => void }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [serviceName, setServiceName] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [customerName, setCustomerName] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      bookingApi.createBooking({
+        serviceName,
+        startTime: new Date(startTime).toISOString(),
+        durationMinutes,
+        ...(customerName.trim() && { customerName: customerName.trim() }),
+        ...(notes.trim() && { notes: notes.trim() }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      toast({ message: 'Booking created.' });
+      onCreated();
+    },
+  });
+
+  const canSubmit = serviceName.trim() !== '' && startTime !== '';
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (canSubmit) createMutation.mutate();
+  };
+
+  return (
+    <EditorialSheetContent title="New booking" subtitle="Create a manual booking entry.">
+      <EditorialSheetBody>
+        <form onSubmit={handleSubmit} className="space-y-8">
+          <EditorialField label="Service name">
+            <EditorialInput
+              placeholder="e.g. Balayage, Gel manicure"
+              value={serviceName}
+              onChange={(e) => setServiceName(e.target.value)}
+              required
+            />
+          </EditorialField>
+
+          <EditorialField label="Date & time">
+            <EditorialInput
+              type="datetime-local"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+            />
+          </EditorialField>
+
+          <EditorialField label="Duration (minutes)">
+            <EditorialInput
+              type="number"
+              min={5}
+              max={480}
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(Number(e.target.value))}
+            />
+          </EditorialField>
+
+          <EditorialField label="Customer name" optional>
+            <EditorialInput
+              placeholder="Jane Doe"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+            />
+          </EditorialField>
+
+          <EditorialField label="Notes" optional>
+            <EditorialTextarea
+              placeholder="Any additional details..."
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </EditorialField>
+
+          <div className="flex items-center gap-4 pt-2">
+            <EditorialSubmitButton
+              type="submit"
+              loading={createMutation.isPending}
+              loadingText="Creating"
+              disabled={!canSubmit}
+            >
+              Create booking
+            </EditorialSubmitButton>
+            <EditorialCancelButton
+              type="button"
+              onClick={onCreated}
+              disabled={createMutation.isPending}
+            >
+              Cancel
+            </EditorialCancelButton>
+          </div>
+        </form>
       </EditorialSheetBody>
     </EditorialSheetContent>
   );

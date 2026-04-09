@@ -365,6 +365,7 @@ model Booking {
   isSandbox          Boolean           @default(false) @map("is_sandbox")
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz
 
   salon              Salon             @relation(fields: [salonId], references: [id], onDelete: Cascade)
   customer           Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
@@ -400,6 +401,7 @@ model Customer {
   lastSeenAt    DateTime         @default(now()) @map("last_seen_at") @db.Timestamptz
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime?        @map("deleted_at") @db.Timestamptz
 
   salon         Salon            @relation(fields: [salonId], references: [id], onDelete: Cascade)
   bookings      Booking[]
@@ -444,4 +446,20 @@ model CustomIntegrationRequest {
 
   @@index([status])
   @@map("custom_integration_requests")
+}
+
+model WebhookLog {
+  id                String   @id @default(uuid()) @map("id")
+  provider          String   @map("provider")
+  event             String   @map("event")
+  externalBookingId String?  @map("external_booking_id")
+  salonId           String?  @map("salon_id")
+  status            String   @default("received") @map("status")
+  error             String?  @map("error")
+  payload           Json?    @map("payload")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([provider, createdAt])
+  @@index([salonId])
+  @@map("webhook_logs")
 }

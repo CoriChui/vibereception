@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
 import { EditorialSubmitButton, EditorialCancelButton } from '@/components/ui/editorial-sheet';
+import { useToast } from '@/components/ui/editorial-toast';
 import {
   BookingProviderStep,
   BuiltInConnectForm,
@@ -51,13 +52,29 @@ const PROVIDER_SUMMARIES: Record<string, string> = {
 
 type PanelView = 'summary' | 'switch' | 'disconnect';
 
+const REFRESHABLE_PROVIDERS = new Set(['CALENDLY', 'GOOGLE_CALENDAR', 'SQUARE']);
+
 export function BookingProviderPanel({ tz }: { tz?: string }) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [view, setView] = useState<PanelView>('summary');
 
   const { data: status, isLoading } = useQuery({
     queryKey: ['booking-status'],
     queryFn: () => bookingApi.getStatus(),
+  });
+
+  const refreshMutation = useMutation({
+    mutationFn: () => bookingApi.refreshBookings(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      toast({
+        message:
+          result.imported > 0
+            ? `Synced ${result.imported} booking${result.imported !== 1 ? 's' : ''}.`
+            : 'Already up to date.',
+      });
+    },
   });
 
   // Two entry points land the user on different views:
@@ -188,6 +205,15 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
           <EditorialSubmitButton type="button" onClick={() => setView('switch')}>
             Switch provider
           </EditorialSubmitButton>
+          {REFRESHABLE_PROVIDERS.has(activeProvider) && (
+            <EditorialCancelButton
+              type="button"
+              onClick={() => refreshMutation.mutate()}
+              disabled={refreshMutation.isPending}
+            >
+              {refreshMutation.isPending ? 'Refreshing...' : 'Refresh bookings'}
+            </EditorialCancelButton>
+          )}
           {activeProvider !== 'BUILT_IN' && (
             <EditorialCancelButton type="button" onClick={() => setView('disconnect')}>
               Disconnect
