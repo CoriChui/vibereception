@@ -31,6 +31,7 @@ import type {
   RescheduleParams,
   Slot,
 } from '../types.js';
+import { buildDedupeKey } from '../utils/dedupe.js';
 
 /*
  * GoogleCalendarBookingProvider — api-tier adapter.
@@ -917,14 +918,4 @@ function computeFreeSlots(input: {
  */
 function toLocalIso(d: Date, tz: string): string {
   return d.toLocaleString('sv-SE', { timeZone: tz }).replace(' ', 'T');
-}
-
-/** Shared dedupe key — must stay byte-identical to built-in.provider.ts. */
-function buildDedupeKey(input: { name?: string; phone?: string; email?: string }): string | null {
-  const name = input.name?.trim().toLowerCase().replace(/\s+/g, ' ') ?? '';
-  const phoneDigits = (input.phone ?? '').replace(/\D/g, '');
-  const lastFour = phoneDigits.slice(-4);
-  const emailDomain = input.email?.split('@')[1]?.toLowerCase() ?? '';
-  const parts = [name, lastFour, emailDomain].filter(Boolean);
-  return parts.length > 0 ? parts.join('|') : null;
 }

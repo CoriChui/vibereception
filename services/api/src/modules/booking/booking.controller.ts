@@ -249,6 +249,50 @@ export class BookingController {
     return ApiResponseDto.ok({ url });
   }
 
+  // ── Manual booking creation ─────────────────────────────────────
+
+  @Post()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a booking manually (owner entry)' })
+  async createBooking(
+    @CurrentUser() user: User,
+    @Body()
+    body: {
+      serviceName: string;
+      startTime: string;
+      durationMinutes: number;
+      customerName?: string;
+      customerPhone?: string;
+      customerEmail?: string;
+      notes?: string;
+    },
+  ) {
+    const salon = await this.getSalonForUser(user.id);
+    const result = await this.bookingService.createBookingOrLink(salon.id, {
+      serviceName: body.serviceName,
+      startTime: new Date(body.startTime),
+      durationMinutes: body.durationMinutes,
+      customerName: body.customerName,
+      customerPhone: body.customerPhone,
+      customerEmail: body.customerEmail,
+      notes: body.notes,
+    });
+    return ApiResponseDto.ok(result);
+  }
+
+  // ── Refresh bookings from active provider ─────────────────────────
+
+  @Post('refresh')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Refresh bookings from the active provider (re-import)' })
+  async refreshBookings(@CurrentUser() user: User) {
+    const salon = await this.getSalonForUser(user.id);
+    const imported = await this.bookingService.refreshBookings(salon.id);
+    return ApiResponseDto.ok({ imported });
+  }
+
   // ── Cancel / Reschedule ──────────────────────────────────────────
 
   @Patch(':id/cancel')

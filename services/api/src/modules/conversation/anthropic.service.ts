@@ -121,6 +121,60 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
       required: [],
     },
   },
+  {
+    name: 'cancel_appointment',
+    description:
+      'Cancel an existing appointment. Use when a customer wants to cancel their booking.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        service_name: {
+          type: 'string',
+          description: 'The service that was booked (e.g. "Men haircut")',
+        },
+        start_time: {
+          type: 'string',
+          description: 'The appointment date/time in ISO 8601 with timezone offset',
+        },
+        reason: {
+          type: 'string',
+          description: 'Brief reason for cancellation',
+        },
+      },
+      required: ['service_name', 'start_time'],
+    },
+  },
+  {
+    name: 'reschedule_appointment',
+    description: 'Reschedule an existing appointment to a new time.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        service_name: {
+          type: 'string',
+          description: 'The service that was booked',
+        },
+        current_start_time: {
+          type: 'string',
+          description: 'Current appointment date/time',
+        },
+        new_start_time: {
+          type: 'string',
+          description: 'New desired date/time in ISO 8601 with timezone offset',
+        },
+      },
+      required: ['service_name', 'current_start_time', 'new_start_time'],
+    },
+  },
+  {
+    name: 'list_customer_bookings',
+    description: 'Look up upcoming bookings for the current customer.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {},
+      required: [],
+    },
+  },
 ];
 
 /** @deprecated Use BOOKING_TOOLS instead. Kept for one release as a compat alias. */
@@ -218,6 +272,11 @@ export class AnthropicService {
       '- If a question is outside your knowledge, politely say you will have a team member follow up.',
       '- Never make up information about services or pricing not listed above.',
       '- When the customer uses relative time references like "tomorrow", "this Saturday", or "next week", resolve them to a concrete ISO 8601 datetime WITH timezone offset (e.g. 2026-04-10T15:00:00-04:00) in the salon timezone using the "Current date and time" provided below, then call the availability/booking tools directly. Always include the UTC offset in every datetime you pass to tools. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
+      '- When a customer asks to cancel or reschedule an appointment, use the cancel_appointment or reschedule_appointment tools directly. Ask the customer to confirm the service name and time if not clear from context.',
+      '- When a customer asks about their existing bookings, use the list_customer_bookings tool to look them up.',
+      '- When book_appointment returns {"type":"booking",...}, confirm the appointment details to the customer.',
+      '- When book_appointment returns {"type":"link",...}, send the URL to the customer and tell them to click it to complete booking.',
+      '- When book_appointment returns {"type":"handoff",...}, explain that a team member will help and use request_handoff.',
     );
 
     if (options?.hasBooking) {

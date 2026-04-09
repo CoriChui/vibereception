@@ -250,6 +250,15 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       );
     });
 
+    // Import the last 90 days of bookings so the calendar isn't empty.
+    // Fire-and-forget like webhook registration — OAuth connect still
+    // succeeds even if import fails.
+    this.importHistoricalBookings(salonId).catch((err) => {
+      this.logger.warn(
+        `Calendly historical import failed for salon ${salonId}: ${(err as Error).message}`,
+      );
+    });
+
     return salonId;
   }
 
@@ -897,6 +906,23 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       customerId = customer?.id ?? null;
     }
 
+    // Check if this booking was likely originated from a Playground session
+    // by looking for a sandbox booking at approximately the same time slot.
+    // This catches the common case where the AI generated a Calendly link
+    // during a sandbox conversation and the tester clicked through it.
+    const possibleSandboxOrigin = await this.prisma.booking.findFirst({
+      where: {
+        salonId: connection.salonId,
+        isSandbox: true,
+        startTime: {
+          gte: new Date(startTime.getTime() - 60_000),
+          lte: new Date(startTime.getTime() + 60_000),
+        },
+        status: { in: ['PENDING', 'CONFIRMED'] },
+      },
+    });
+    const isSandbox = !!possibleSandboxOrigin;
+
     try {
       await this.prisma.booking.upsert({
         where: {
@@ -917,6 +943,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
           status: 'CONFIRMED',
           createdVia: 'PROVIDER_SYNC',
           customerId,
+          isSandbox,
           notes: inviteePayload.name ? `Booked by ${inviteePayload.name}` : null,
         },
         update: {

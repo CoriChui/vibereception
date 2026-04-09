@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  BookingStatus,
   ConversationAssignedTo,
   ConversationChannel,
   ConversationStatus,
@@ -348,8 +349,141 @@ export class ConversationService {
           return JSON.stringify(result);
         } catch (err) {
           this.logger.error('book_appointment failed', err);
+          if (
+            err instanceof Error &&
+            JSON.stringify(
+              (err as unknown as Record<string, unknown>).response ?? err.message,
+            ).includes('subscription')
+          ) {
+            return JSON.stringify({
+              error: 'Online booking is temporarily unavailable. A team member can help.',
+            });
+          }
           return JSON.stringify({
             error: 'Could not create booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'cancel_appointment') {
+        try {
+          const serviceName = input.service_name as string;
+          const startTime = parseToolDate(input.start_time as string);
+          const booking = await this.prisma.booking.findFirst({
+            where: {
+              salonId,
+              serviceName: { equals: serviceName, mode: 'insensitive' },
+              startTime: {
+                gte: new Date(startTime.getTime() - 60_000),
+                lte: new Date(startTime.getTime() + 60_000),
+              },
+              status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+            },
+          });
+          if (!booking) {
+            return JSON.stringify({ error: 'Booking not found' });
+          }
+          await this.bookingService.cancelBooking(salonId, {
+            kind: 'internal',
+            id: booking.id,
+          });
+          return JSON.stringify({
+            success: true,
+            cancelled: serviceName,
+            startTime: formatForAi(startTime),
+          });
+        } catch (err) {
+          this.logger.error('cancel_appointment failed', err);
+          if (
+            err instanceof Error &&
+            JSON.stringify(
+              (err as unknown as Record<string, unknown>).response ?? err.message,
+            ).includes('subscription')
+          ) {
+            return JSON.stringify({
+              error: 'Online booking is temporarily unavailable. A team member can help.',
+            });
+          }
+          return JSON.stringify({
+            error: 'Could not cancel booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'reschedule_appointment') {
+        try {
+          const serviceName = input.service_name as string;
+          const currentStartTime = parseToolDate(input.current_start_time as string);
+          const newStartTime = parseToolDate(input.new_start_time as string);
+          const booking = await this.prisma.booking.findFirst({
+            where: {
+              salonId,
+              serviceName: { equals: serviceName, mode: 'insensitive' },
+              startTime: {
+                gte: new Date(currentStartTime.getTime() - 60_000),
+                lte: new Date(currentStartTime.getTime() + 60_000),
+              },
+              status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+            },
+          });
+          if (!booking) {
+            return JSON.stringify({ error: 'Booking not found' });
+          }
+          await this.bookingService.rescheduleBooking(
+            salonId,
+            { kind: 'internal', id: booking.id },
+            { newStartTime },
+          );
+          return JSON.stringify({
+            success: true,
+            rescheduled: serviceName,
+            newStartTime: formatForAi(newStartTime),
+          });
+        } catch (err) {
+          this.logger.error('reschedule_appointment failed', err);
+          if (
+            err instanceof Error &&
+            JSON.stringify(
+              (err as unknown as Record<string, unknown>).response ?? err.message,
+            ).includes('subscription')
+          ) {
+            return JSON.stringify({
+              error: 'Online booking is temporarily unavailable. A team member can help.',
+            });
+          }
+          return JSON.stringify({
+            error: 'Could not reschedule booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'list_customer_bookings') {
+        try {
+          const bookings = await this.prisma.booking.findMany({
+            where: {
+              salonId,
+              customer: { instagramId: externalUserId },
+              status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+              startTime: { gt: new Date() },
+            },
+            orderBy: { startTime: 'asc' },
+            take: 20,
+          });
+          return JSON.stringify({
+            bookings: bookings.map((b) => ({
+              serviceName: b.serviceName,
+              date: formatForAi(b.startTime),
+              durationMinutes: b.durationMinutes,
+              status: b.status,
+            })),
+          });
+        } catch (err) {
+          this.logger.error('list_customer_bookings failed', err);
+          return JSON.stringify({
+            error: 'Could not look up bookings',
             message: err instanceof Error ? err.message : String(err),
           });
         }
@@ -662,8 +796,141 @@ export class ConversationService {
           return JSON.stringify(result);
         } catch (err) {
           this.logger.error('book_appointment failed', err);
+          if (
+            err instanceof Error &&
+            JSON.stringify(
+              (err as unknown as Record<string, unknown>).response ?? err.message,
+            ).includes('subscription')
+          ) {
+            return JSON.stringify({
+              error: 'Online booking is temporarily unavailable. A team member can help.',
+            });
+          }
           return JSON.stringify({
             error: 'Could not create booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'cancel_appointment') {
+        try {
+          const serviceName = input.service_name as string;
+          const startTime = parseToolDate(input.start_time as string);
+          const booking = await this.prisma.booking.findFirst({
+            where: {
+              salonId,
+              serviceName: { equals: serviceName, mode: 'insensitive' },
+              startTime: {
+                gte: new Date(startTime.getTime() - 60_000),
+                lte: new Date(startTime.getTime() + 60_000),
+              },
+              status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+            },
+          });
+          if (!booking) {
+            return JSON.stringify({ error: 'Booking not found' });
+          }
+          await this.bookingService.cancelBooking(salonId, {
+            kind: 'internal',
+            id: booking.id,
+          });
+          return JSON.stringify({
+            success: true,
+            cancelled: serviceName,
+            startTime: formatForAi(startTime),
+          });
+        } catch (err) {
+          this.logger.error('cancel_appointment failed', err);
+          if (
+            err instanceof Error &&
+            JSON.stringify(
+              (err as unknown as Record<string, unknown>).response ?? err.message,
+            ).includes('subscription')
+          ) {
+            return JSON.stringify({
+              error: 'Online booking is temporarily unavailable. A team member can help.',
+            });
+          }
+          return JSON.stringify({
+            error: 'Could not cancel booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'reschedule_appointment') {
+        try {
+          const serviceName = input.service_name as string;
+          const currentStartTime = parseToolDate(input.current_start_time as string);
+          const newStartTime = parseToolDate(input.new_start_time as string);
+          const booking = await this.prisma.booking.findFirst({
+            where: {
+              salonId,
+              serviceName: { equals: serviceName, mode: 'insensitive' },
+              startTime: {
+                gte: new Date(currentStartTime.getTime() - 60_000),
+                lte: new Date(currentStartTime.getTime() + 60_000),
+              },
+              status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+            },
+          });
+          if (!booking) {
+            return JSON.stringify({ error: 'Booking not found' });
+          }
+          await this.bookingService.rescheduleBooking(
+            salonId,
+            { kind: 'internal', id: booking.id },
+            { newStartTime },
+          );
+          return JSON.stringify({
+            success: true,
+            rescheduled: serviceName,
+            newStartTime: formatForAi(newStartTime),
+          });
+        } catch (err) {
+          this.logger.error('reschedule_appointment failed', err);
+          if (
+            err instanceof Error &&
+            JSON.stringify(
+              (err as unknown as Record<string, unknown>).response ?? err.message,
+            ).includes('subscription')
+          ) {
+            return JSON.stringify({
+              error: 'Online booking is temporarily unavailable. A team member can help.',
+            });
+          }
+          return JSON.stringify({
+            error: 'Could not reschedule booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'list_customer_bookings') {
+        try {
+          const bookings = await this.prisma.booking.findMany({
+            where: {
+              salonId,
+              customer: { instagramId: externalUserId },
+              status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+              startTime: { gt: new Date() },
+            },
+            orderBy: { startTime: 'asc' },
+            take: 20,
+          });
+          return JSON.stringify({
+            bookings: bookings.map((b) => ({
+              serviceName: b.serviceName,
+              date: formatForAi(b.startTime),
+              durationMinutes: b.durationMinutes,
+              status: b.status,
+            })),
+          });
+        } catch (err) {
+          this.logger.error('list_customer_bookings failed', err);
+          return JSON.stringify({
+            error: 'Could not look up bookings',
             message: err instanceof Error ? err.message : String(err),
           });
         }

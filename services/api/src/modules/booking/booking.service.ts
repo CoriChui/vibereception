@@ -32,6 +32,9 @@ import type {
 
 const ACTIVE_SUBSCRIPTION_STATUSES = ['trialing', 'active'];
 
+/** Booking statuses that allow cancel / reschedule. Everything else is terminal. */
+const MUTABLE_STATUSES = ['PENDING', 'CONFIRMED'];
+
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
@@ -193,6 +196,12 @@ export class BookingService {
 
   async cancelBooking(salonId: string, ref: BookingRef): Promise<void> {
     await this.assertActiveSubscription(salonId);
+
+    // Terminal-status guard: only PENDING / CONFIRMED bookings can be cancelled.
+    if (ref.kind === 'internal') {
+      await this.assertNotTerminal(ref.id, salonId, ErrorCodes.BOOKING.CANCEL_FAILED, 'cancel');
+    }
+
     const adapter = await this.getAdapterForBooking(salonId, ref);
     if (!adapter.cancelBooking || !adapter.capabilities.canCancel) {
       throw new ForbiddenException({
@@ -213,6 +222,17 @@ export class BookingService {
     params: RescheduleParams,
   ): Promise<void> {
     await this.assertActiveSubscription(salonId);
+
+    // Terminal-status guard: only PENDING / CONFIRMED bookings can be rescheduled.
+    if (ref.kind === 'internal') {
+      await this.assertNotTerminal(
+        ref.id,
+        salonId,
+        ErrorCodes.BOOKING.RESCHEDULE_FAILED,
+        'reschedule',
+      );
+    }
+
     const adapter = await this.getAdapterForBooking(salonId, ref);
     if (!adapter.rescheduleBooking || !adapter.capabilities.canReschedule) {
       throw new ForbiddenException({
@@ -225,6 +245,81 @@ export class BookingService {
       });
     }
     await adapter.rescheduleBooking(salonId, ref, params);
+  }
+
+  // ── Terminal-status guard ──────────────────────────────────────────
+
+  /**
+   * Throws BadRequestException when an internal booking is in a terminal
+   * status (CANCELLED, COMPLETED, NO_SHOW). Only PENDING and CONFIRMED
+   * bookings are mutable.
+   */
+  private async assertNotTerminal(
+    bookingId: string,
+    salonId: string,
+    errorCode: string,
+    verb: string,
+  ): Promise<void> {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { status: true, salonId: true },
+    });
+    if (!booking || booking.salonId !== salonId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.BOOKING.NOT_FOUND, message: 'Booking not found' }],
+      });
+    }
+    if (!MUTABLE_STATUSES.includes(booking.status)) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: errorCode,
+            message: `Cannot ${verb} a ${booking.status.toLowerCase()} booking`,
+          },
+        ],
+      });
+    }
+  }
+
+  // ── Refresh (re-import historical bookings) ───────────────────────
+
+  /**
+   * Re-run the historical import for the salon's active provider.
+   *
+   * Not every provider supports import — Built-in and Apple CalDAV have
+   * no external source to pull from. For those, this method returns 0.
+   *
+   * Calendly, Google Calendar, and Square expose `importHistoricalBookings`
+   * on their concrete classes. We duck-type the check here because the
+   * BookingProvider interface intentionally keeps the method off the
+   * contract (it's a one-shot connect-time concern, not a recurring
+   * capability). The manual refresh endpoint reuses the same code path.
+   */
+  async refreshBookings(salonId: string): Promise<number> {
+    const adapter = await this.getAdapter(salonId);
+
+    // Duck-type: concrete providers expose importHistoricalBookings
+    if (
+      typeof (adapter as unknown as Record<string, unknown>).importHistoricalBookings !== 'function'
+    ) {
+      this.logger.log(
+        `Provider ${adapter.id} does not support historical import — refresh is a no-op`,
+      );
+      return 0;
+    }
+
+    const importFn = (
+      adapter as unknown as { importHistoricalBookings: (salonId: string) => Promise<unknown> }
+    ).importHistoricalBookings.bind(adapter);
+
+    const result = await importFn(salonId);
+
+    // Square returns { customers, bookings }; Calendly/Google return a number
+    if (typeof result === 'number') return result;
+    if (typeof result === 'object' && result !== null && 'bookings' in result) {
+      return (result as { bookings: number }).bookings;
+    }
+    return 0;
   }
 
   // ── Capabilities helper for AI tool registration ──────────────────

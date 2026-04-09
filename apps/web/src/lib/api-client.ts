@@ -455,6 +455,20 @@ export const bookingApi = {
   getImportableServices(): Promise<ImportableServicesResponse> {
     return apiClient<ImportableServicesResponse>('/booking/services/importable');
   },
+  createBooking(data: {
+    serviceName: string;
+    startTime: string;
+    durationMinutes: number;
+    customerName?: string;
+    customerPhone?: string;
+    customerEmail?: string;
+    notes?: string;
+  }): Promise<unknown> {
+    return apiClient('/booking', { method: 'POST', body: data });
+  },
+  refreshBookings(): Promise<{ imported: number }> {
+    return apiClient<{ imported: number }>('/booking/refresh', { method: 'POST' });
+  },
   cancelBooking(bookingId: string): Promise<{ cancelled: boolean }> {
     return apiClient<{ cancelled: boolean }>(`/booking/${bookingId}/cancel`, { method: 'PATCH' });
   },
