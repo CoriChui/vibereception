@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/lib/auth-context';
 import { OnboardingStepper } from './onboarding-stepper';
 
 interface OnboardingLayoutProps {
@@ -12,9 +12,11 @@ interface OnboardingLayoutProps {
 /*
  * Onboarding layout — full-bleed editorial spread, no sidebar.
  *
- * The top bar carries the wordmark on the left and a quiet "Save & Exit" link
- * on the right. Below, a horizontal stepper sits inside the same content
- * column as the form, so the eye flows down a single axis.
+ * Top bar: the wordmark on the left (non-interactive, it's just a mark)
+ * and a "Sign Out" affordance on the right. The previous "Save & Exit"
+ * button linked to /dashboard, but /dashboard is now gated on completed
+ * onboarding — so it would bounce the user straight back here. The only
+ * honest escape from mid-onboarding is to log out and sign back in later.
  */
 export function OnboardingLayout({
   currentStep,
@@ -22,26 +24,33 @@ export function OnboardingLayout({
   onStepClick,
   children,
 }: OnboardingLayoutProps) {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  async function handleSignOut() {
+    await logout();
+    navigate('/login', { replace: true });
+  }
+
   return (
     <div className="vignette grain relative min-h-screen bg-background">
       {/* Top hairline */}
       <div className="absolute inset-x-0 top-0 h-px bg-border" />
 
-      {/* Top bar — wordmark + save/exit */}
+      {/* Top bar — wordmark + sign out */}
       <header className="relative z-10 flex items-center justify-between px-8 pt-10 sm:px-12">
-        <Link
-          to="/dashboard"
-          className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
-        >
+        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
           VibeReception
-        </Link>
-        <Link
-          to="/dashboard"
-          className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            void handleSignOut();
+          }}
+          className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
         >
-          <X className="h-3 w-3" strokeWidth={1.5} />
-          Save &amp; Exit
-        </Link>
+          Sign Out
+        </button>
       </header>
 
       {/* Content column */}

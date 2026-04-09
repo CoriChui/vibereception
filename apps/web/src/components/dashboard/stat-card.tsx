@@ -15,6 +15,13 @@ export interface StatCardProps {
 }
 
 export function StatCard({ label, value, description, variant = 'default' }: StatCardProps) {
+  // The warning variant only goes red when the count is actually > 0.
+  // At zero, a red marker next to "0 Needs Attention" reads like a false
+  // alarm — the eye learns to ignore it. Downgrade to the default
+  // champagne dot when the alert has nothing to report.
+  const numericValue = typeof value === 'number' ? value : parseInt(value, 10);
+  const isLiveAlert = variant === 'warning' && Number.isFinite(numericValue) && numericValue > 0;
+
   return (
     <div className="relative flex flex-col gap-4 bg-background p-8">
       <div className="flex items-center gap-3">
@@ -22,8 +29,8 @@ export function StatCard({ label, value, description, variant = 'default' }: Sta
           aria-hidden="true"
           className={cn(
             'block h-[7px] w-[7px] rounded-full',
-            variant === 'warning'
-              ? 'border border-destructive'
+            isLiveAlert
+              ? 'bg-destructive shadow-[0_0_0_3px_hsl(var(--destructive)/0.18)]'
               : 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
           )}
         />

@@ -20,7 +20,11 @@ import { MessageBubble } from '@/components/dashboard/message-bubble';
 import { ReplyForm } from '@/components/dashboard/reply-form';
 
 export default function ConversationDetailPage() {
-  const { conversationId } = useParams<{ conversationId: string }>();
+  // The route is declared as `conversations/:id` in routes.tsx, so the URL
+  // param name is `id`. Alias it locally to `conversationId` for readability
+  // — using the wrong name here silently disables the entire query (enabled
+  // false) and renders a blank detail page with just a back link.
+  const { id: conversationId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
 
   const [handoffDialogOpen, setHandoffDialogOpen] = useState(false);

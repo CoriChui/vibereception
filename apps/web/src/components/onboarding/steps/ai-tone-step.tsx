@@ -2,19 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
 import { salonApi, ApiClientError } from '@/lib/api-client';
-import { useOnboarding } from '@/lib/hooks/use-onboarding';
 import { AiToneForm } from '@/components/salon/ai-tone-form';
 
 // ── Component props ───────────────────────────────────────────────────────────
 interface AiToneStepProps {
   onNext: () => void;
-  onBack: () => void;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export function AiToneStep({ onNext, onBack }: AiToneStepProps) {
+export function AiToneStep({ onNext }: AiToneStepProps) {
   const queryClient = useQueryClient();
-  const { markCompleted, salonId } = useOnboarding();
 
   // ── Fetch existing salon to prepopulate ─────────────────────────────────
   const { data: salon, isLoading: isSalonLoading } = useQuery({
@@ -34,14 +31,13 @@ export function AiToneStep({ onNext, onBack }: AiToneStepProps) {
     },
   });
 
-  const effectiveSalonId = salon?.id ?? salonId;
-
   // ── Submit handler ────────────────────────────────────────────────────────
   async function handleSubmit(tone: string) {
-    if (effectiveSalonId) {
-      await updateMutation.mutateAsync({ id: effectiveSalonId, t: tone });
+    if (salon?.id) {
+      await updateMutation.mutateAsync({ id: salon.id, t: tone });
     }
-    markCompleted(4);
+    // Parent's onNext is `advance()` which marks step 3 complete AND
+    // bumps to step 4 in a single onboarding PUT.
     onNext();
   }
 
@@ -75,7 +71,6 @@ export function AiToneStep({ onNext, onBack }: AiToneStepProps) {
           onSubmit={handleSubmit}
           isPending={updateMutation.isPending}
           submitLabel="Continue"
-          onBack={onBack}
         />
       )}
     </div>

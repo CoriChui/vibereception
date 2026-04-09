@@ -1,5 +1,11 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { BookingProvider as BookingProviderEnum, Salon } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import type { BookingProvider as BookingProviderEnum } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
@@ -140,7 +146,14 @@ export class BookingService {
    * The result type tells the AI conversation engine what to say next.
    */
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
-    await this.assertActiveSubscription(salonId);
+    // Sandbox bookings (from the Playground feature) bypass the subscription
+    // gate. The Playground is for exercising the AI/tool pipeline regardless
+    // of billing state — salon owners testing their AI during onboarding or
+    // demos shouldn't be blocked by "requires active subscription" mid-flow.
+    // Real (non-sandbox) bookings still enforce the gate per REQ-030.
+    if (!params.isSandbox) {
+      await this.assertActiveSubscription(salonId);
+    }
     const adapter = await this.getAdapter(salonId);
     if (!adapter.capabilities.canCreateBooking && !adapter.capabilities.canGenerateLink) {
       return {
@@ -200,7 +213,35 @@ export class BookingService {
 
   // ── Provider switching (used by Settings UI) ──────────────────────
 
-  async switchProvider(salonId: string, provider: BookingProviderEnum): Promise<Salon> {
+  /**
+   * Flip a salon's active booking provider.
+   *
+   * Switching rules:
+   *
+   * 1. **Target must be registered.** Adapters register themselves in
+   *    OnModuleInit; an unregistered target is a server-side config bug,
+   *    not a user error.
+   * 2. **Switching TO built-in requires existing business hours.** The
+   *    built-in scheduler computes free slots from salon.businessHours —
+   *    without them, listAvailability always returns an empty array and
+   *    the AI can never offer a time. Reject the switch with
+   *    `BOOKING.MISSING_BUSINESS_HOURS` so the UI can prompt the user to
+   *    set hours before confirming.
+   * 3. **Existing connection row is cleaned up on provider change.** The
+   *    `BookingConnection.salonId` column is `@unique`, so only one
+   *    connection can exist per salon. When switching to a different
+   *    provider we delete any stale rows so the new provider's OAuth
+   *    callback (or the built-in "no-connection" state) doesn't collide
+   *    with an orphan row.
+   *
+   * Note: this method doesn't run OAuth itself — callers that need to
+   * connect a new external provider should redirect to `getAuthUrl`
+   * first. This is only the "flip the active flag" operation, used
+   * directly for built-in (which has no OAuth) and indirectly as a
+   * consistency step in external provider callbacks (which call their
+   * own upsert + set activeBookingProvider directly).
+   */
+  async switchProvider(salonId: string, provider: BookingProviderEnum) {
     if (!this.registry.has(provider)) {
       throw new NotFoundException({
         errors: [
@@ -211,9 +252,112 @@ export class BookingService {
         ],
       });
     }
-    return this.prisma.salon.update({
+
+    // Rule 2: built-in needs business hours
+    if (provider === 'BUILT_IN') {
+      const salon = await this.prisma.salon.findUnique({
+        where: { id: salonId },
+        select: { businessHours: true },
+      });
+      if (!salon) {
+        throw new NotFoundException({
+          errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+        });
+      }
+      if (!hasUsableBusinessHours(salon.businessHours)) {
+        throw new BadRequestException({
+          errors: [
+            {
+              code: ErrorCodes.BOOKING.MISSING_BUSINESS_HOURS,
+              message:
+                'Set your business hours before switching to the built-in scheduler — we need to know when you take appointments.',
+            },
+          ],
+        });
+      }
+    }
+
+    // Rule 3: clean up stale connection for a DIFFERENT provider
+    const currentSalon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { activeBookingProvider: true },
+    });
+    const previousProvider = currentSalon?.activeBookingProvider;
+    if (previousProvider && previousProvider !== provider) {
+      await this.prisma.bookingConnection.deleteMany({
+        where: { salonId, provider: { not: provider } },
+      });
+
+      // Deactivate services imported from the old provider — they can't
+      // be booked through the new one. Reactivate if switching back.
+      await this.prisma.salonService.updateMany({
+        where: { salonId, provider: previousProvider },
+        data: { isActive: false },
+      });
+    }
+
+    // Auto-reactivate services if the current connection for the new
+    // provider matches the externalAccountId stamped on the services.
+    // If it's a different account, services stay deactivated — the user
+    // needs to re-import from the new account.
+    let reactivatedCount = 0;
+    const connection = await this.prisma.bookingConnection.findUnique({
+      where: { salonId },
+      select: { provider: true, externalAccountId: true },
+    });
+    const hasConnection = connection?.provider === provider;
+    if (hasConnection && connection.externalAccountId) {
+      const result = await this.prisma.salonService.updateMany({
+        where: {
+          salonId,
+          provider,
+          externalAccountId: connection.externalAccountId,
+          isActive: false,
+        },
+        data: { isActive: true },
+      });
+      reactivatedCount = result.count;
+    }
+
+    // Count active services for this provider to determine if import is needed
+    const activeServiceCount = await this.prisma.salonService.count({
+      where: { salonId, provider, isActive: true },
+    });
+
+    await this.prisma.salon.update({
       where: { id: salonId },
       data: { activeBookingProvider: provider },
     });
+
+    return {
+      activeProvider: provider,
+      reactivatedCount,
+      hasConnection,
+      needsImport: hasConnection && activeServiceCount === 0,
+    };
   }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────
+
+/**
+ * Business hours are stored as a free-form JSON blob:
+ *   { monday: { open: true, start: "09:00", end: "17:00" }, ... }
+ *
+ * Guards against three empty states:
+ *   - null / undefined (field was never set)
+ *   - empty object (created but no days defined)
+ *   - every day `open: false` (defined but nothing bookable)
+ */
+function hasUsableBusinessHours(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  const days = Object.values(record);
+  if (days.length === 0) return false;
+  return days.some((day) => {
+    if (day === null || typeof day !== 'object') return false;
+    const d = day as { open?: unknown };
+    return d.open === true;
+  });
 }

@@ -89,8 +89,10 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     return '';
   }
 
-  async handleCallback(_code: string, _state: string): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/require-await
+  async handleCallback(_code: string, _state: string): Promise<string> {
     // No-op — the connection is implicit in Salon.activeBookingProvider.
+    return '';
   }
 
   disconnect(salonId: string): Promise<void> {
@@ -127,10 +129,13 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       if (service) slotMinutes = service.durationMinutes;
     }
 
-    // Pull every existing booking in the range so we can exclude overlaps
+    // Pull every real (non-sandbox) booking in the range so we can exclude
+    // overlaps. Sandbox bookings don't block real slots — they're meant to
+    // test the AI in isolation.
     const bookings = await this.prisma.booking.findMany({
       where: {
         salonId,
+        isSandbox: false,
         status: { in: ['PENDING', 'CONFIRMED'] },
         startTime: { lt: range.end },
         endTime: { gt: range.start },
@@ -182,6 +187,12 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
   // ── Bookings list (local Booking table) ──────────────────────────
 
   async listBookings(salonId: string, range: DateRange): Promise<BookingRecord[]> {
+    // Sandbox bookings ARE included in the calendar so salon owners see the
+    // effect of their Playground sessions. The row carries an `isSandbox`
+    // flag the frontend uses to render a small marker on the card.
+    // Note: listAvailability() still excludes sandbox rows so Playground
+    // bookings don't block real slot computation — the AI's availability
+    // view must only see real blockers.
     const rows = await this.prisma.booking.findMany({
       where: {
         salonId,
@@ -203,6 +214,9 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       customerPhone: b.customer?.phone ?? null,
       customerEmail: b.customer?.email ?? null,
       notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
     }));
   }
 
@@ -211,7 +225,9 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
     const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
 
-    // Upsert the customer record so we deduplicate across repeated bookings
+    // Upsert the customer record so we deduplicate across repeated bookings.
+    // Sandbox bookings create sandbox customers so they stay out of the real
+    // customers list too.
     const customer = await this.upsertCustomer(salonId, params);
 
     try {
@@ -229,6 +245,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
           createdVia: BookingCreatedVia.AI_BOT,
           notes: params.notes ?? null,
           conversationId: params.conversationId ?? null,
+          isSandbox: params.isSandbox ?? false,
         },
       });
       return {
@@ -346,10 +363,12 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       email: params.customerEmail,
     });
 
-    // Try to find an existing customer with the same dedupeKey
+    // Try to find an existing customer with the same dedupeKey. Sandbox
+    // customers only match against other sandbox rows, and real customers
+    // only against real rows, so the two universes never merge.
     if (dedupeKey) {
       const existing = await this.prisma.customer.findFirst({
-        where: { salonId, dedupeKey },
+        where: { salonId, dedupeKey, isSandbox: params.isSandbox ?? false },
       });
       if (existing) {
         await this.prisma.customer.update({
@@ -369,6 +388,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
         instagramId: params.customerInstagramId ?? null,
         provider: 'BUILT_IN',
         dedupeKey,
+        isSandbox: params.isSandbox ?? false,
         firstSeenAt: new Date(),
         lastSeenAt: new Date(),
       },

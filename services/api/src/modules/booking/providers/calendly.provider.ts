@@ -6,7 +6,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import type { BookingConnection, BookingProvider as BookingProviderEnum } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { decrypt, encrypt } from '../../../common/crypto.js';
@@ -20,6 +20,7 @@ import type {
   BookingResult,
   CreateBookingParams,
   DateRange,
+  ExternalService,
   ProviderTier,
   Slot,
 } from '../types.js';
@@ -33,11 +34,6 @@ import type {
  * books on Calendly's own UI; Calendly notifies the salon via its normal
  * confirmation email flow. A webhook subscription (future work) syncs the
  * confirmed event back into our Booking table.
- *
- * The old CalendlyModule stays wired up for backward compatibility during
- * the migration window. This adapter reads the same underlying connection
- * data via the new booking_connections table (populated from
- * calendly_connections by the 20260408085258_add_booking_foundation migration).
  */
 
 interface CalendlyTokenResponse {
@@ -53,14 +49,6 @@ interface CalendlyUserResponse {
     name: string;
     current_organization: string;
   };
-}
-
-interface CalendlyBusyTimesResponse {
-  collection: Array<{
-    type: string;
-    start_time: string;
-    end_time: string;
-  }>;
 }
 
 interface CalendlyScheduledEventsResponse {
@@ -80,6 +68,56 @@ interface CalendlySchedulingLinkResponse {
     booking_url: string;
   };
 }
+
+interface CalendlyWebhookSubscriptionResponse {
+  resource: {
+    uri: string;
+    callback_url: string;
+    events: string[];
+    scope: 'user' | 'organization';
+  };
+}
+
+/**
+ * Calendly invitee.created / invitee.canceled webhook payload shape.
+ * We only pick the fields we need; Calendly's payload is much richer.
+ * `event` is typed as `string` rather than a literal union so narrowing
+ * at the call site doesn't collapse unrelated fields to `never`.
+ */
+interface CalendlyInviteeWebhookPayload {
+  event: string;
+  created_at: string;
+  payload: {
+    uri: string; // invitee URI — .../scheduled_events/{event_uuid}/invitees/{invitee_uuid}
+    name?: string | null;
+    email?: string | null;
+    status?: string;
+    cancel_url?: string;
+    reschedule_url?: string;
+    cancellation?: { reason?: string; canceled_by?: string } | null;
+    scheduled_event: {
+      uri: string; // .../scheduled_events/{event_uuid}
+      name: string; // event type name — used as serviceName
+      start_time: string;
+      end_time: string;
+      status: string;
+      event_memberships?: Array<{
+        user: string; // user URI — .../users/{user_uuid}
+        user_email?: string;
+        user_name?: string;
+      }>;
+    };
+  };
+}
+
+/** Parsed Calendly-Webhook-Signature header. */
+interface ParsedCalendlySignature {
+  timestamp: number;
+  signature: string;
+}
+
+/** Max age of a Calendly webhook signature before we reject as replay. */
+const CALENDLY_SIGNATURE_MAX_AGE_MS = 3 * 60 * 1000;
 
 @Injectable()
 export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
@@ -125,7 +163,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     return `https://auth.calendly.com/oauth/authorize?${params.toString()}`;
   }
 
-  async handleCallback(code: string, state: string): Promise<void> {
+  async handleCallback(code: string, state: string): Promise<string> {
     const clientId = this.config.get('calendly.clientId', { infer: true });
     const clientSecret = this.config.get('calendly.clientSecret', { infer: true });
     const redirectUri = this.config.get('calendly.redirectUri', { infer: true });
@@ -198,13 +236,53 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         config: { calendlyOrganizationId: calendlyOrgId },
       },
     });
-    await this.prisma.salon.update({
-      where: { id: salonId },
-      data: { activeBookingProvider: 'CALENDLY' },
+    // Register the webhook subscription AFTER the connection row exists so
+    // we have a persisted place to store the subscription URI. Non-fatal —
+    // if this fails the OAuth connect itself still succeeds; the salon
+    // just won't receive real-time booking updates until they re-connect.
+    await this.registerWebhookSubscription(salonId, tokenData.access_token, {
+      userUri: calendlyUserUri,
+      orgUri,
+      orgId: calendlyOrgId,
+    }).catch((err) => {
+      this.logger.warn(
+        `Calendly webhook registration failed for salon ${salonId}: ${(err as Error).message} — continuing without webhook sync`,
+      );
     });
+
+    return salonId;
   }
 
   async disconnect(salonId: string): Promise<void> {
+    // Best-effort: tear down the webhook subscription on Calendly's side
+    // before wiping the connection row. If this fails (network, token
+    // expired, already deleted) we still want the local disconnect to
+    // succeed — a stale subscription on Calendly's side is harmless: once
+    // our token is revoked Calendly stops firing events, and even if it
+    // kept firing our receiver would 404 it gracefully.
+    const existing = await this.prisma.bookingConnection.findFirst({
+      where: { salonId, provider: 'CALENDLY' },
+    });
+    if (existing) {
+      const subscriptionUri = (
+        existing.config as { calendlyWebhookSubscriptionUri?: string } | null
+      )?.calendlyWebhookSubscriptionUri;
+      if (subscriptionUri) {
+        const encryptionKey = this.config.get('encryptionKey', { infer: true });
+        try {
+          const accessToken = decrypt(existing.encryptedAccessToken, encryptionKey);
+          await fetch(subscriptionUri, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+        } catch (err) {
+          this.logger.warn(
+            `Calendly webhook teardown failed for ${subscriptionUri}: ${(err as Error).message}`,
+          );
+        }
+      }
+    }
+
     await this.prisma.bookingConnection.deleteMany({
       where: { salonId, provider: 'CALENDLY' },
     });
@@ -222,42 +300,64 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
   // ── Reads ─────────────────────────────────────────────────────────
 
   /**
-   * Calendly "availability" is actually "busy times" — we query
-   * /user_busy_times for the range and let the BookingService / AI invert it
-   * into free slots against the salon's business hours. For now we return
-   * an empty list if there are no busy slots and let the built-in slot
-   * computation on the frontend handle the display.
+   * Calendly is a link-tier provider: availability introspection happens on
+   * Calendly's own scheduling UI when the customer clicks the booking link
+   * we hand them. We deliberately do NOT attempt to compute free slots here
+   * — the AI's system prompt for link-tier providers explicitly forbids
+   * calling `check_availability` and routes the customer straight to
+   * `book_appointment` (which returns a scheduling link). Returning an
+   * empty list is the correct behavior: it tells any caller that still
+   * hits this method "no independent availability data is available for
+   * this provider; defer to the scheduling link flow."
    *
-   * Link-tier providers are mostly hand-off: the AI sends the booking link
-   * and the customer books on Calendly's UI, so perfect availability
-   * introspection isn't critical.
+   * An earlier implementation returned Calendly's /user_busy_times payload
+   * here with a TODO to later invert it into free slots. That half-measure
+   * caused the AI to hallucinate false conflicts (empty busy = "fully
+   * booked" in the AI's reading) and has been removed.
    */
-  async listAvailability(salonId: string, range: DateRange, _serviceId?: string): Promise<Slot[]> {
+  listAvailability(_salonId: string, _range: DateRange, _serviceId?: string): Promise<Slot[]> {
+    return Promise.resolve([]);
+  }
+
+  /**
+   * Return the salon's active Calendly event types as importable services
+   * so the onboarding/settings "Import from Calendly" flow can render
+   * them with editable prices. Calendly has no price field on event
+   * types, so `priceCents` is left undefined — the import UI enforces a
+   * required price input per row.
+   *
+   * Event type URI is returned as `externalId` and will be persisted on
+   * SalonService.externalServiceId at import time, enabling drift-proof
+   * ID-based routing in `createBookingOrLink`.
+   */
+  async listServices(salonId: string): Promise<ExternalService[]> {
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
     const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
-    const userUri = `https://api.calendly.com/users/${fresh.externalAccountId}`;
-    const params = new URLSearchParams({
-      user: userUri,
-      start_time: range.start.toISOString(),
-      end_time: range.end.toISOString(),
-    });
-    const res = await fetch(`https://api.calendly.com/user_busy_times?${params.toString()}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+
+    const res = await fetch(
+      `https://api.calendly.com/event_types?user=https://api.calendly.com/users/${fresh.externalAccountId}&active=true`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
     if (!res.ok) {
-      this.logger.warn(`Calendly availability check failed: ${await res.text()}`);
+      this.logger.warn(`Calendly /event_types failed: ${await res.text()}`);
       return [];
     }
-    // We return the INVERSE — the BookingService converts busy → free via
-    // business hours subtraction. For now, we surface busy windows as slots
-    // so the dashboard can visualize them; the AI tool only uses this to
-    // avoid suggesting obviously-busy times.
-    const data = (await res.json()) as CalendlyBusyTimesResponse;
-    return data.collection.map((busy) => ({
-      start: new Date(busy.start_time),
-      end: new Date(busy.end_time),
+    const data = (await res.json()) as {
+      collection: Array<{
+        uri: string;
+        name: string;
+        duration: number; // minutes
+        description_plain?: string | null;
+      }>;
+    };
+    return data.collection.map((et) => ({
+      externalId: et.uri,
+      name: et.name,
+      durationMinutes: et.duration,
+      description: et.description_plain ?? undefined,
+      // priceCents intentionally omitted — Calendly event types have no price
     }));
   }
 
@@ -287,6 +387,9 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       customerPhone: b.customer?.phone ?? null,
       customerEmail: b.customer?.email ?? null,
       notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
     }));
   }
 
@@ -298,32 +401,65 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
     const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
 
-    // Find the user's first active event type — in the MVP we don't
-    // implement a mapping UI; the salon's SalonService catalog names are
-    // used directly and Calendly's event types are treated as generic.
-    const eventTypesRes = await fetch(
-      `https://api.calendly.com/event_types?user=https://api.calendly.com/users/${fresh.externalAccountId}&active=true`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
-    );
-    if (!eventTypesRes.ok) {
-      return {
-        type: 'handoff',
-        reason: 'Could not fetch Calendly event types',
-      };
+    // Routing strategy — two paths, in preference order:
+    //
+    // 1. ID-based routing (preferred): if the salon has a SalonService
+    //    matching params.serviceName by name, and that row has a non-null
+    //    externalServiceId (set at import time), use that event type URI
+    //    directly. Drift-proof: even if the salon renames the service on
+    //    either side, the URI link holds.
+    //
+    // 2. Name-match fallback (legacy): fetch all active event types from
+    //    Calendly and match by case-insensitive name. Used for salons
+    //    whose services predate the import flow, or services added
+    //    manually after the import. Returns handoff on no-match — we
+    //    deliberately do NOT fall back to `collection[0]` anymore
+    //    because silently routing to the wrong event type is worse
+    //    than an honest "we couldn't find a match" escalation.
+    let eventTypeUri: string | null = null;
+
+    const localService = await this.prisma.salonService.findFirst({
+      where: {
+        salonId,
+        provider: 'CALENDLY',
+        name: { equals: params.serviceName, mode: 'insensitive' },
+      },
+      select: { externalServiceId: true },
+    });
+    if (localService?.externalServiceId) {
+      eventTypeUri = localService.externalServiceId;
     }
-    const eventTypes = (await eventTypesRes.json()) as {
-      collection: Array<{ uri: string; name: string }>;
-    };
-    // Match by service name if possible, otherwise fall back to the first one
-    const matching =
-      eventTypes.collection.find(
-        (et) => et.name.toLowerCase() === params.serviceName.toLowerCase(),
-      ) ?? eventTypes.collection[0];
-    if (!matching) {
-      return {
-        type: 'handoff',
-        reason: 'No Calendly event types configured',
+
+    if (!eventTypeUri) {
+      const eventTypesRes = await fetch(
+        `https://api.calendly.com/event_types?user=https://api.calendly.com/users/${fresh.externalAccountId}&active=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+      );
+      if (!eventTypesRes.ok) {
+        return {
+          type: 'handoff',
+          reason: 'Could not fetch Calendly event types',
+        };
+      }
+      const eventTypes = (await eventTypesRes.json()) as {
+        collection: Array<{ uri: string; name: string }>;
       };
+      if (eventTypes.collection.length === 0) {
+        return {
+          type: 'handoff',
+          reason: 'No Calendly event types configured',
+        };
+      }
+      const matching = eventTypes.collection.find(
+        (et) => et.name.toLowerCase() === params.serviceName.toLowerCase(),
+      );
+      if (!matching) {
+        return {
+          type: 'handoff',
+          reason: `No Calendly event type matches "${params.serviceName}" — the salon's service catalog is out of sync with their Calendly account. Ask the salon owner to re-import from the Services tab.`,
+        };
+      }
+      eventTypeUri = matching.uri;
     }
 
     const linkRes = await fetch('https://api.calendly.com/scheduling_links', {
@@ -334,7 +470,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       },
       body: JSON.stringify({
         max_event_count: 1,
-        owner: matching.uri,
+        owner: eventTypeUri,
         owner_type: 'EventType',
       }),
     });
@@ -520,4 +656,293 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     this.logger.log(`Imported ${imported} historical Calendly bookings for salon ${salonId}`);
     return imported;
   }
+
+  // ── Webhooks ─────────────────────────────────────────────────────
+
+  /**
+   * Register a user-scoped webhook subscription with Calendly so that
+   * invitee.created and invitee.canceled events for this user fire back
+   * to our public receiver at /api/booking/webhooks/calendly.
+   *
+   * The subscription URI is persisted into BookingConnection.config so
+   * disconnect() can tear it down later. If Calendly returns a 409
+   * (subscription already exists for this URL + events + user), we
+   * silently succeed — idempotent re-connect shouldn't blow up.
+   *
+   * Signing key: we pass the global CALENDLY_WEBHOOK_SIGNING_KEY from
+   * env so Calendly signs events with the same secret our receiver
+   * verifies against. All tenants currently share one signing key.
+   * Per-tenant keys are a future refinement.
+   */
+  private async registerWebhookSubscription(
+    salonId: string,
+    accessToken: string,
+    params: { userUri: string; orgUri: string; orgId: string },
+  ): Promise<void> {
+    const signingKey = this.config.get('calendly.webhookSigningKey', { infer: true });
+    if (!signingKey) {
+      this.logger.warn(
+        `CALENDLY_WEBHOOK_SIGNING_KEY not configured — skipping webhook registration for salon ${salonId}`,
+      );
+      return;
+    }
+    const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    // Same origin as the OAuth callback — in dev this is the ngrok static
+    // domain; in prod it's the public API host. We intentionally reuse
+    // FRONTEND_URL rather than introducing API_PUBLIC_URL because the
+    // current deployment serves frontend + API from the same domain.
+    const webhookUrl = `${frontendUrl}/api/booking/webhooks/calendly`;
+
+    const res = await fetch('https://api.calendly.com/webhook_subscriptions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: webhookUrl,
+        events: ['invitee.created', 'invitee.canceled'],
+        organization: params.orgUri,
+        user: params.userUri,
+        scope: 'user',
+        signing_key: signingKey,
+      }),
+    });
+
+    if (res.status === 409) {
+      // Subscription already exists — Calendly is idempotent on
+      // (callback_url, events, user). Try to find the existing one and
+      // store its URI. If we can't, log and move on; the existing
+      // subscription will still deliver events to us.
+      this.logger.log(
+        `Calendly webhook subscription already exists for salon ${salonId} — looking up existing URI`,
+      );
+      const listRes = await fetch(
+        `https://api.calendly.com/webhook_subscriptions?scope=user&user=${encodeURIComponent(
+          params.userUri,
+        )}&organization=${encodeURIComponent(params.orgUri)}`,
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+      );
+      if (listRes.ok) {
+        const listData = (await listRes.json()) as {
+          collection: Array<{ uri: string; callback_url: string }>;
+        };
+        const match = listData.collection.find((s) => s.callback_url === webhookUrl);
+        if (match) {
+          await this.storeWebhookSubscriptionUri(salonId, match.uri);
+          return;
+        }
+      }
+      return;
+    }
+
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`Calendly /webhook_subscriptions returned ${res.status}: ${body}`);
+    }
+
+    const data = (await res.json()) as CalendlyWebhookSubscriptionResponse;
+    await this.storeWebhookSubscriptionUri(salonId, data.resource.uri);
+    this.logger.log(
+      `Registered Calendly webhook subscription for salon ${salonId}: ${data.resource.uri}`,
+    );
+  }
+
+  private async storeWebhookSubscriptionUri(salonId: string, uri: string): Promise<void> {
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: { salonId, provider: 'CALENDLY' },
+    });
+    if (!connection) return;
+    const existingConfig = (connection.config as Record<string, unknown> | null) ?? {};
+    await this.prisma.bookingConnection.update({
+      where: { id: connection.id },
+      data: {
+        config: {
+          ...existingConfig,
+          calendlyWebhookSubscriptionUri: uri,
+        },
+      },
+    });
+  }
+
+  /**
+   * Verify a Calendly webhook signature. Returns true if the signature
+   * matches and is within the max-age window; false otherwise.
+   *
+   * Format of the Calendly-Webhook-Signature header:
+   *   t=<unix_seconds>,v1=<lowercase_hex_hmac_sha256>
+   *
+   * The signed payload is the literal string `${timestamp}.${rawBody}`
+   * where `rawBody` is the raw request body bytes as received (before
+   * any JSON parsing). We use timingSafeEqual to prevent timing side
+   * channels on the comparison.
+   */
+  verifyWebhookSignature(rawBody: Buffer, signatureHeader: string | null): boolean {
+    const signingKey = this.config.get('calendly.webhookSigningKey', { infer: true });
+    if (!signingKey) {
+      this.logger.warn('Calendly webhook signing key not configured — rejecting');
+      return false;
+    }
+    if (!signatureHeader) return false;
+
+    const parsed = this.parseSignatureHeader(signatureHeader);
+    if (!parsed) return false;
+
+    // Replay protection: reject signatures more than 3 minutes old.
+    const ageMs = Date.now() - parsed.timestamp * 1000;
+    if (ageMs > CALENDLY_SIGNATURE_MAX_AGE_MS || ageMs < -CALENDLY_SIGNATURE_MAX_AGE_MS) {
+      this.logger.warn(`Calendly webhook signature timestamp out of tolerance (${ageMs}ms)`);
+      return false;
+    }
+
+    const signedPayload = `${parsed.timestamp}.${rawBody.toString('utf8')}`;
+    const expected = createHmac('sha256', signingKey).update(signedPayload).digest('hex');
+
+    const expectedBuf = Buffer.from(expected, 'hex');
+    const receivedBuf = Buffer.from(parsed.signature, 'hex');
+    if (expectedBuf.length !== receivedBuf.length) return false;
+    return timingSafeEqual(expectedBuf, receivedBuf);
+  }
+
+  private parseSignatureHeader(header: string): ParsedCalendlySignature | null {
+    // Expected: "t=1678901234,v1=abc123..."
+    const match = /^t=(\d+),v1=([a-f0-9]+)$/.exec(header.trim());
+    if (!match) return null;
+    return { timestamp: parseInt(match[1], 10), signature: match[2] };
+  }
+
+  /**
+   * Process a verified Calendly invitee webhook payload. Looks up the
+   * owning BookingConnection by Calendly user URI (extracted from the
+   * first event membership), then upserts into the Booking table.
+   *
+   * Idempotent: uses the scheduled_event URI suffix as externalBookingId
+   * to match the historical-import convention at importHistoricalBookings,
+   * so webhook deliveries won't create duplicate rows for events we
+   * already imported at connect time.
+   */
+  async handleInviteeWebhook(payload: CalendlyInviteeWebhookPayload): Promise<void> {
+    const inviteePayload = payload.payload;
+    const scheduledEvent = inviteePayload.scheduled_event;
+
+    // Correlate event → salon by matching the Calendly user URI in
+    // event_memberships against our BookingConnection.externalAccountId.
+    // We intentionally avoid storing the full user URI because the
+    // suffix (user UUID) is already the externalAccountId by convention.
+    const userUris = (scheduledEvent.event_memberships ?? []).map((m) => m.user);
+    if (userUris.length === 0) {
+      this.logger.warn('Calendly webhook payload has no event_memberships — dropping');
+      return;
+    }
+    const userIds = userUris.map((uri) => uri.split('/').pop() ?? uri);
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: {
+        provider: 'CALENDLY',
+        externalAccountId: { in: userIds },
+      },
+    });
+    if (!connection) {
+      this.logger.warn(
+        `Calendly webhook for unknown user(s) ${userIds.join(',')} — no matching BookingConnection`,
+      );
+      return;
+    }
+
+    const externalBookingId = scheduledEvent.uri.split('/').pop() ?? scheduledEvent.uri;
+    const startTime = new Date(scheduledEvent.start_time);
+    const endTime = new Date(scheduledEvent.end_time);
+    const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / 60_000);
+
+    if (payload.event === 'invitee.canceled') {
+      // Mark any existing row as cancelled. If we don't have one yet
+      // (e.g. webhook arrived before historical import), there's nothing
+      // to update — log and move on.
+      const existing = await this.prisma.booking.findUnique({
+        where: {
+          external_booking_idempotency: {
+            salonId: connection.salonId,
+            provider: 'CALENDLY',
+            externalBookingId,
+          },
+        },
+      });
+      if (existing) {
+        await this.prisma.booking.update({
+          where: { id: existing.id },
+          data: { status: 'CANCELLED' },
+        });
+        this.logger.log(
+          `Calendly webhook: cancelled booking ${existing.id} (event ${externalBookingId})`,
+        );
+      } else {
+        this.logger.log(
+          `Calendly webhook: cancel for unknown event ${externalBookingId} — nothing to update`,
+        );
+      }
+      return;
+    }
+
+    // invitee.created — upsert a CONFIRMED booking row. If we already
+    // have it from the historical import the upsert is a no-op aside
+    // from updating the times (which may have been rescheduled).
+    // Customer linkage: optionally attach by email if we can resolve
+    // one. We deliberately don't create a Customer row here to keep
+    // this path simple; the AI booking path owns Customer creation.
+    let customerId: string | null = null;
+    if (inviteePayload.email) {
+      const customer = await this.prisma.customer.findFirst({
+        where: { salonId: connection.salonId, email: inviteePayload.email },
+        select: { id: true },
+      });
+      customerId = customer?.id ?? null;
+    }
+
+    try {
+      await this.prisma.booking.upsert({
+        where: {
+          external_booking_idempotency: {
+            salonId: connection.salonId,
+            provider: 'CALENDLY',
+            externalBookingId,
+          },
+        },
+        create: {
+          salonId: connection.salonId,
+          provider: 'CALENDLY',
+          externalBookingId,
+          serviceName: scheduledEvent.name,
+          durationMinutes,
+          startTime,
+          endTime,
+          status: 'CONFIRMED',
+          createdVia: 'PROVIDER_SYNC',
+          customerId,
+          notes: inviteePayload.name ? `Booked by ${inviteePayload.name}` : null,
+        },
+        update: {
+          serviceName: scheduledEvent.name,
+          startTime,
+          endTime,
+          status: 'CONFIRMED',
+          // Only update customerId if we now have one and didn't before.
+          ...(customerId ? { customerId } : {}),
+        },
+      });
+      this.logger.log(
+        `Calendly webhook: upserted booking for event ${externalBookingId} at ${startTime.toISOString()}`,
+      );
+    } catch (err) {
+      this.logger.error(
+        `Calendly webhook booking upsert failed for ${externalBookingId}: ${(err as Error).message}`,
+      );
+      throw err;
+    }
+  }
 }
+
+/**
+ * Re-exported so the booking controller can narrow the parsed payload
+ * when dispatching to the handler. Kept inside the provider module to
+ * avoid leaking Calendly-specific types into the generic booking layer.
+ */
+export type { CalendlyInviteeWebhookPayload };

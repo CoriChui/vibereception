@@ -10,13 +10,12 @@ import { cn } from '@/lib/utils';
 export const ONBOARDING_STEPS = [
   { label: 'Salon Profile' },
   { label: 'Services' },
-  { label: 'Instagram' },
   { label: 'Booking' },
   { label: 'AI Tone' },
   { label: 'Review' },
 ] as const;
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'] as const;
 
 type StepStatus = 'completed' | 'current' | 'upcoming';
 
@@ -42,22 +41,27 @@ export function OnboardingStepper({
       {/* Hairline that runs behind all the markers */}
       <div aria-hidden="true" className="absolute left-0 right-0 top-[28px] h-px bg-border" />
 
-      <ol className="relative grid grid-cols-6 gap-x-2">
+      <ol className="relative grid grid-cols-5 gap-x-2">
         {ONBOARDING_STEPS.map((step, index) => {
           const status = getStepStatus(index, currentStep, completedSteps);
-          const isClickable = status === 'completed' || status === 'current';
+          // Dots are only interactive when a parent explicitly opts into
+          // step-click navigation by passing onStepClick. Onboarding is
+          // forward-only and leaves it undefined, so the dots become
+          // read-only progress indicators.
+          const canNavigate =
+            onStepClick !== undefined && (status === 'completed' || status === 'current');
 
           return (
             <li key={step.label} className="flex flex-col items-center">
               <button
                 type="button"
-                onClick={() => isClickable && onStepClick?.(index)}
-                disabled={!isClickable}
+                onClick={() => canNavigate && onStepClick?.(index)}
+                disabled={!canNavigate}
                 aria-current={status === 'current' ? 'step' : undefined}
                 aria-label={`${step.label}, step ${index + 1} of ${ONBOARDING_STEPS.length}`}
                 className={cn(
                   'group flex w-full flex-col items-center focus:outline-none',
-                  isClickable ? 'cursor-pointer' : 'cursor-default',
+                  canNavigate ? 'cursor-pointer' : 'cursor-default',
                 )}
               >
                 {/* Roman numeral above the dot */}
@@ -65,7 +69,7 @@ export function OnboardingStepper({
                   className={cn(
                     'mb-3 font-display text-[11px] italic leading-none transition-colors',
                     status === 'current' && 'text-accent',
-                    status === 'completed' && 'text-muted-foreground group-hover:text-foreground',
+                    status === 'completed' && 'text-muted-foreground',
                     status === 'upcoming' && 'text-muted-foreground/40',
                   )}
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
@@ -86,8 +90,7 @@ export function OnboardingStepper({
                       'h-full w-full rounded-full transition-all duration-300 ease-out',
                       status === 'current' &&
                         'bg-accent shadow-[0_0_0_4px_hsl(var(--accent)/0.15)]',
-                      status === 'completed' &&
-                        'bg-accent group-hover:shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
+                      status === 'completed' && 'bg-accent',
                       status === 'upcoming' && 'border border-muted-foreground/40',
                     )}
                   />
@@ -98,7 +101,7 @@ export function OnboardingStepper({
                   className={cn(
                     'mt-4 text-center text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
                     status === 'current' && 'text-foreground',
-                    status === 'completed' && 'text-muted-foreground group-hover:text-foreground',
+                    status === 'completed' && 'text-muted-foreground',
                     status === 'upcoming' && 'text-muted-foreground/50',
                   )}
                 >

@@ -2,17 +2,22 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
+  HttpCode,
   Logger,
   NotFoundException,
   Param,
   Post,
   Query,
+  Req,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { BookingProvider as BookingProviderEnum, User } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import type { AppConfig } from '../../config/configuration.js';
@@ -22,10 +27,15 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingService } from './booking.service.js';
 import { AppleCalendarBookingProvider } from './providers/apple-calendar.provider.js';
+import {
+  CalendlyBookingProvider,
+  type CalendlyInviteeWebhookPayload,
+} from './providers/calendly.provider.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 
 /** Map URL slug → BookingProvider enum value for the generic OAuth callback. */
 const PROVIDER_SLUG_MAP: Record<string, BookingProviderEnum> = {
+  calendly: 'CALENDLY',
   google: 'GOOGLE_CALENDAR',
   'google-calendar': 'GOOGLE_CALENDAR',
   square: 'SQUARE',
@@ -50,6 +60,7 @@ export class BookingController {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppConfig, true>,
     private readonly appleProvider: AppleCalendarBookingProvider,
+    private readonly calendlyProvider: CalendlyBookingProvider,
   ) {}
 
   // ── Salon resolution helper ───────────────────────────────────────
@@ -109,8 +120,68 @@ export class BookingController {
   @ApiOperation({ summary: 'Switch the active booking provider for the current salon' })
   async switchProvider(@CurrentUser() user: User, @Body() body: { provider: BookingProviderEnum }) {
     const salon = await this.getSalonForUser(user.id);
-    const updated = await this.bookingService.switchProvider(salon.id, body.provider);
-    return ApiResponseDto.ok({ activeProvider: updated.activeBookingProvider });
+    const result = await this.bookingService.switchProvider(salon.id, body.provider);
+    return ApiResponseDto.ok(result);
+  }
+
+  // ── Importable services (provider catalog) ──────────────────────
+
+  /**
+   * Fetch the active provider's external catalog so the "Import from
+   * <provider>" UI can render a list for the salon owner to confirm.
+   *
+   * Returns an empty array when:
+   *   - the active provider has no catalog concept (Google, Apple,
+   *     Fresha, Built-in) — the UI should show an "add services
+   *     manually" empty state
+   *   - the provider has a catalog but the user has no items yet
+   *     (unconfigured Calendly account, empty Square catalog)
+   *   - the underlying API call fails (logged on the adapter side,
+   *     surfaced here as an empty list so the UI degrades gracefully)
+   *
+   * Price handling:
+   *   - Square items arrive with `priceCents` populated → UI pre-fills.
+   *   - Calendly event types have no price → `priceCents` is undefined,
+   *     UI requires the user to type a price per row.
+   */
+  @Get('services/importable')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List importable services from the active booking provider' })
+  async listImportableServices(@CurrentUser() user: User) {
+    const salon = await this.getSalonForUser(user.id);
+    if (!this.registry.has(salon.activeBookingProvider)) {
+      return ApiResponseDto.ok({
+        provider: salon.activeBookingProvider,
+        supportsImport: false,
+        services: [],
+      });
+    }
+    const adapter = this.registry.resolve(salon.activeBookingProvider);
+    if (typeof adapter.listServices !== 'function') {
+      return ApiResponseDto.ok({
+        provider: salon.activeBookingProvider,
+        supportsImport: false,
+        services: [],
+      });
+    }
+    try {
+      const services = await adapter.listServices(salon.id);
+      return ApiResponseDto.ok({
+        provider: salon.activeBookingProvider,
+        supportsImport: true,
+        services,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `listImportableServices failed for salon ${salon.id}: ${(err as Error).message}`,
+      );
+      return ApiResponseDto.ok({
+        provider: salon.activeBookingProvider,
+        supportsImport: true,
+        services: [],
+      });
+    }
   }
 
   // ── List bookings (calendar grid) ─────────────────────────────────
@@ -183,8 +254,13 @@ export class BookingController {
    * Generic OAuth callback for providers whose redirect URI lives under
    * /api/booking/callback/{slug}. The slug is mapped to a BookingProvider
    * enum value via PROVIDER_SLUG_MAP, then dispatched to the registered
-   * adapter. On success, redirects to the dashboard settings; on failure,
-   * redirects with an error query param the frontend can surface.
+   * adapter.
+   *
+   * On both success and failure we redirect to the neutral /auth-return
+   * frontend page which reads the ONBOARDING_FLAG from localStorage and
+   * routes the user back to either /onboarding or /dashboard/settings.
+   * The branching has to be client-side because the server can't see
+   * localStorage.
    */
   @Get('callback/:slug')
   @ApiOperation({ summary: 'Provider OAuth callback (public)' })
@@ -196,33 +272,111 @@ export class BookingController {
     @Res() res: Response,
   ) {
     const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    const bounce = (params: Record<string, string>) =>
+      `${frontendUrl}/auth-return?${new URLSearchParams(params).toString()}`;
+
     const provider = PROVIDER_SLUG_MAP[slug];
 
     if (!provider) {
       this.logger.warn(`Unknown booking callback slug: ${slug}`);
-      return res.redirect(`${frontendUrl}/dashboard/settings?error=unknown_provider`);
+      return res.redirect(bounce({ provider: slug, status: 'error' }));
     }
     if (oauthError) {
       this.logger.warn(`${provider} OAuth denied: ${oauthError}`);
-      return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_denied`);
+      return res.redirect(bounce({ provider: slug, status: 'error' }));
     }
     if (!code || !state) {
       this.logger.warn(`${provider} callback missing code or state`);
-      return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_failed`);
+      return res.redirect(bounce({ provider: slug, status: 'error' }));
     }
     if (!this.registry.has(provider)) {
       this.logger.warn(`${provider} adapter not registered`);
-      return res.redirect(`${frontendUrl}/dashboard/settings?error=provider_not_configured`);
+      return res.redirect(bounce({ provider: slug, status: 'error' }));
     }
 
     try {
       const adapter = this.registry.resolve(provider);
-      await adapter.handleCallback(code, state);
-      return res.redirect(`${frontendUrl}/dashboard/settings?connected=${slug}`);
+      const salonId = await adapter.handleCallback(code, state);
+      // Run the switch logic (deactivate old services, reactivate matching
+      // ones for this account) now that the connection is persisted.
+      if (salonId) {
+        const result = await this.bookingService.switchProvider(salonId, provider);
+        const params: Record<string, string> = { provider: slug, status: 'connected' };
+        if (result.reactivatedCount > 0) params.reactivated = String(result.reactivatedCount);
+        if (result.needsImport) params.needsImport = '1';
+        return res.redirect(bounce(params));
+      }
+      return res.redirect(bounce({ provider: slug, status: 'connected' }));
     } catch (err) {
       this.logger.error(`${provider} OAuth callback failed`, err);
-      return res.redirect(`${frontendUrl}/dashboard/settings?error=oauth_failed`);
+      return res.redirect(bounce({ provider: slug, status: 'error' }));
     }
+  }
+
+  // ── Calendly webhook receiver (public, HMAC-signed) ──────────────
+
+  /**
+   * POST /api/booking/webhooks/calendly
+   *
+   * Receives invitee.created / invitee.canceled events from Calendly.
+   * Verifies the Calendly-Webhook-Signature header (HMAC-SHA256 over
+   * `${timestamp}.${rawBody}` with the shared signing key), parses
+   * the payload, and dispatches to CalendlyBookingProvider which
+   * upserts into the local Booking table.
+   *
+   * Always responds 200 on success. Signature failures respond 401 so
+   * Calendly surfaces the delivery as "failed" on their end (retries
+   * will follow their standard back-off schedule). Handler errors also
+   * return non-2xx so Calendly retries — the handler is idempotent, so
+   * retries are safe.
+   *
+   * Raw body access relies on `rawBody: true` in NestFactory.create
+   * (see main.ts) which attaches the original request bytes to
+   * req.rawBody before global JSON body parsing runs.
+   */
+  @Post('webhooks/calendly')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Calendly webhook receiver (public, HMAC-signed)' })
+  async handleCalendlyWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('calendly-webhook-signature') signatureHeader: string | undefined,
+  ): Promise<{ received: true }> {
+    if (!req.rawBody) {
+      this.logger.warn('Calendly webhook missing raw body — signature cannot be verified');
+      throw new UnauthorizedException({
+        errors: [{ code: ErrorCodes.BOOKING.OAUTH_FAILED, message: 'Missing raw body' }],
+      });
+    }
+
+    const ok = this.calendlyProvider.verifyWebhookSignature(req.rawBody, signatureHeader ?? null);
+    if (!ok) {
+      this.logger.warn('Calendly webhook signature verification failed');
+      throw new UnauthorizedException({
+        errors: [{ code: ErrorCodes.BOOKING.OAUTH_FAILED, message: 'Invalid webhook signature' }],
+      });
+    }
+
+    let payload: CalendlyInviteeWebhookPayload;
+    try {
+      payload = JSON.parse(req.rawBody.toString('utf8')) as CalendlyInviteeWebhookPayload;
+    } catch (err) {
+      this.logger.warn(`Calendly webhook JSON parse failed: ${(err as Error).message}`);
+      throw new UnauthorizedException({
+        errors: [{ code: ErrorCodes.BOOKING.OAUTH_FAILED, message: 'Invalid JSON' }],
+      });
+    }
+
+    if (payload.event !== 'invitee.created' && payload.event !== 'invitee.canceled') {
+      // Unknown event types: ack with 200 so Calendly stops retrying.
+      this.logger.log(`Calendly webhook: ignoring unsupported event type ${payload.event}`);
+      return { received: true };
+    }
+
+    this.logger.log(
+      `Calendly webhook: ${payload.event} for ${payload.payload.scheduled_event.uri}`,
+    );
+    await this.calendlyProvider.handleInviteeWebhook(payload);
+    return { received: true };
   }
 
   // ── Apple Calendar ASP connect ───────────────────────────────────

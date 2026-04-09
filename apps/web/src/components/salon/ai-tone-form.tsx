@@ -139,18 +139,18 @@ export function AiToneForm({
        * doubling up on the same typographic treatment.
        */}
       <EditorialField label="Quick presets">
-        <div className="flex flex-wrap items-center gap-y-4 pt-3">
+        <div className="flex flex-nowrap items-center overflow-x-auto pt-3">
           {TONE_PRESETS.map((preset, index) => (
-            <div key={preset.label} className="flex items-center">
+            <div key={preset.label} className="flex shrink-0 items-center">
               {index > 0 && (
-                <span aria-hidden="true" className="mx-6 text-[18px] leading-none text-accent/50">
+                <span aria-hidden="true" className="mx-4 text-[16px] leading-none text-accent/50">
                   ·
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => applyPreset(preset)}
-                className="group relative font-display text-[18px] font-light italic leading-none text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+                className="group relative whitespace-nowrap font-display text-[16px] font-light italic leading-none text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
               >
                 {preset.label}

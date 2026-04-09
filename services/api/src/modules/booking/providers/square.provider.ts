@@ -203,7 +203,7 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
     return `${this.connectBase()}${SQUARE_OAUTH_AUTHORIZE_PATH}?${params.toString()}`;
   }
 
-  async handleCallback(code: string, state: string): Promise<void> {
+  async handleCallback(code: string, state: string): Promise<string> {
     const appId = this.config.get('square.appId', { infer: true });
     const appSecret = this.config.get('square.appSecret', { infer: true });
     const redirectUri = this.config.get('square.redirectUri', { infer: true });
@@ -293,11 +293,6 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       },
     });
 
-    await this.prisma.salon.update({
-      where: { id: salonId },
-      data: { activeBookingProvider: 'SQUARE' },
-    });
-
     // Inline 24-month historical import. For larger merchants we'd push
     // this to ImportJobRunner with source=SQUARE_API; for the MVP we
     // accept the latency.
@@ -309,6 +304,8 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
     } catch (err) {
       this.logger.warn(`Square historical import failed: ${(err as Error).message}`);
     }
+
+    return salonId;
   }
 
   async disconnect(salonId: string): Promise<void> {
@@ -431,6 +428,9 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       customerPhone: b.customer?.phone ?? null,
       customerEmail: b.customer?.email ?? null,
       notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
     }));
   }
 

@@ -1,27 +1,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import {
-  EditorialSubmitButton,
-  EditorialCancelButton,
-  EditorialFormError,
-} from '@/components/ui/editorial-sheet';
+import { EditorialSubmitButton, EditorialFormError } from '@/components/ui/editorial-sheet';
 import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { salonApi } from '@/lib/api-client';
 
 interface ServicesStepProps {
   onNext: () => void;
-  onBack: () => void;
-  isFirst?: boolean;
-  isLast?: boolean;
 }
 
-export function ServicesStep({
-  onNext,
-  onBack,
-  isFirst = false,
-  isLast = false,
-}: ServicesStepProps) {
+export function ServicesStep({ onNext }: ServicesStepProps) {
   const [showMinWarning, setShowMinWarning] = useState(false);
 
   const {
@@ -84,12 +72,9 @@ export function ServicesStep({
       )}
 
       {/* ── Footer navigation ──────────────────────────────────────────── */}
-      <div className="flex items-center justify-between border-t border-border pt-8">
-        <EditorialCancelButton onClick={onBack} disabled={isFirst}>
-          ← Back
-        </EditorialCancelButton>
+      <div className="flex items-center justify-end border-t border-border pt-8">
         <EditorialSubmitButton type="button" onClick={handleContinue}>
-          {isLast ? 'Finish' : 'Continue'}
+          Continue
         </EditorialSubmitButton>
       </div>
     </div>

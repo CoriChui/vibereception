@@ -1,113 +1,197 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  onboardingApi,
+  type OnboardingStateDto,
+  type UpdateOnboardingStateDto,
+} from '@/lib/api-client';
 
-export const ONBOARDING_TOTAL_STEPS = 6;
+/*
+ * useOnboarding — server-backed onboarding wizard state.
+ *
+ * Replaces the previous localStorage-backed implementation. The state
+ * lives on the User row (onboardingCurrentStep, onboardingCompletedSteps,
+ * onboardingCompletedAt) and is fetched via /api/onboarding. Mutations
+ * optimistically update the TanStack Query cache so the UI stays
+ * responsive without waiting for a server round-trip.
+ *
+ * Note: salonId is no longer part of this hook. Pages should read it
+ * directly from the salon query (salonApi.getSalon) — the onboarding
+ * hook only owns "which step" and "what's been completed".
+ */
 
-const STORAGE_KEY = 'onboarding-state';
+export const ONBOARDING_TOTAL_STEPS = 5;
 
-interface OnboardingState {
-  currentStep: number;
-  completedSteps: number[];
-  salonId: string | null;
-}
+const QUERY_KEY = ['onboarding', 'state'] as const;
 
-const DEFAULT_STATE: OnboardingState = {
+const DEFAULT_STATE: OnboardingStateDto = {
   currentStep: 0,
   completedSteps: [],
-  salonId: null,
+  completedAt: null,
 };
-
-function loadState(): OnboardingState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<OnboardingState>;
-    return {
-      currentStep: typeof parsed.currentStep === 'number' ? parsed.currentStep : 0,
-      completedSteps: Array.isArray(parsed.completedSteps) ? parsed.completedSteps : [],
-      salonId: typeof parsed.salonId === 'string' ? parsed.salonId : null,
-    };
-  } catch {
-    return DEFAULT_STATE;
-  }
-}
-
-function saveState(state: OnboardingState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore write errors (e.g. private browsing quota)
-  }
-}
 
 interface UseOnboardingReturn {
   currentStep: number;
   completedSteps: number[];
-  salonId: string | null;
+  isLoading: boolean;
   goToStep: (step: number) => void;
+  /**
+   * Mark the current step complete AND advance to the next one in a
+   * single PUT. Prefer this over calling `markCompleted(n) + nextStep()`
+   * back-to-back — those are two racing mutations and create a visible
+   * flicker as the server responses land out of order.
+   */
+  advance: () => void;
   nextStep: () => void;
   prevStep: () => void;
   markCompleted: (step: number) => void;
-  setSalonId: (id: string) => void;
+  markAllCompleted: () => void;
   resetOnboarding: () => void;
 }
 
 export function useOnboarding(): UseOnboardingReturn {
-  const [state, setState] = useState<OnboardingState>(loadState);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    saveState(state);
-  }, [state]);
+  const { data, isLoading } = useQuery({
+    queryKey: QUERY_KEY,
+    queryFn: () => onboardingApi.getState(),
+    staleTime: 30_000,
+  });
 
-  const goToStep = useCallback((step: number) => {
-    setState((prev) => {
-      const isCompleted = prev.completedSteps.includes(step);
-      const isCurrent = step === prev.currentStep;
+  const state = data ?? DEFAULT_STATE;
+
+  const mutation = useMutation({
+    mutationFn: (patch: UpdateOnboardingStateDto) => onboardingApi.updateState(patch),
+    // Optimistic update: write the next state into the cache immediately so
+    // the stepper reacts without a round-trip. The server call reconciles
+    // the cache on success (or rolls back on error).
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: QUERY_KEY });
+      const previous = queryClient.getQueryData<OnboardingStateDto>(QUERY_KEY) ?? DEFAULT_STATE;
+      const next: OnboardingStateDto = {
+        currentStep: patch.currentStep ?? previous.currentStep,
+        completedSteps:
+          patch.completedSteps !== undefined
+            ? Array.from(new Set(patch.completedSteps)).sort((a, b) => a - b)
+            : previous.completedSteps,
+        completedAt: patch.completedAt !== undefined ? patch.completedAt : previous.completedAt,
+      };
+      queryClient.setQueryData<OnboardingStateDto>(QUERY_KEY, next);
+      return { previous };
+    },
+    onError: (_err, _patch, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(QUERY_KEY, context.previous);
+      }
+    },
+    onSuccess: (fresh) => {
+      // Merge the server response into the current cache instead of
+      // overwriting. If another mutation is in flight, a naïve overwrite
+      // would clobber its optimistic update and cause the UI to flicker
+      // back to a stale state before the second response lands.
+      // We always take the "most forward" values:
+      //   - currentStep: whichever is larger (mutations only advance)
+      //   - completedSteps: union
+      //   - completedAt: whichever is non-null
+      queryClient.setQueryData<OnboardingStateDto>(QUERY_KEY, (current) => {
+        if (!current) return fresh;
+        return {
+          currentStep: Math.max(current.currentStep, fresh.currentStep),
+          completedSteps: Array.from(
+            new Set([...current.completedSteps, ...fresh.completedSteps]),
+          ).sort((a, b) => a - b),
+          completedAt: fresh.completedAt ?? current.completedAt,
+        };
+      });
+    },
+  });
+
+  const mutate = mutation.mutate;
+
+  const goToStep = useCallback(
+    (step: number) => {
+      const current = queryClient.getQueryData<OnboardingStateDto>(QUERY_KEY) ?? DEFAULT_STATE;
+      const isCompleted = current.completedSteps.includes(step);
+      const isCurrent = step === current.currentStep;
       // Allow jumping back to completed steps or staying on current; block skipping forward
-      if (!isCompleted && !isCurrent && step > prev.currentStep) return prev;
-      return { ...prev, currentStep: step };
-    });
-  }, []);
+      if (!isCompleted && !isCurrent && step > current.currentStep) return;
+      mutate({ currentStep: step });
+    },
+    [mutate, queryClient],
+  );
 
   const nextStep = useCallback(() => {
-    setState((prev) => {
-      const next = prev.currentStep + 1;
-      if (next >= ONBOARDING_TOTAL_STEPS) return prev;
-      return { ...prev, currentStep: next };
-    });
-  }, []);
+    const current = queryClient.getQueryData<OnboardingStateDto>(QUERY_KEY) ?? DEFAULT_STATE;
+    const next = current.currentStep + 1;
+    if (next >= ONBOARDING_TOTAL_STEPS) return;
+    mutate({ currentStep: next });
+  }, [mutate, queryClient]);
+
+  const advance = useCallback(() => {
+    const current = queryClient.getQueryData<OnboardingStateDto>(QUERY_KEY) ?? DEFAULT_STATE;
+    const completedSteps = current.completedSteps.includes(current.currentStep)
+      ? current.completedSteps
+      : [...current.completedSteps, current.currentStep];
+    const nextStepIndex = current.currentStep + 1;
+    if (nextStepIndex >= ONBOARDING_TOTAL_STEPS) {
+      // Already on the final step — just mark it complete, don't bump.
+      mutate({ completedSteps });
+      return;
+    }
+    mutate({ currentStep: nextStepIndex, completedSteps });
+  }, [mutate, queryClient]);
 
   const prevStep = useCallback(() => {
-    setState((prev) => {
-      const prev_ = prev.currentStep - 1;
-      if (prev_ < 0) return prev;
-      return { ...prev, currentStep: prev_ };
-    });
-  }, []);
+    const current = queryClient.getQueryData<OnboardingStateDto>(QUERY_KEY) ?? DEFAULT_STATE;
+    const previous = current.currentStep - 1;
+    if (previous < 0) return;
+    mutate({ currentStep: previous });
+  }, [mutate, queryClient]);
 
-  const markCompleted = useCallback((step: number) => {
-    setState((prev) => {
-      if (prev.completedSteps.includes(step)) return prev;
-      return { ...prev, completedSteps: [...prev.completedSteps, step] };
-    });
-  }, []);
+  const markCompleted = useCallback(
+    (step: number) => {
+      const current = queryClient.getQueryData<OnboardingStateDto>(QUERY_KEY) ?? DEFAULT_STATE;
+      if (current.completedSteps.includes(step)) return;
+      mutate({ completedSteps: [...current.completedSteps, step] });
+    },
+    [mutate, queryClient],
+  );
 
-  const setSalonId = useCallback((id: string) => {
-    setState((prev) => ({ ...prev, salonId: id }));
-  }, []);
+  const markAllCompleted = useCallback(() => {
+    mutate({
+      completedSteps: Array.from({ length: ONBOARDING_TOTAL_STEPS }, (_, i) => i),
+      completedAt: new Date().toISOString(),
+    });
+  }, [mutate]);
 
   const resetOnboarding = useCallback(() => {
-    setState(DEFAULT_STATE);
-  }, []);
+    mutate({ currentStep: 0, completedSteps: [], completedAt: null });
+  }, [mutate]);
 
-  return {
-    currentStep: state.currentStep,
-    completedSteps: state.completedSteps,
-    salonId: state.salonId,
-    goToStep,
-    nextStep,
-    prevStep,
-    markCompleted,
-    setSalonId,
-    resetOnboarding,
-  };
+  return useMemo(
+    () => ({
+      currentStep: state.currentStep,
+      completedSteps: state.completedSteps,
+      isLoading,
+      goToStep,
+      advance,
+      nextStep,
+      prevStep,
+      markCompleted,
+      markAllCompleted,
+      resetOnboarding,
+    }),
+    [
+      state.currentStep,
+      state.completedSteps,
+      isLoading,
+      goToStep,
+      advance,
+      nextStep,
+      prevStep,
+      markCompleted,
+      markAllCompleted,
+      resetOnboarding,
+    ],
+  );
 }

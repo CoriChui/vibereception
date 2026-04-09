@@ -309,6 +309,7 @@ interface EditorialDurationPickerProps {
   /** Label for the presets row (default "Quick") */
   presetsLabel?: string;
   id?: string;
+  disabled?: boolean;
 }
 
 const EditorialDurationPicker = React.forwardRef<HTMLInputElement, EditorialDurationPickerProps>(
@@ -324,6 +325,7 @@ const EditorialDurationPicker = React.forwardRef<HTMLInputElement, EditorialDura
       showRoman = true,
       presetsLabel = 'Quick',
       id,
+      disabled = false,
     },
     ref,
   ) => {
@@ -349,6 +351,7 @@ const EditorialDurationPicker = React.forwardRef<HTMLInputElement, EditorialDura
               type="text"
               inputMode="numeric"
               aria-label={unit}
+              disabled={disabled}
               value={text}
               onChange={(e) => {
                 const raw = e.target.value.replace(/[^0-9]/g, '');
@@ -416,6 +419,7 @@ const EditorialDurationPicker = React.forwardRef<HTMLInputElement, EditorialDura
               <button
                 key={preset}
                 type="button"
+                disabled={disabled}
                 onClick={() => onChange(preset)}
                 className={cn(
                   'relative pb-2 text-[11px] uppercase tracking-[0.2em] transition-colors',

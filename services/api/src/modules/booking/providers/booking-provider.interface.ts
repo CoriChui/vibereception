@@ -47,9 +47,10 @@ export interface BookingProvider {
 
   /**
    * Handle the OAuth callback (or alternative auth completion).
-   * Persists a BookingConnection row.
+   * Persists a BookingConnection row. Returns the salonId so the
+   * controller can call switchProvider for service reactivation.
    */
-  handleCallback(code: string, state: string): Promise<void>;
+  handleCallback(code: string, state: string): Promise<string>;
 
   /** Disconnect / revoke the connection. */
   disconnect(salonId: string): Promise<void>;

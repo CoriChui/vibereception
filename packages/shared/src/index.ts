@@ -77,9 +77,6 @@ export type {
 export { InstagramConnectionSchema } from './schemas/instagram.js';
 export type { InstagramConnection } from './schemas/instagram.js';
 
-export { CalendlyConnectionSchema } from './schemas/calendly.js';
-export type { CalendlyConnection } from './schemas/calendly.js';
-
 export {
   BookingProviderSchema,
   BookingCapabilitiesSchema,
@@ -113,6 +110,9 @@ export type {
 
 export { LeadStatus, LeadSchema, UpdateLeadRequestSchema } from './schemas/lead.js';
 export type { Lead, UpdateLeadRequest } from './schemas/lead.js';
+
+export { OnboardingStateSchema, UpdateOnboardingStateSchema } from './schemas/onboarding.js';
+export type { OnboardingState, UpdateOnboardingState } from './schemas/onboarding.js';
 
 export { ErrorCodes } from './errors/codes.js';
 

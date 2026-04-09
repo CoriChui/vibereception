@@ -106,7 +106,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
     return '';
   }
 
-  handleCallback(_code: string, _state: string): Promise<void> {
+  handleCallback(_code: string, _state: string): Promise<string> {
     return Promise.reject(
       new BadRequestException({
         errors: [
@@ -264,6 +264,9 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       customerPhone: b.customer?.phone ?? null,
       customerEmail: b.customer?.email ?? null,
       notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
     }));
   }
 

@@ -1,13 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
+import { randomUUID } from 'crypto';
 import type { AppConfig } from '../../config/configuration.js';
+import { AiLoggerService, type AiLogIteration } from './ai-logger.service.js';
 
 interface SalonContext {
   name: string;
   description: string | null;
   tone: string | null;
   businessHours: unknown;
+  /** IANA timezone name used to render the "current time" context line. */
+  timezone: string;
   services: Array<{
     name: string;
     description: string | null;
@@ -19,6 +23,31 @@ interface SalonContext {
 interface ConversationMessage {
   role: 'user' | 'assistant';
   content: string;
+}
+
+/**
+ * Structured system prompt split into a stable prefix (cacheable) and
+ * a dynamic suffix (current date/time + any other per-request data).
+ *
+ * Why the split: Anthropic prompt caching hashes the prefix bytes. Any
+ * change — even a single character in the timestamp — invalidates the
+ * cache. Keeping the dynamic bits in a separate, uncached block means
+ * the static 1.5–2k-token chunk (salon profile, services, guidelines,
+ * booking-tier instructions, handoff rules) stays cached across turns
+ * within the 5-minute ephemeral TTL window.
+ *
+ * Caveat: Claude Haiku 4.5 requires ≥4096 tokens in the cacheable prefix
+ * before the cache actually writes — below that, cache_control is a
+ * no-op. Current prompts sit around 1700 tokens, so the caching
+ * infrastructure is in place but won't activate until the prompt grows
+ * (or until we switch to a Sonnet-tier model with the 1024-token
+ * minimum). The Haiku latency win comes from model speed, not caching.
+ */
+export interface StructuredSystemPrompt {
+  /** Stable prefix — salon profile, services, guidelines, tier instructions, handoff rules. */
+  cacheable: string;
+  /** Dynamic suffix — current date/time, any other per-request context. */
+  dynamic: string;
 }
 
 /**
@@ -101,13 +130,21 @@ export const HANDOFF_TOOLS: Anthropic.Tool[] = [
   {
     name: 'request_handoff',
     description:
-      'Escalate this conversation to a human staff member. Use when the customer needs human assistance.',
+      'Escalate this conversation to a human staff member. Use when the customer needs human assistance. The message field is sent to the customer as your final reply before the handoff.',
     input_schema: {
       type: 'object' as const,
       properties: {
-        reason: { type: 'string', description: 'Brief reason for the handoff' },
+        reason: {
+          type: 'string',
+          description: 'Brief internal reason for the handoff (not shown to customer)',
+        },
+        message: {
+          type: 'string',
+          description:
+            'The reply to send to the customer explaining that a team member will follow up. Be helpful and specific to their request.',
+        },
       },
-      required: ['reason'],
+      required: ['reason', 'message'],
     },
   },
 ];
@@ -118,8 +155,17 @@ const MAX_TOOL_ITERATIONS = 5;
 export class AnthropicService {
   private readonly client: Anthropic | null;
   private readonly logger = new Logger(AnthropicService.name);
+  // Haiku 4.5 — significantly faster per token than Sonnet 4 for
+  // structured tool-use workflows, acceptable quality for the
+  // DM-receptionist use case. Switch back to Sonnet if we see
+  // quality regressions on edge cases (ambiguous service matching,
+  // unusual customer phrasing).
+  private readonly model = 'claude-haiku-4-5-20251001';
 
-  constructor(private readonly configService: ConfigService<AppConfig, true>) {
+  constructor(
+    private readonly configService: ConfigService<AppConfig, true>,
+    private readonly aiLogger: AiLoggerService,
+  ) {
     const apiKey = this.configService.get('anthropic.apiKey', { infer: true });
     this.client = apiKey ? new Anthropic({ apiKey }) : null;
     if (!this.client) {
@@ -130,58 +176,74 @@ export class AnthropicService {
   buildSystemPrompt(
     salon: SalonContext,
     options?: { hasBooking?: boolean; bookingTier?: 'link' | 'api' | 'manual' },
-  ): string {
-    const lines: string[] = [`You are a helpful, friendly AI receptionist for "${salon.name}".`];
+  ): StructuredSystemPrompt {
+    // ── Cacheable prefix ──
+    // Everything that doesn't change across turns within the same
+    // conversation session. Order matters for cache stability: tone
+    // and description might be edited by the salon owner between
+    // turns, but within a single conversation they're stable, and
+    // the 5-minute ephemeral TTL is short enough that edits during a
+    // live conversation are rare enough to tolerate.
+    const cacheableLines: string[] = [
+      `You are a helpful, friendly AI receptionist for "${salon.name}".`,
+    ];
 
     if (salon.description) {
-      lines.push(`About the salon: ${salon.description}`);
+      cacheableLines.push(`About the salon: ${salon.description}`);
+    }
+    if (salon.tone) {
+      cacheableLines.push(`Communication tone: ${salon.tone}`);
     }
 
-    if (salon.tone) {
-      lines.push(`Communication tone: ${salon.tone}`);
-    }
+    cacheableLines.push('', `Salon timezone: ${salon.timezone}`);
 
     if (salon.services.length > 0) {
-      lines.push('', 'Services offered:');
+      cacheableLines.push('', 'Services offered:');
       for (const svc of salon.services) {
         const desc = svc.description ? ` — ${svc.description}` : '';
-        lines.push(`- ${svc.name}: $${svc.price} (${svc.durationMinutes} min)${desc}`);
+        cacheableLines.push(`- ${svc.name}: $${svc.price} (${svc.durationMinutes} min)${desc}`);
       }
     }
 
     if (salon.businessHours) {
-      lines.push('', `Business hours: ${JSON.stringify(salon.businessHours)}`);
+      cacheableLines.push('', `Business hours: ${JSON.stringify(salon.businessHours)}`);
     }
 
-    lines.push(
+    cacheableLines.push(
       '',
       'Guidelines:',
       '- Answer questions about services, pricing, and availability.',
       '- Be concise and helpful. Keep responses short for DM conversations.',
+      '- Your replies are delivered as plain-text Instagram DMs — do NOT use markdown formatting (no **bold**, no _italic_, no bullet lists). Send URLs as bare text, never wrapped in markdown or other characters.',
       '- If a question is outside your knowledge, politely say you will have a team member follow up.',
       '- Never make up information about services or pricing not listed above.',
+      '- When the customer uses relative time references like "tomorrow", "this Saturday", or "next week", resolve them to a concrete ISO 8601 datetime in the salon timezone using the "Current date and time" provided below, then call the availability/booking tools directly. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
     );
 
     if (options?.hasBooking) {
       if (options.bookingTier === 'link') {
-        lines.push(
+        cacheableLines.push(
           '',
-          'You can check availability and generate booking links using the available tools. The salon uses a link-based booking system: when a customer wants to book, call book_appointment and you will receive a self-serve scheduling URL to send them.',
+          'IMPORTANT — Booking flow for this salon (link-based):',
+          '- This salon uses a third-party scheduling tool (e.g. Calendly) that manages its own availability on its own UI.',
+          '- When a customer asks about availability OR wants to book, you MUST call the `book_appointment` tool. Every call generates a fresh one-time scheduling link. NEVER reuse or repeat a booking URL from earlier messages — those links are single-use and expire after one booking. Even if you already sent a link in this conversation, call the tool again.',
+          "- DO NOT call the `check_availability` tool for this salon. This salon's availability is managed externally — the customer will see real-time availability when they click the booking link.",
+          '- Never fabricate or guess specific time slots. If the customer names a specific time, acknowledge it, call `book_appointment`, and send the fresh link so they can confirm it on the scheduling tool.',
         );
       } else if (options.bookingTier === 'api') {
-        lines.push(
+        cacheableLines.push(
           '',
           'You can check availability and directly book appointments using the available tools. When a customer wants to book, first call check_availability to confirm the requested time is free, then call book_appointment with the service name, duration, time, and any customer details you have. The booking will be confirmed immediately.',
         );
       } else {
-        lines.push(
+        cacheableLines.push(
           '',
           'You can check availability using the available tools. For actual booking, you will need to escalate to a team member via handoff — the salon does not support automatic booking.',
         );
       }
     }
 
-    lines.push(
+    cacheableLines.push(
       '',
       'Human handoff guidelines:',
       '- Use the request_handoff tool when you detect any of the following:',
@@ -189,18 +251,51 @@ export class AnthropicService {
       '  * Complex requests beyond your knowledge (pricing negotiations, refund requests, custom packages)',
       '  * An explicit customer request to speak with a human or staff member',
       '  * Sensitive topics such as health concerns or allergic reactions',
-      '- When you determine a handoff is needed, use the request_handoff tool with a brief reason. Do NOT send a holding message yourself — the system will handle that automatically.',
+      '- When you determine a handoff is needed, use the request_handoff tool with an internal reason AND a customer-facing message. The message is your final reply to the customer — be specific to their request and let them know a team member will follow up.',
     );
 
-    return lines.join('\n');
+    // ── Dynamic suffix ──
+    // Current date + time in the salon's timezone. Lives outside the
+    // cacheable block because it changes every request. Critical so
+    // Claude can resolve relative references ("tomorrow at 3pm", "this
+    // Saturday") to concrete ISO datetimes before calling the booking
+    // tools.
+    const now = new Date();
+    const formattedNow = now.toLocaleString('en-US', {
+      timeZone: salon.timezone,
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+    const isoNow = now.toISOString();
+    const dynamic = `Current date and time: ${formattedNow} (ISO: ${isoNow})`;
+
+    return {
+      cacheable: cacheableLines.join('\n'),
+      dynamic,
+    };
   }
 
   async generateResponse(
-    systemPrompt: string,
+    systemPrompt: StructuredSystemPrompt,
     messages: ConversationMessage[],
     options?: {
       tools?: Anthropic.Tool[];
       onToolCall?: (name: string, input: Record<string, unknown>) => Promise<string>;
+      /**
+       * Optional correlation context written to the AI log. Safe to omit —
+       * when missing, the log entry still captures the prompt/messages but
+       * won't be joinable to a specific conversation later.
+       */
+      logContext?: {
+        salonId?: string;
+        conversationId?: string;
+        source?: string;
+      };
     },
   ): Promise<string> {
     if (!this.client) {
@@ -208,6 +303,23 @@ export class AnthropicService {
     }
 
     this.logger.debug(`Generating response with ${messages.length} messages in history`);
+
+    // Multi-block system prompt: stable prefix gets cache_control so
+    // the Anthropic API caches it for 5 minutes across subsequent
+    // iterations; dynamic suffix (current date/time) stays uncached so
+    // it's always fresh. Caveat: Haiku 4.5 needs ≥4096 cacheable tokens
+    // before the cache actually writes — see StructuredSystemPrompt docs.
+    const systemBlocks: Anthropic.TextBlockParam[] = [
+      {
+        type: 'text',
+        text: systemPrompt.cacheable,
+        cache_control: { type: 'ephemeral' },
+      },
+      {
+        type: 'text',
+        text: systemPrompt.dynamic,
+      },
+    ];
 
     const anthropicMessages: Anthropic.MessageParam[] = messages.map((m) => ({
       role: m.role,
@@ -217,62 +329,325 @@ export class AnthropicService {
     const tools = options?.tools;
     const onToolCall = options?.onToolCall;
 
-    let iterations = 0;
+    // Log accumulator — finalized in a try/finally so both success and
+    // error paths emit an entry. A single AI turn may involve multiple
+    // model calls (one per tool-use iteration), all captured here.
+    const requestId = randomUUID();
+    const startedAt = Date.now();
+    const logIterations: AiLogIteration[] = [];
+    let finalText: string | null = null;
+    let loggedError: { message: string; stack?: string } | undefined;
 
-    while (iterations < MAX_TOOL_ITERATIONS) {
-      iterations++;
+    // Flatten structured prompt for the log: the admin page will likely
+    // want the full reconstructed text for debugging, not two separate
+    // blocks. Preserving this as a single string also keeps the AiLogEntry
+    // shape stable if we ever reshape the block layout again.
+    const flatSystemPrompt = `${systemPrompt.cacheable}\n\n${systemPrompt.dynamic}`;
 
-      const response = await this.client.messages.create({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1024,
-        system: systemPrompt,
-        messages: anthropicMessages,
-        ...(tools && tools.length > 0 ? { tools } : {}),
+    const emitLog = () => {
+      this.aiLogger.log({
+        ts: new Date(startedAt).toISOString(),
+        requestId,
+        durationMs: Date.now() - startedAt,
+        model: this.model,
+        source: options?.logContext?.source,
+        salonId: options?.logContext?.salonId,
+        conversationId: options?.logContext?.conversationId,
+        systemPrompt: flatSystemPrompt,
+        inputMessages: messages.map((m) => ({ role: m.role, content: m.content })),
+        iterations: logIterations,
+        finalText,
+        ...(loggedError ? { error: loggedError } : {}),
       });
+    };
 
-      if (response.stop_reason === 'tool_use' && onToolCall) {
-        const toolUseBlock = response.content.find(
-          (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
-        );
+    try {
+      let iterations = 0;
 
-        if (!toolUseBlock) {
-          throw new Error('stop_reason is tool_use but no tool_use block found');
+      while (iterations < MAX_TOOL_ITERATIONS) {
+        iterations++;
+
+        const llmCallStartedAt = Date.now();
+        const response = await this.client.messages.create({
+          model: this.model,
+          max_tokens: 1024,
+          system: systemBlocks,
+          messages: anthropicMessages,
+          ...(tools && tools.length > 0 ? { tools } : {}),
+        });
+        const llmCallMs = Date.now() - llmCallStartedAt;
+
+        // Anthropic API returns cache hit/miss counters in usage when
+        // cache_control is used. They're optional on the SDK type
+        // because older API responses don't include them.
+        const rawUsage = response.usage as Anthropic.Usage & {
+          cache_creation_input_tokens?: number | null;
+          cache_read_input_tokens?: number | null;
+        };
+        const usage = {
+          inputTokens: rawUsage.input_tokens,
+          outputTokens: rawUsage.output_tokens,
+          ...(typeof rawUsage.cache_creation_input_tokens === 'number'
+            ? { cacheCreationTokens: rawUsage.cache_creation_input_tokens }
+            : {}),
+          ...(typeof rawUsage.cache_read_input_tokens === 'number'
+            ? { cacheReadTokens: rawUsage.cache_read_input_tokens }
+            : {}),
+        };
+
+        if (response.stop_reason === 'tool_use' && onToolCall) {
+          const toolUseBlock = response.content.find(
+            (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
+          );
+
+          if (!toolUseBlock) {
+            throw new Error('stop_reason is tool_use but no tool_use block found');
+          }
+
+          this.logger.debug(`Tool call: ${toolUseBlock.name}`);
+
+          const toolCallStartedAt = Date.now();
+          const toolResult = await onToolCall(
+            toolUseBlock.name,
+            toolUseBlock.input as Record<string, unknown>,
+          );
+          const toolCallMs = Date.now() - toolCallStartedAt;
+
+          logIterations.push({
+            stopReason: 'tool_use',
+            llmCallMs,
+            toolCallMs,
+            usage,
+            toolCall: {
+              name: toolUseBlock.name,
+              input: toolUseBlock.input,
+              result: toolResult,
+            },
+          });
+
+          // Append assistant turn (with tool_use) and the tool result turn
+          anthropicMessages.push({ role: 'assistant', content: response.content });
+          anthropicMessages.push({
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: toolUseBlock.id,
+                content: toolResult,
+              },
+            ],
+          });
+
+          continue;
         }
 
-        this.logger.debug(`Tool call: ${toolUseBlock.name}`);
-
-        const toolResult = await onToolCall(
-          toolUseBlock.name,
-          toolUseBlock.input as Record<string, unknown>,
+        // end_turn or no tools — extract and return text.
+        // Claude may return no text after a tool call like request_handoff
+        // when the prompt says "don't send a holding message yourself".
+        const textBlock = response.content.find(
+          (block): block is Anthropic.TextBlock => block.type === 'text',
         );
+        const text = textBlock?.text ?? '';
 
-        // Append assistant turn (with tool_use) and the tool result turn
-        anthropicMessages.push({ role: 'assistant', content: response.content });
-        anthropicMessages.push({
-          role: 'user',
-          content: [
-            {
-              type: 'tool_result',
-              tool_use_id: toolUseBlock.id,
-              content: toolResult,
-            },
-          ],
+        logIterations.push({
+          stopReason: response.stop_reason ?? 'end_turn',
+          llmCallMs,
+          usage,
+          text,
         });
-
-        continue;
+        finalText = text;
+        return text;
       }
 
-      // end_turn or no tools — extract and return text
-      const textBlock = response.content.find(
-        (block): block is Anthropic.TextBlock => block.type === 'text',
-      );
-      if (!textBlock) {
-        throw new Error('No text content in Anthropic response');
-      }
+      throw new Error(`Tool-use loop exceeded max iterations (${MAX_TOOL_ITERATIONS})`);
+    } catch (err) {
+      loggedError = {
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      };
+      throw err;
+    } finally {
+      emitLog();
+    }
+  }
 
-      return textBlock.text;
+  /**
+   * Streaming variant of {@link generateResponse}. Uses the Anthropic SDK's
+   * `messages.stream()` so text deltas are emitted as they arrive via the
+   * `onTextDelta` callback. The tool-use loop is identical — each iteration
+   * streams its output. Used by the Playground SSE endpoint; the Instagram
+   * webhook handler continues to use the non-streaming `generateResponse`.
+   */
+  async generateResponseStream(
+    systemPrompt: StructuredSystemPrompt,
+    messages: ConversationMessage[],
+    options: {
+      tools?: Anthropic.Tool[];
+      onToolCall?: (name: string, input: Record<string, unknown>) => Promise<string>;
+      onTextDelta: (text: string) => void;
+      logContext?: {
+        salonId?: string;
+        conversationId?: string;
+        source?: string;
+      };
+    },
+  ): Promise<string> {
+    if (!this.client) {
+      throw new Error('Anthropic client not configured');
     }
 
-    throw new Error(`Tool-use loop exceeded max iterations (${MAX_TOOL_ITERATIONS})`);
+    this.logger.debug(`Generating streaming response with ${messages.length} messages in history`);
+
+    const systemBlocks: Anthropic.TextBlockParam[] = [
+      {
+        type: 'text',
+        text: systemPrompt.cacheable,
+        cache_control: { type: 'ephemeral' },
+      },
+      {
+        type: 'text',
+        text: systemPrompt.dynamic,
+      },
+    ];
+
+    const anthropicMessages: Anthropic.MessageParam[] = messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    const tools = options?.tools;
+    const onToolCall = options?.onToolCall;
+
+    const requestId = randomUUID();
+    const startedAt = Date.now();
+    const logIterations: AiLogIteration[] = [];
+    let finalText: string | null = null;
+    let loggedError: { message: string; stack?: string } | undefined;
+
+    const flatSystemPrompt = `${systemPrompt.cacheable}\n\n${systemPrompt.dynamic}`;
+
+    const emitLog = () => {
+      this.aiLogger.log({
+        ts: new Date(startedAt).toISOString(),
+        requestId,
+        durationMs: Date.now() - startedAt,
+        model: this.model,
+        source: options?.logContext?.source,
+        salonId: options?.logContext?.salonId,
+        conversationId: options?.logContext?.conversationId,
+        systemPrompt: flatSystemPrompt,
+        inputMessages: messages.map((m) => ({ role: m.role, content: m.content })),
+        iterations: logIterations,
+        finalText,
+        ...(loggedError ? { error: loggedError } : {}),
+      });
+    };
+
+    try {
+      let iterations = 0;
+
+      while (iterations < MAX_TOOL_ITERATIONS) {
+        iterations++;
+
+        const llmCallStartedAt = Date.now();
+        const stream = this.client.messages.stream({
+          model: this.model,
+          max_tokens: 1024,
+          system: systemBlocks,
+          messages: anthropicMessages,
+          ...(tools && tools.length > 0 ? { tools } : {}),
+        });
+        stream.on('text', (text) => options.onTextDelta(text));
+        const response = await stream.finalMessage();
+        const llmCallMs = Date.now() - llmCallStartedAt;
+
+        const rawUsage = response.usage as Anthropic.Usage & {
+          cache_creation_input_tokens?: number | null;
+          cache_read_input_tokens?: number | null;
+        };
+        const usage = {
+          inputTokens: rawUsage.input_tokens,
+          outputTokens: rawUsage.output_tokens,
+          ...(typeof rawUsage.cache_creation_input_tokens === 'number'
+            ? { cacheCreationTokens: rawUsage.cache_creation_input_tokens }
+            : {}),
+          ...(typeof rawUsage.cache_read_input_tokens === 'number'
+            ? { cacheReadTokens: rawUsage.cache_read_input_tokens }
+            : {}),
+        };
+
+        if (response.stop_reason === 'tool_use' && onToolCall) {
+          const toolUseBlock = response.content.find(
+            (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
+          );
+
+          if (!toolUseBlock) {
+            throw new Error('stop_reason is tool_use but no tool_use block found');
+          }
+
+          this.logger.debug(`Tool call: ${toolUseBlock.name}`);
+
+          const toolCallStartedAt = Date.now();
+          const toolResult = await onToolCall(
+            toolUseBlock.name,
+            toolUseBlock.input as Record<string, unknown>,
+          );
+          const toolCallMs = Date.now() - toolCallStartedAt;
+
+          logIterations.push({
+            stopReason: 'tool_use',
+            llmCallMs,
+            toolCallMs,
+            usage,
+            toolCall: {
+              name: toolUseBlock.name,
+              input: toolUseBlock.input,
+              result: toolResult,
+            },
+          });
+
+          anthropicMessages.push({ role: 'assistant', content: response.content });
+          anthropicMessages.push({
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: toolUseBlock.id,
+                content: toolResult,
+              },
+            ],
+          });
+
+          continue;
+        }
+
+        // end_turn or no tools — extract and return text.
+        // Claude may return no text after a tool call like request_handoff
+        // when the prompt says "don't send a holding message yourself".
+        const textBlock = response.content.find(
+          (block): block is Anthropic.TextBlock => block.type === 'text',
+        );
+        const text = textBlock?.text ?? '';
+
+        logIterations.push({
+          stopReason: response.stop_reason ?? 'end_turn',
+          llmCallMs,
+          usage,
+          text,
+        });
+        finalText = text;
+        return text;
+      }
+
+      throw new Error(`Tool-use loop exceeded max iterations (${MAX_TOOL_ITERATIONS})`);
+    } catch (err) {
+      loggedError = {
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      };
+      throw err;
+    } finally {
+      emitLog();
+    }
   }
 }

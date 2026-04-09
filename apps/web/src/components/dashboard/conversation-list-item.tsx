@@ -80,6 +80,15 @@ export function ConversationListItem({ conversation }: ConversationListItemProps
               Human
             </span>
           )}
+          {conversation.isSandbox && (
+            <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-accent/70">
+              <span
+                aria-hidden="true"
+                className="block h-[6px] w-[6px] rounded-full bg-accent/40"
+              />
+              Sandbox
+            </span>
+          )}
         </div>
 
         {/* Last message preview */}

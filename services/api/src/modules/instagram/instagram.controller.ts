@@ -218,9 +218,14 @@ export class InstagramController {
               content: event.message!.text!,
               externalMessageId: event.message!.mid,
             });
-            // Skip sending DM if handoff was triggered or conversation is already in HANDOFF
-            // (the holding message is sent by triggerHandoff; staff handles replies in HANDOFF mode)
-            if (result.assistantContent !== null) {
+            // Skip sending the AI reply if handoff was triggered — the
+            // holding DM ("A team member will be with you shortly…") is
+            // already sent by triggerHandoff, and staff handles any
+            // follow-up in HANDOFF mode. We now always save the AI's
+            // closing text to the conversation thread, so assistantContent
+            // is populated on handoff too; the handedOff flag is the
+            // authoritative "skip outbound delivery" signal.
+            if (!result.handedOff && result.assistantContent !== null) {
               await this.instagramService.sendMessage(
                 connection.salon.id,
                 event.sender!.id,

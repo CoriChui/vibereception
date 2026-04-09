@@ -52,6 +52,9 @@ export class CustomersController {
 
     const where = {
       salonId: salon.id,
+      // Sandbox customers ARE included so salon owners see test customers
+      // created during Playground sessions. Each row carries isSandbox for
+      // optional visual marking on the frontend.
       ...(trimmedSearch
         ? {
             OR: [
@@ -83,6 +86,7 @@ export class CustomersController {
       email: c.email,
       instagramId: c.instagramId,
       provider: c.provider,
+      isSandbox: c.isSandbox,
       bookingCount: c._count.bookings,
       firstSeenAt: c.firstSeenAt,
       lastSeenAt: c.lastSeenAt,

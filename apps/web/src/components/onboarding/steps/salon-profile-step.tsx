@@ -2,23 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
 import { salonApi, ApiClientError } from '@/lib/api-client';
-import { useOnboarding } from '@/lib/hooks/use-onboarding';
 import {
   SalonProfileForm,
   type SalonProfileFormValues,
 } from '@/components/salon/salon-profile-form';
-import { type BusinessHours } from './business-hours-editor';
 
 // ── Component props ──────────────────────────────────────────────────────────
 interface SalonProfileStepProps {
   onNext: () => void;
-  onBack: () => void;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function SalonProfileStep({ onNext, onBack: _onBack }: SalonProfileStepProps) {
+export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
   const queryClient = useQueryClient();
-  const { markCompleted, setSalonId, salonId } = useOnboarding();
 
   // ── Fetch existing salon ────────────────────────────────────────────────
   const {
@@ -38,8 +34,10 @@ export function SalonProfileStep({ onNext, onBack: _onBack }: SalonProfileStepPr
   // ── Mutations ───────────────────────────────────────────────────────────
   const createMutation = useMutation({
     mutationFn: salonApi.createSalon,
-    onSuccess: (salon) => {
-      setSalonId(salon.id);
+    onSuccess: () => {
+      // The salonId used by downstream steps is derived from the
+      // ['salon', 'me'] query — invalidating it is enough for the
+      // onboarding page to pick up the newly created salon.
       void queryClient.invalidateQueries({ queryKey: ['salon', 'me'] });
     },
   });
@@ -57,24 +55,26 @@ export function SalonProfileStep({ onNext, onBack: _onBack }: SalonProfileStepPr
 
   // ── Submit ──────────────────────────────────────────────────────────────
   async function handleSubmit(values: SalonProfileFormValues) {
+    // Business hours are intentionally NOT set here. They're configured
+    // later in the Booking step when the user picks "Built-in scheduler"
+    // (or pulled from an external provider on OAuth connect). See
+    // booking-provider-step.tsx for the inline hours editor.
     const payload = {
       name: values.name,
       description: values.description || undefined,
       phone: values.phone || undefined,
       address: values.address || undefined,
       timezone: values.timezone,
-      businessHours: values.businessHours,
     };
 
-    const currentId = existingSalon?.id ?? salonId;
-
-    if (currentId && !isSalonMissing) {
-      await updateMutation.mutateAsync({ id: currentId, body: payload });
+    if (existingSalon?.id && !isSalonMissing) {
+      await updateMutation.mutateAsync({ id: existingSalon.id, body: payload });
     } else {
       await createMutation.mutateAsync(payload);
     }
 
-    markCompleted(0);
+    // Parent's onNext is `advance()` which marks step 0 complete AND
+    // bumps to step 1 in a single onboarding PUT.
     onNext();
   }
 
@@ -86,7 +86,6 @@ export function SalonProfileStep({ onNext, onBack: _onBack }: SalonProfileStepPr
         phone: existingSalon.phone ?? '',
         address: existingSalon.address ?? '',
         timezone: existingSalon.timezone ?? 'America/New_York',
-        businessHours: (existingSalon.businessHours as BusinessHours | null) ?? undefined,
       }
     : undefined;
 

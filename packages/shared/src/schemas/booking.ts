@@ -84,6 +84,10 @@ export const BookingSchema = z.object({
   createdVia: BookingCreatedViaSchema,
   notes: z.string().nullable(),
   conversationId: z.string().uuid().nullable(),
+  // Playground-created bookings carry isSandbox=true and render with a
+  // SANDBOX badge in the calendar. They do NOT participate in slot
+  // availability checks (see BuiltInBookingProvider.listAvailability).
+  isSandbox: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -104,6 +108,11 @@ export const CustomerSchema = z.object({
   dedupeKey: z.string().nullable(),
   // Rich attributes for the future customer-analysis feature (REQ-039..046)
   attributes: z.record(z.string(), z.unknown()).nullable(),
+  // Playground-created customers carry isSandbox=true. They appear in the
+  // customers list alongside real customers but render with a SANDBOX badge.
+  // Dedup between sandbox and real customers stays scoped so the two
+  // universes never merge into a hybrid row.
+  isSandbox: z.boolean().default(false),
   firstSeenAt: z.string(),
   lastSeenAt: z.string(),
   createdAt: z.string(),

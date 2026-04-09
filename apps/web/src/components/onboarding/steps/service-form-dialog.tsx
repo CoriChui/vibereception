@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   EditorialSheet,
   EditorialSheetContent,
@@ -17,8 +17,20 @@ import {
   EditorialCancelButton,
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
-import { salonApi } from '@/lib/api-client';
+import { bookingApi, salonApi } from '@/lib/api-client';
 import type { SalonService } from '@receptionist/shared';
+
+/**
+ * Providers with a native service catalog. Salons on these providers get
+ * a hint banner explaining that manually-added services won't be bookable
+ * via the external calendar system (they'll route to human handoff at
+ * book time) — the intended path is to create the service in the
+ * provider first, then use "Import from <provider>" instead.
+ */
+const CATALOG_PROVIDER_LABELS: Record<string, string> = {
+  CALENDLY: 'Calendly',
+  SQUARE: 'Square',
+};
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120] as const;
 
@@ -27,8 +39,8 @@ const serviceFormSchema = z.object({
   description: z.string().max(500, 'Description must be 500 characters or fewer').optional(),
   price: z
     .string()
-    .min(1, 'Price is required')
-    .regex(/^\d+(\.\d{1,2})?$/, 'Price must be a positive number (e.g. 25 or 25.00)'),
+    .transform((v) => (v.trim() === '' ? '0' : v.trim()))
+    .pipe(z.string().regex(/^\d+(\.\d{1,2})?$/, 'Price must be a number (e.g. 0, 25, or 25.00)')),
   durationMinutes: z.number().int().positive(),
 });
 
@@ -48,7 +60,23 @@ export function ServiceFormDialog({
   service,
 }: ServiceFormDialogProps) {
   const isEditing = !!service;
+  const isImported = !!service?.provider;
   const queryClient = useQueryClient();
+
+  // Only shown on create (not edit) and only when the active provider
+  // has a native catalog — hidden for Google/Apple/Fresha/Built-in
+  // where manual services are the only path and the hint would be
+  // noise. Using `enabled: open` so we don't fetch until the user
+  // actually opens the dialog.
+  const { data: bookingStatus } = useQuery({
+    queryKey: ['booking-status'],
+    queryFn: () => bookingApi.getStatus(),
+    enabled: open && !isEditing,
+  });
+  const catalogProviderLabel =
+    !isEditing && bookingStatus?.activeProvider
+      ? CATALOG_PROVIDER_LABELS[bookingStatus.activeProvider]
+      : null;
 
   const {
     register,
@@ -140,13 +168,36 @@ export function ServiceFormDialog({
       >
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-1 flex-col">
           <EditorialSheetBody>
+            {catalogProviderLabel && (
+              <div className="border-l-2 border-accent/40 bg-accent/[0.03] px-4 py-3">
+                <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent">
+                  Heads-up
+                </p>
+                <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+                  Services added manually here won&apos;t be bookable through {catalogProviderLabel}{' '}
+                  and will route to human handoff when a customer tries to book them. To make a
+                  service bookable, create it in {catalogProviderLabel} first, then use the{' '}
+                  <span className="text-foreground">Import from {catalogProviderLabel}</span> button
+                  on the Services tab. Manual entries are fine for services you only want the AI to
+                  mention (free consultations, walk-ins, etc.).
+                </p>
+              </div>
+            )}
+
             <EditorialField label="Name" htmlFor="service-name" error={errors.name?.message}>
               <EditorialInput
                 id="service-name"
                 placeholder="Haircut & blowdry"
-                autoFocus
+                autoFocus={!isImported}
+                disabled={isImported}
                 {...register('name')}
               />
+              {isImported && (
+                <p className="mt-1 text-[10px] text-muted-foreground/60">
+                  Imported from {CATALOG_PROVIDER_LABELS[service!.provider!] ?? service!.provider} —
+                  rename it there and re-import.
+                </p>
+              )}
             </EditorialField>
 
             <EditorialField
@@ -175,14 +226,23 @@ export function ServiceFormDialog({
             </EditorialField>
 
             <EditorialField label="Duration" error={errors.durationMinutes?.message}>
-              <EditorialDurationPicker
-                value={durationValue}
-                onChange={(val) => setValue('durationMinutes', val, { shouldValidate: true })}
-                presets={DURATION_OPTIONS}
-                min={5}
-                max={480}
-                step={5}
-              />
+              {isImported ? (
+                <p
+                  className="font-display text-[15px] font-light italic text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  {durationValue} minutes
+                </p>
+              ) : (
+                <EditorialDurationPicker
+                  value={durationValue}
+                  onChange={(val) => setValue('durationMinutes', val, { shouldValidate: true })}
+                  presets={DURATION_OPTIONS}
+                  min={5}
+                  max={480}
+                  step={5}
+                />
+              )}
             </EditorialField>
           </EditorialSheetBody>
 

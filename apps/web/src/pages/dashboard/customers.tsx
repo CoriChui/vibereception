@@ -148,7 +148,25 @@ function CustomerRow({ customer }: { customer: CustomerListItem }) {
   return (
     <div className="flex items-center justify-between gap-6 py-5">
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-[14px] font-medium text-foreground truncate">{displayName}</p>
+        <div className="flex items-center gap-3">
+          <p
+            className={cn(
+              'text-[14px] font-medium truncate',
+              customer.isSandbox ? 'italic text-muted-foreground' : 'text-foreground',
+            )}
+          >
+            {displayName}
+          </p>
+          {customer.isSandbox && (
+            <span className="inline-flex items-center gap-2 text-[9px] font-medium uppercase tracking-[0.22em] text-accent/70">
+              <span
+                aria-hidden="true"
+                className="block h-[6px] w-[6px] rounded-full bg-accent/40"
+              />
+              Sandbox
+            </span>
+          )}
+        </div>
         {contactBits.length > 0 && (
           <p className="text-[12px] text-muted-foreground truncate">{contactBits.join(' · ')}</p>
         )}

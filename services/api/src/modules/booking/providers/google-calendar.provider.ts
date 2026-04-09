@@ -157,7 +157,7 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     return `${GOOGLE_OAUTH_AUTHORIZE}?${params.toString()}`;
   }
 
-  async handleCallback(code: string, state: string): Promise<void> {
+  async handleCallback(code: string, state: string): Promise<string> {
     const clientId = this.config.get('googleCalendar.clientId', { infer: true });
     const clientSecret = this.config.get('googleCalendar.clientSecret', { infer: true });
     const redirectUri = this.config.get('googleCalendar.redirectUri', { infer: true });
@@ -231,11 +231,6 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       },
     });
 
-    await this.prisma.salon.update({
-      where: { id: salonId },
-      data: { activeBookingProvider: 'GOOGLE_CALENDAR' },
-    });
-
     // Fire-and-forget historical import — runs synchronously here for the
     // MVP. For larger calendars we'd push this to ImportJobRunner with a
     // GOOGLE_CALENDAR_API source; for now we cap at 12 months and let it
@@ -246,6 +241,8 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     } catch (err) {
       this.logger.warn(`Historical import failed for salon ${salonId}: ${(err as Error).message}`);
     }
+
+    return salonId;
   }
 
   async disconnect(salonId: string): Promise<void> {
@@ -349,6 +346,9 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       customerPhone: b.customer?.phone ?? null,
       customerEmail: b.customer?.email ?? null,
       notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
     }));
   }
 

@@ -17,11 +17,6 @@ import {
   EditorialSubmitButton,
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
-import {
-  BusinessHoursEditor,
-  DEFAULT_BUSINESS_HOURS,
-  type BusinessHours,
-} from '@/components/onboarding/steps/business-hours-editor';
 
 // ── Timezones ───────────────────────────────────────────────────────────────
 const US_TIMEZONES = [
@@ -35,13 +30,19 @@ const US_TIMEZONES = [
 ] as const;
 
 // ── Form schema ──────────────────────────────────────────────────────────────
+//
+// Business hours are NOT part of the Salon Profile form anymore. They're
+// configured on the Booking step when the user picks "Built-in scheduler"
+// (the only case where we own availability) or pulled from the external
+// provider on OAuth connect. See onboarding/steps/booking-provider-step.tsx
+// for the inline hours editor and meta-app-review-plan.md for the
+// source-of-truth design.
 export const salonProfileFormSchema = z.object({
   name: z.string().min(1, 'Salon name is required').max(100),
   description: z.string().max(500).optional(),
   phone: z.string().max(20).optional(),
   address: z.string().max(500).optional(),
   timezone: z.string().min(1, 'Timezone is required'),
-  businessHours: z.custom<BusinessHours>(),
 });
 
 export type SalonProfileFormValues = z.infer<typeof salonProfileFormSchema>;
@@ -82,7 +83,6 @@ export function SalonProfileForm({
       phone: '',
       address: '',
       timezone: 'America/New_York',
-      businessHours: DEFAULT_BUSINESS_HOURS,
       ...defaultValues,
     },
   });
@@ -96,7 +96,6 @@ export function SalonProfileForm({
         phone: '',
         address: '',
         timezone: 'America/New_York',
-        businessHours: DEFAULT_BUSINESS_HOURS,
         ...defaultValues,
       });
     }
@@ -179,16 +178,6 @@ export function SalonProfileForm({
                 ))}
               </SelectContent>
             </Select>
-          )}
-        />
-      </EditorialField>
-
-      <EditorialField label="Business hours">
-        <Controller
-          control={control}
-          name="businessHours"
-          render={({ field }) => (
-            <BusinessHoursEditor value={field.value} onChange={field.onChange} />
           )}
         />
       </EditorialField>

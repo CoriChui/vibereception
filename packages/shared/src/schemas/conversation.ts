@@ -50,6 +50,10 @@ export const ConversationSchema = z.object({
   channel: z.enum(['INSTAGRAM']),
   status: z.enum(['ACTIVE', 'HANDOFF', 'CLOSED']),
   assignedTo: z.enum(['AI', 'HUMAN']),
+  // Playground-created conversations carry isSandbox=true. They appear in
+  // the regular conversations list alongside real threads but render with
+  // a SANDBOX badge so salon owners can tell them apart.
+  isSandbox: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string(),
   messages: z.array(MessageSchema).optional(),

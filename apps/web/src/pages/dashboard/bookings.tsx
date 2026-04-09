@@ -1,22 +1,67 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
-import { bookingApi, type BookingRecord } from '@/lib/api-client';
+import {
+  EditorialSheet,
+  EditorialSheetBody,
+  EditorialSheetContent,
+} from '@/components/ui/editorial-sheet';
+import {
+  bookingApi,
+  type BookingCreatedVia,
+  type BookingRecord,
+  type BookingStatus,
+} from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
 /*
  * Bookings calendar page — basic month view per HANDOFF.md pragmatic
  * shortcut. Drag-to-reschedule and week view are deferred. Clicking a
- * booking slides out a detail panel.
+ * booking slides out a detail panel (EditorialSheet). Clicking "+ X more"
+ * on a dense day opens a day list variant of the same sheet.
  */
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+const STATUS_LABELS: Record<BookingStatus, string> = {
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+  NO_SHOW: 'No show',
+};
+
+// Dot color per booking status — matches the editorial system used on
+// the BookingProviderPanel and InstagramConnection cards. Confirmed gets
+// the accent halo; terminal/negative statuses use a quieter treatment.
+const STATUS_DOT_CLASSES: Record<BookingStatus, string> = {
+  PENDING: 'border border-muted-foreground/40',
+  CONFIRMED: 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
+  CANCELLED: 'bg-destructive/60',
+  COMPLETED: 'bg-muted-foreground/50',
+  NO_SHOW: 'bg-destructive/40',
+};
+
+const CREATED_VIA_LABELS: Record<BookingCreatedVia, string> = {
+  AI_BOT: 'Booked by AI',
+  MANUAL: 'Entered manually',
+  PROVIDER_SYNC: 'Synced from provider',
+  IMPORTED: 'Historical import',
+};
+
+// Discriminated-union state for the slide-out sheet — single booking or
+// a day-level list (when a dense day is clicked on "+ X more"). null
+// closes the sheet.
+type DetailView =
+  | { kind: 'single'; booking: BookingRecord }
+  | { kind: 'day'; date: Date; bookings: BookingRecord[] }
+  | null;
+
 export default function BookingsPage() {
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
-  const [selected, setSelected] = useState<BookingRecord | null>(null);
+  const [detail, setDetail] = useState<DetailView>(null);
 
   const { startOfGrid, endOfGrid, days } = useMemo(() => buildMonthGrid(cursor), [cursor]);
 
@@ -41,6 +86,7 @@ export default function BookingsPage() {
 
   const monthLabel = cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const description = `${bookings.length.toLocaleString()} booking${bookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
+  const hasBookings = bookings.length > 0;
 
   return (
     <div className="p-10 space-y-10 max-w-5xl">
@@ -94,7 +140,28 @@ export default function BookingsPage() {
         </div>
       )}
 
-      {!isLoading && !isError && (
+      {/* Empty-state — replaces the grid entirely when the month has
+          zero bookings. Editorial negative space reads stronger than
+          "empty grid with floating text." The month nav above still
+          shows which month we're on, so spatial context is preserved
+          and the user can paginate with the chevrons. */}
+      {!isLoading && !isError && !hasBookings && (
+        <div className="flex min-h-[360px] flex-col items-center justify-center border border-dashed border-border/60 px-8 py-20 text-center">
+          <p
+            className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            No bookings this month.
+          </p>
+          <div className="mt-6 h-px w-12 bg-accent/40" />
+          <p className="mt-6 max-w-[340px] text-[12px] leading-relaxed text-muted-foreground/70">
+            New bookings will appear here automatically as customers book through the AI or sync in
+            from your connected calendar.
+          </p>
+        </div>
+      )}
+
+      {!isLoading && !isError && hasBookings && (
         <div>
           <div className="grid grid-cols-7 border-b border-border">
             {WEEKDAY_LABELS.map((label) => (
@@ -111,6 +178,8 @@ export default function BookingsPage() {
               const inMonth = day.getMonth() === cursor.getMonth();
               const isToday = ymd(day) === ymd(new Date());
               const list = bookingsByDay.get(ymd(day)) ?? [];
+              const visibleBookings = list.slice(0, 3);
+              const hiddenCount = list.length - visibleBookings.length;
               return (
                 <div
                   key={day.toISOString()}
@@ -119,7 +188,7 @@ export default function BookingsPage() {
                     inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
                   )}
                 >
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="mb-1 flex items-center justify-between">
                     <span
                       className={cn(
                         'text-[11px] tabular-nums',
@@ -137,24 +206,21 @@ export default function BookingsPage() {
                     )}
                   </div>
                   <div className="space-y-1">
-                    {list.slice(0, 3).map((b) => (
-                      <button
+                    {visibleBookings.map((b) => (
+                      <BookingCell
                         key={b.id}
-                        type="button"
-                        onClick={() => setSelected(b)}
-                        className="w-full truncate text-left text-[10px] text-foreground transition-colors hover:text-accent"
-                        title={b.serviceName}
-                      >
-                        <span className="text-muted-foreground">
-                          {formatTimeShort(new Date(b.startTime))}
-                        </span>{' '}
-                        {b.serviceName}
-                      </button>
+                        booking={b}
+                        onClick={() => setDetail({ kind: 'single', booking: b })}
+                      />
                     ))}
-                    {list.length > 3 && (
-                      <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                        +{list.length - 3} more
-                      </p>
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDetail({ kind: 'day', date: day, bookings: list })}
+                        className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        + {hiddenCount} more
+                      </button>
                     )}
                   </div>
                 </div>
@@ -164,60 +230,206 @@ export default function BookingsPage() {
         </div>
       )}
 
-      {/* Detail slide-out */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="fixed right-0 top-0 h-full w-full max-w-md overflow-y-auto border-l border-border bg-background p-10 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <p
-                  className="font-display text-[28px] font-light italic leading-tight text-foreground"
-                  style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
-                >
-                  {selected.serviceName}
-                </p>
-                <div className="mt-2 h-px w-12 bg-accent" />
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="text-muted-foreground transition-colors hover:text-foreground"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" strokeWidth={1.5} />
-              </button>
-            </div>
-
-            <div className="mt-10 space-y-6">
-              <DetailRow
-                label="When"
-                value={`${formatDateLong(new Date(selected.startTime))} · ${formatTimeShort(new Date(selected.startTime))}–${formatTimeShort(new Date(selected.endTime))}`}
-              />
-              <DetailRow label="Duration" value={`${selected.durationMinutes} min`} />
-              <DetailRow label="Status" value={selected.status} />
-              {selected.customerName && (
-                <DetailRow label="Customer" value={selected.customerName} />
-              )}
-              {selected.customerPhone && (
-                <DetailRow label="Phone" value={selected.customerPhone} />
-              )}
-              {selected.customerEmail && (
-                <DetailRow label="Email" value={selected.customerEmail} />
-              )}
-              {selected.notes && <DetailRow label="Notes" value={selected.notes} multiline />}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Detail slide-out — editorial sheet variant */}
+      <EditorialSheet
+        open={detail !== null}
+        onOpenChange={(open) => {
+          if (!open) setDetail(null);
+        }}
+      >
+        {detail?.kind === 'single' && (
+          <SingleBookingSheet
+            booking={detail.booking}
+            onSelectRelated={(b) => setDetail({ kind: 'single', booking: b })}
+          />
+        )}
+        {detail?.kind === 'day' && (
+          <DayListSheet
+            date={detail.date}
+            bookings={detail.bookings}
+            onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
+          />
+        )}
+      </EditorialSheet>
     </div>
   );
 }
+
+// ── Calendar cell ──────────────────────────────────────────────────
+
+function BookingCell({ booking, onClick }: { booking: BookingRecord; onClick: () => void }) {
+  const time = formatTimeShort(new Date(booking.startTime));
+  const isAiBooked = booking.createdVia === 'AI_BOT';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'group flex w-full items-baseline gap-1.5 truncate text-left text-[10px] transition-colors hover:text-accent',
+        booking.isSandbox ? 'italic text-muted-foreground/70' : 'text-foreground',
+      )}
+      title={
+        booking.isSandbox
+          ? `[Sandbox] ${booking.serviceName} at ${time}`
+          : `${booking.serviceName} at ${time}`
+      }
+    >
+      {isAiBooked && !booking.isSandbox && (
+        <span
+          aria-hidden="true"
+          className="inline-block h-[4px] w-[4px] shrink-0 rounded-full bg-accent"
+          title="Booked by AI"
+        />
+      )}
+      <span className="truncate font-medium">{booking.serviceName}</span>
+      <span className="shrink-0 text-muted-foreground tabular-nums">{time}</span>
+    </button>
+  );
+}
+
+// ── Sheet variant: single booking detail ───────────────────────────
+
+function SingleBookingSheet({
+  booking,
+  onSelectRelated: _onSelectRelated,
+}: {
+  booking: BookingRecord;
+  onSelectRelated: (b: BookingRecord) => void;
+}) {
+  return (
+    <EditorialSheetContent
+      title={booking.serviceName}
+      subtitle={`${formatDateLong(new Date(booking.startTime))} · ${formatTimeShort(new Date(booking.startTime))}–${formatTimeShort(new Date(booking.endTime))}`}
+    >
+      <EditorialSheetBody>
+        {booking.isSandbox && (
+          <div className="border-l-2 border-accent/40 bg-accent/[0.03] px-4 py-3">
+            <p className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em] text-accent">
+              <Sparkles className="h-3 w-3" strokeWidth={1.5} />
+              Sandbox booking
+            </p>
+            <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+              Created via the Playground — excluded from real metrics, calendar stats, and customer
+              records.
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-6">
+          <DetailRow label="Duration" value={`${booking.durationMinutes} min`} />
+
+          <DetailRow
+            label="Status"
+            value={
+              <span className="flex items-center gap-2.5">
+                <span
+                  className={cn('h-[7px] w-[7px] rounded-full', STATUS_DOT_CLASSES[booking.status])}
+                />
+                {STATUS_LABELS[booking.status]}
+              </span>
+            }
+          />
+
+          <DetailRow label="Source" value={CREATED_VIA_LABELS[booking.createdVia]} />
+
+          {booking.provider && (
+            <DetailRow label="Provider" value={formatProvider(booking.provider)} />
+          )}
+
+          {booking.customerName && <DetailRow label="Customer" value={booking.customerName} />}
+          {booking.customerPhone && <DetailRow label="Phone" value={booking.customerPhone} />}
+          {booking.customerEmail && <DetailRow label="Email" value={booking.customerEmail} />}
+          {booking.notes && <DetailRow label="Notes" value={booking.notes} multiline />}
+        </div>
+      </EditorialSheetBody>
+    </EditorialSheetContent>
+  );
+}
+
+// ── Sheet variant: day list (all bookings for a clicked day) ───────
+
+function DayListSheet({
+  date,
+  bookings,
+  onSelectBooking,
+}: {
+  date: Date;
+  bookings: BookingRecord[];
+  onSelectBooking: (b: BookingRecord) => void;
+}) {
+  return (
+    <EditorialSheetContent
+      title={formatDateLong(date)}
+      subtitle={`${bookings.length} booking${bookings.length !== 1 ? 's' : ''} on this day. Tap any row for the full details.`}
+    >
+      <EditorialSheetBody>
+        <ul className="divide-y divide-border/60 border-y border-border/60">
+          {bookings.map((b) => {
+            const time = formatTimeShort(new Date(b.startTime));
+            const endTime = formatTimeShort(new Date(b.endTime));
+            const isAiBooked = b.createdVia === 'AI_BOT';
+            return (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectBooking(b)}
+                  className={cn(
+                    'group flex w-full items-center justify-between gap-6 py-5 text-left transition-opacity hover:opacity-80',
+                    b.isSandbox && 'opacity-60',
+                  )}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      {isAiBooked && !b.isSandbox && (
+                        <span
+                          aria-hidden="true"
+                          className="h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
+                          title="Booked by AI"
+                        />
+                      )}
+                      <p
+                        className="font-display text-[18px] font-light leading-tight text-foreground"
+                        style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+                      >
+                        {b.serviceName}
+                      </p>
+                    </div>
+                    {b.customerName && (
+                      <p className="text-[12px] leading-relaxed text-muted-foreground">
+                        {b.customerName}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-3 pt-0.5 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
+                      <span className="tabular-nums">
+                        {time} – {endTime}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'h-[6px] w-[6px] rounded-full',
+                            STATUS_DOT_CLASSES[b.status],
+                          )}
+                        />
+                        {STATUS_LABELS[b.status]}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground"
+                    strokeWidth={1.5}
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </EditorialSheetBody>
+    </EditorialSheetContent>
+  );
+}
+
+// ── Detail row — now accepts ReactNode values (was string only) ────
 
 function DetailRow({
   label,
@@ -225,7 +437,7 @@ function DetailRow({
   multiline,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   multiline?: boolean;
 }) {
   return (
@@ -233,19 +445,25 @@ function DetailRow({
       <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
         {label}
       </p>
-      <p
-        className={cn(
-          'text-[14px] text-foreground',
-          multiline ? 'whitespace-pre-wrap' : 'truncate',
-        )}
-      >
+      <div className={cn('text-[14px] text-foreground', multiline ? 'whitespace-pre-wrap' : '')}>
         {value}
-      </p>
+      </div>
     </div>
   );
 }
 
-// ── Date helpers ────────────────────────────────────────────────────
+// ── Helpers ────────────────────────────────────────────────────────
+
+function formatProvider(provider: string): string {
+  const map: Record<string, string> = {
+    CALENDLY: 'Calendly',
+    GOOGLE_CALENDAR: 'Google Calendar',
+    SQUARE: 'Square',
+    APPLE_CALENDAR: 'Apple Calendar',
+    BUILT_IN: 'Built-in scheduler',
+  };
+  return map[provider] ?? provider;
+}
 
 function startOfMonth(d: Date): Date {
   const out = new Date(d);

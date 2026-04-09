@@ -1,165 +1,146 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import { OnboardingLayout } from '@/components/onboarding/onboarding-layout';
 import { ONBOARDING_STEPS } from '@/components/onboarding/onboarding-stepper';
 import { SalonProfileStep } from '@/components/onboarding/steps/salon-profile-step';
 import { ServicesStep } from '@/components/onboarding/steps/services-step';
-import { InstagramStep } from '@/components/onboarding/steps/instagram-step';
 import { BookingProviderStep } from '@/components/onboarding/steps/booking-provider-step';
 import { AiToneStep } from '@/components/onboarding/steps/ai-tone-step';
 import { ReviewActivateStep } from '@/components/onboarding/steps/review-activate-step';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
-import { salonApi, instagramApi } from '@/lib/api-client';
-import {
-  EditorialCancelButton,
-  EditorialFormError,
-  EditorialSubmitButton,
-} from '@/components/ui/editorial-sheet';
+import { salonApi, ApiClientError } from '@/lib/api-client';
+import { EditorialFormError, EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 
-const ONBOARDING_FLAG = 'onboarding-in-progress';
-const INSTAGRAM_STEP = 2;
-const BOOKING_STEP = 3;
-const AI_TONE_STEP = 4;
-const REVIEW_STEP = 5;
+/*
+ * Onboarding flow step map (post-Instagram-step removal):
+ *   0 — Salon Profile
+ *   1 — Services
+ *   2 — Booking
+ *   3 — AI Tone
+ *   4 — Review
+ *
+ * The Instagram step was removed entirely: sign-up in this app happens via
+ * Instagram OAuth already, so the `InstagramConnection` row exists before
+ * the user ever lands on /onboarding. Reconnect / disconnect / swap account
+ * lives on Settings → Integrations instead.
+ */
+
+const BOOKING_STEP = 2;
+const AI_TONE_STEP = 3;
+const REVIEW_STEP = 4;
 
 export default function OnboardingPage() {
-  const {
-    currentStep,
-    completedSteps,
-    goToStep,
-    nextStep,
-    prevStep,
-    markCompleted,
-    salonId,
-    setSalonId,
-  } = useOnboarding();
+  // Forward-only flow: no backward navigation. If the user wants to tweak
+  // something after completing a step they'll do it from Settings post-
+  // activation. We don't destructure `prevStep` or `goToStep` here.
+  const { currentStep, completedSteps, advance } = useOnboarding();
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
 
-  // Sync salon ID and Instagram connection status from the server.
-  // If the user signed up via Instagram OAuth, their salon + IG connection already exist —
-  // we use this to populate state and auto-skip Step 3.
-  const { data: salon } = useQuery({
+  // Load the salon (if any). The onboarding wizard creates it in step 0,
+  // so before that this query 404s and `salon` is undefined. The salonId
+  // used by child steps is derived directly from this query — the
+  // onboarding state (step number + completed list) is fully server-side
+  // now and doesn't hold a salonId of its own.
+  //
+  // We distinguish three terminal states below:
+  //   - isSalonLoading: render a loader, don't fall through to an error
+  //   - salonId is set: salon exists, render the step
+  //   - query errored with 404: salon genuinely doesn't exist yet, show
+  //     "complete step 1 first"
+  //   - query errored with anything else: something's wrong with the
+  //     request (network, 5xx, auth), show a generic "failed to load"
+  //     so we don't lie to the user about their progress.
+  const {
+    data: salon,
+    isLoading: isSalonLoading,
+    isError: isSalonError,
+    error: salonError,
+  } = useQuery({
     queryKey: ['salon', 'me'],
     queryFn: () => salonApi.getSalon(),
-    retry: false,
+    retry: (failureCount, err) => {
+      // Don't retry genuine 404s — the salon just doesn't exist yet
+      if (err instanceof ApiClientError && err.status === 404) return false;
+      // Retry transient failures a couple of times
+      return failureCount < 2;
+    },
   });
+  const salonId = salon?.id ?? null;
+  const isSalonMissing404 =
+    isSalonError && salonError instanceof ApiClientError && salonError.status === 404;
 
-  useEffect(() => {
-    if (salon?.id && salon.id !== salonId) {
-      setSalonId(salon.id);
-    }
-  }, [salon?.id, salonId, setSalonId]);
-
-  const { data: instagramConnection } = useQuery({
-    queryKey: ['instagram', 'status', salon?.id],
-    queryFn: () => (salon?.id ? instagramApi.getInstagramStatus(salon.id) : null),
-    enabled: !!salon?.id,
-    retry: false,
-  });
-
-  // If Instagram is already connected (e.g. user signed up via Instagram OAuth), auto-mark
-  // Step 3 as completed and skip past it the first time we land on the page.
-  useEffect(() => {
-    if (instagramConnection && !completedSteps.includes(INSTAGRAM_STEP)) {
-      markCompleted(INSTAGRAM_STEP);
-      // If user is currently on Step 3, advance them past it
-      if (currentStep === INSTAGRAM_STEP) {
-        nextStep();
-      }
-    }
-  }, [instagramConnection, completedSteps, currentStep, markCompleted, nextStep]);
-
-  // Handle OAuth redirect: if URL has ?connected=true and we were mid-onboarding,
-  // clean up and stay on onboarding (connection status queries will auto-detect + mark completed).
+  // Handle OAuth return: the /auth-return bounce navigates here with
+  // ?connected=<slug> (or ?error=<slug>) after a booking-provider OAuth
+  // finishes. We:
+  //   1. Invalidate the booking-status query so BookingProviderStep
+  //      re-fetches and its auto-advance effect fires.
+  //   2. Invalidate the salon query in case the OAuth flow also updated
+  //      activeBookingProvider.
+  //   3. Strip the query param so we don't re-run on subsequent renders.
+  // Errors are left in the URL for the Booking step to surface — it can
+  // render an inline message if it wants to (currently it silently
+  // retries; we could add toast UX later).
   useEffect(() => {
     const connected = searchParams.get('connected');
-    const inProgress = localStorage.getItem(ONBOARDING_FLAG);
+    const errored = searchParams.get('error');
+    if (!connected && !errored) return;
 
-    if (connected === 'true' && inProgress) {
-      localStorage.removeItem(ONBOARDING_FLAG);
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete('connected');
-          return next;
-        },
-        { replace: true },
-      );
+    if (connected) {
+      void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['salon', 'me'] });
     }
-  }, [searchParams, setSearchParams]);
+
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('connected');
+        next.delete('error');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, setSearchParams, queryClient]);
 
   const stepLabel = ONBOARDING_STEPS[currentStep]?.label ?? 'Unknown';
-  const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
-
-  function handleNext() {
-    markCompleted(currentStep);
-    nextStep();
-  }
-
-  function handleInstagramCompleted() {
-    markCompleted(INSTAGRAM_STEP);
-    nextStep();
-  }
-
-  function handleBookingCompleted() {
-    markCompleted(BOOKING_STEP);
-    nextStep();
-  }
-
-  function handleAiToneCompleted() {
-    markCompleted(AI_TONE_STEP);
-    nextStep();
-  }
 
   function renderStep() {
     switch (currentStep) {
       case 0:
-        return <SalonProfileStep onNext={handleNext} onBack={prevStep} />;
+        return <SalonProfileStep onNext={advance} />;
 
       case 1:
-        return (
-          <ServicesStep
-            onNext={() => {
-              markCompleted(1);
-              nextStep();
-            }}
-            onBack={prevStep}
-            isFirst={isFirstStep}
-            isLast={isLastStep}
-          />
-        );
-
-      case INSTAGRAM_STEP:
-        return (
-          <div className="space-y-10">
-            {salonId ? (
-              <InstagramStep salonId={salonId} onCompleted={handleInstagramCompleted} />
-            ) : (
-              <EditorialFormError>
-                Salon not found. Please complete step 1 first.
-              </EditorialFormError>
-            )}
-            <div className="flex items-center border-t border-border pt-8">
-              <EditorialCancelButton onClick={prevStep}>← Back</EditorialCancelButton>
-            </div>
-          </div>
-        );
+        return <ServicesStep onNext={advance} />;
 
       case BOOKING_STEP:
-        return salonId ? (
-          <BookingProviderStep onCompleted={handleBookingCompleted} onBack={prevStep} />
-        ) : (
-          <EditorialFormError>Salon not found. Please complete step 1 first.</EditorialFormError>
+        if (isSalonLoading) {
+          return (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+            </div>
+          );
+        }
+        if (salonId) {
+          return <BookingProviderStep onCompleted={advance} />;
+        }
+        // Salon finished loading, no salon found.
+        return (
+          <EditorialFormError>
+            {isSalonMissing404
+              ? 'Salon not found. Please complete step 1 first.'
+              : 'Could not load your salon — reload the page or try again in a moment.'}
+          </EditorialFormError>
         );
 
       case AI_TONE_STEP:
-        return <AiToneStep onNext={handleAiToneCompleted} onBack={prevStep} />;
+        return <AiToneStep onNext={advance} />;
 
       case REVIEW_STEP:
-        return <ReviewActivateStep onBack={prevStep} />;
+        return <ReviewActivateStep />;
 
       default:
         return (
@@ -180,11 +161,8 @@ export default function OnboardingPage() {
               </p>
             </header>
 
-            <div className="flex items-center justify-between border-t border-border pt-8">
-              <EditorialCancelButton onClick={prevStep} disabled={isFirstStep}>
-                ← Back
-              </EditorialCancelButton>
-              <EditorialSubmitButton type="button" onClick={handleNext}>
+            <div className="flex items-center justify-end border-t border-border pt-8">
+              <EditorialSubmitButton type="button" onClick={advance}>
                 {isLastStep ? 'Finish' : 'Continue'}
               </EditorialSubmitButton>
             </div>
@@ -193,12 +171,10 @@ export default function OnboardingPage() {
     }
   }
 
+  // Forward-only: we intentionally don't pass `onStepClick` to the layout,
+  // so dots in the stepper are non-interactive.
   return (
-    <OnboardingLayout
-      currentStep={currentStep}
-      completedSteps={completedSteps}
-      onStepClick={goToStep}
-    >
+    <OnboardingLayout currentStep={currentStep} completedSteps={completedSteps}>
       {renderStep()}
     </OnboardingLayout>
   );

@@ -10,7 +10,6 @@ import type {
   CreateSalonServiceRequest,
   UpdateSalonServiceRequest,
   InstagramConnection,
-  CalendlyConnection,
   Conversation,
   HandoffRequest,
   ManualReplyRequest,
@@ -248,6 +247,27 @@ export const salonApi = {
   deleteSalonService(_salonId: string, serviceId: string): Promise<void> {
     return apiClient<void>(`/salon/services/${serviceId}`, { method: 'DELETE' });
   },
+
+  /**
+   * Batch-import services after the user confirms the "Import from
+   * <provider>" dialog. Idempotent on the backend side: re-running the
+   * import upserts on (salonId, provider, externalServiceId).
+   */
+  batchImportServices(body: {
+    provider: string;
+    services: Array<{
+      name: string;
+      description?: string;
+      price: string;
+      durationMinutes: number;
+      externalServiceId: string;
+    }>;
+  }): Promise<{ imported: number; services: SalonService[] }> {
+    return apiClient<{ imported: number; services: SalonService[] }>(
+      '/salon/services/batch-import',
+      { method: 'POST', body },
+    );
+  },
 };
 
 export const instagramApi = {
@@ -261,20 +281,6 @@ export const instagramApi = {
 
   disconnectInstagram(salonId: string): Promise<void> {
     return apiClient<void>(`/instagram/disconnect`, { method: 'POST', body: { salonId } });
-  },
-};
-
-export const calendlyApi = {
-  getCalendlyAuthUrl(salonId: string): Promise<{ url: string }> {
-    return apiClient<{ url: string }>(`/calendly/auth-url?salonId=${salonId}`);
-  },
-
-  getCalendlyStatus(salonId: string): Promise<CalendlyConnection | null> {
-    return apiClient<CalendlyConnection | null>(`/calendly/status?salonId=${salonId}`);
-  },
-
-  disconnectCalendly(salonId: string): Promise<void> {
-    return apiClient<void>(`/calendly/disconnect`, { method: 'POST', body: { salonId } });
   },
 };
 
@@ -385,6 +391,17 @@ export interface BookingProviderStatus {
   registeredProviders: string[];
 }
 
+export interface SwitchProviderResult {
+  activeProvider: string;
+  reactivatedCount: number;
+  hasConnection: boolean;
+  needsImport: boolean;
+}
+
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+
+export type BookingCreatedVia = 'AI_BOT' | 'MANUAL' | 'PROVIDER_SYNC' | 'IMPORTED';
+
 export interface BookingRecord {
   id: string;
   externalBookingId: string | null;
@@ -392,22 +409,51 @@ export interface BookingRecord {
   durationMinutes: number;
   startTime: string;
   endTime: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+  status: BookingStatus;
   customerName: string | null;
   customerPhone: string | null;
   customerEmail: string | null;
   notes: string | null;
+  isSandbox: boolean;
+  /** Provenance — which booking provider the row originated from (null for
+   *  manually-created or Built-in bookings). Used for dashboard filters. */
+  provider: string | null;
+  /** How this row landed in the Booking table. Used for the tiny AI-dot
+   *  indicator next to AI-booked appointments on the calendar. */
+  createdVia: BookingCreatedVia;
+}
+
+export interface ImportableService {
+  externalId: string;
+  name: string;
+  durationMinutes: number;
+  priceCents?: number;
+  description?: string;
+}
+
+export interface ImportableServicesResponse {
+  provider: string;
+  supportsImport: boolean;
+  services: ImportableService[];
 }
 
 export const bookingApi = {
   getStatus(): Promise<BookingProviderStatus> {
     return apiClient<BookingProviderStatus>('/booking/status');
   },
-  switchProvider(provider: string): Promise<{ activeProvider: string }> {
-    return apiClient<{ activeProvider: string }>('/booking/switch', {
+  switchProvider(provider: string): Promise<SwitchProviderResult> {
+    return apiClient<SwitchProviderResult>('/booking/switch', {
       method: 'POST',
       body: { provider },
     });
+  },
+  /**
+   * Fetch the active provider's importable service catalog (Calendly
+   * event types, Square catalog items). Returns `supportsImport: false`
+   * for providers without a catalog (Google, Apple, Fresha, Built-in).
+   */
+  getImportableServices(): Promise<ImportableServicesResponse> {
+    return apiClient<ImportableServicesResponse>('/booking/services/importable');
   },
   listBookings(start: Date, end: Date): Promise<{ bookings: BookingRecord[] }> {
     const params = new URLSearchParams({
@@ -473,6 +519,7 @@ export interface CustomerListItem {
   email: string | null;
   instagramId: string | null;
   provider: string | null;
+  isSandbox: boolean;
   bookingCount: number;
   firstSeenAt: string;
   lastSeenAt: string;
@@ -490,6 +537,124 @@ export const customerApi = {
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
     const qs = query.toString();
     return apiClientPaginated<CustomerListItem[]>(`/customers${qs ? `?${qs}` : ''}`);
+  },
+};
+
+// ── Playground ─────────────────────────────────────────────────────
+
+export interface PlaygroundMessage {
+  id: string;
+  role: 'USER' | 'ASSISTANT' | 'SYSTEM';
+  content: string;
+  createdAt: string;
+}
+
+export interface PlaygroundHistoryResponse {
+  conversationId: string | null;
+  messages: PlaygroundMessage[];
+}
+
+export interface PlaygroundStreamEvent {
+  type: 'text_delta' | 'tool_call' | 'done' | 'error';
+  text?: string;
+  name?: string;
+  conversationId?: string;
+  assistantMessage?: string | null;
+  handedOff?: boolean;
+  messages?: PlaygroundMessage[];
+  message?: string; // error message
+}
+
+export const playgroundApi = {
+  /** Load the current sandbox conversation (if any). */
+  history(): Promise<PlaygroundHistoryResponse> {
+    return apiClient<PlaygroundHistoryResponse>('/playground/history');
+  },
+
+  /**
+   * Send a test message and receive an SSE stream of events.
+   * Returns an async generator that yields PlaygroundStreamEvents.
+   */
+  async *sendStream(message: string): AsyncGenerator<PlaygroundStreamEvent> {
+    const BASE_URL = import.meta.env.VITE_API_URL || '/api';
+    const token = localStorage.getItem('auth_token');
+
+    const response = await fetch(`${BASE_URL}/playground/try`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ message }),
+    });
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Playground request failed: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE format: "data: {...}\n\n"
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data: ')) continue;
+          try {
+            const event = JSON.parse(trimmed.slice(6)) as PlaygroundStreamEvent;
+            yield event;
+          } catch {
+            // Skip malformed events
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  },
+
+  /** Clear the sandbox conversation + any sandbox bookings/customers. */
+  reset(): Promise<{ reset: boolean }> {
+    return apiClient<{ reset: boolean }>('/playground/reset', {
+      method: 'DELETE',
+    });
+  },
+};
+
+// ── Onboarding ─────────────────────────────────────────────────────
+
+export interface OnboardingStateDto {
+  currentStep: number;
+  completedSteps: number[];
+  completedAt: string | null;
+}
+
+export interface UpdateOnboardingStateDto {
+  currentStep?: number;
+  completedSteps?: number[];
+  completedAt?: string | null;
+}
+
+export const onboardingApi = {
+  getState(): Promise<OnboardingStateDto> {
+    return apiClient<OnboardingStateDto>('/onboarding');
+  },
+  updateState(patch: UpdateOnboardingStateDto): Promise<OnboardingStateDto> {
+    return apiClient<OnboardingStateDto>('/onboarding', {
+      method: 'PUT',
+      body: patch,
+    });
   },
 };
 

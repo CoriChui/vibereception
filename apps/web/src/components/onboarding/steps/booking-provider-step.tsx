@@ -10,8 +10,14 @@ import {
   EditorialTextarea,
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
-import { bookingApi } from '@/lib/api-client';
+import { bookingApi, salonApi, type SwitchProviderResult } from '@/lib/api-client';
+import { useToast } from '@/components/ui/editorial-toast';
 import { cn } from '@/lib/utils';
+import {
+  BusinessHoursEditor,
+  DEFAULT_BUSINESS_HOURS,
+  type BusinessHours,
+} from './business-hours-editor';
 
 /*
  * BookingProviderStep — onboarding step where the salon picks ONE booking
@@ -71,13 +77,23 @@ const TILES: ProviderTile[] = [
   },
 ];
 
+const PROVIDER_LABELS: Record<string, string> = Object.fromEntries(
+  TILES.filter((t) => t.id !== 'FRESHA' && t.id !== 'SMART_IMPORT').map((t) => [t.id, t.title]),
+);
+
 interface BookingProviderStepProps {
   onCompleted: () => void;
-  onBack: () => void;
+  /**
+   * Optional back handler. Omit when used inside onboarding (no backward
+   * navigation). Provide when used inside Settings → Booking panel, where
+   * "back" cancels the provider-switch view and returns to the summary.
+   */
+  onBack?: () => void;
 }
 
 export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStepProps) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [pickedTile, setPickedTile] = useState<ProviderTile['id'] | null>(null);
 
   const { data: status, isLoading: isStatusLoading } = useQuery({
@@ -85,12 +101,17 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
     queryFn: () => bookingApi.getStatus(),
   });
 
-  // Auto-advance if a non-BUILT_IN provider is already connected
+  // Auto-advance if a non-BUILT_IN provider is already connected.
+  // Only in onboarding mode (no onBack handler) — in Settings the user
+  // explicitly asked to switch providers, so we must render the grid
+  // even when a connection already exists. Otherwise Switch/Disconnect
+  // become inert (the step immediately fires onCompleted and unmounts).
   useEffect(() => {
+    if (onBack) return;
     if (status?.connection && status.activeProvider !== 'BUILT_IN') {
       onCompleted();
     }
-  }, [status?.connection, status?.activeProvider, onCompleted]);
+  }, [status?.connection, status?.activeProvider, onCompleted, onBack]);
 
   const oauthMutation = useMutation({
     mutationFn: async (provider: ProviderId) => {
@@ -102,22 +123,32 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
 
   const switchMutation = useMutation({
     mutationFn: (provider: ProviderId) => bookingApi.switchProvider(provider),
-    onSuccess: () => {
+    onSuccess: (result: SwitchProviderResult) => {
       void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['salon'] });
+      const label = PROVIDER_LABELS[result.activeProvider] ?? result.activeProvider;
+      if (result.reactivatedCount > 0) {
+        toast({
+          message: `Your ${result.reactivatedCount} ${label} service${result.reactivatedCount === 1 ? '' : 's'} are active again.`,
+        });
+      } else if (result.needsImport) {
+        toast({
+          message: `Connected to ${label}. Import your services to start booking.`,
+          action: { label: 'Import services', onClick: () => {} },
+        });
+      }
       onCompleted();
     },
   });
 
   function handleTileClick(id: ProviderTile['id']) {
-    if (id === 'BUILT_IN') {
-      switchMutation.mutate('BUILT_IN');
-      return;
-    }
     if (id === 'CALENDLY' || id === 'GOOGLE_CALENDAR' || id === 'SQUARE') {
       oauthMutation.mutate(id);
       return;
     }
-    // APPLE_CALENDAR / FRESHA / SMART_IMPORT all use inline forms
+    // BUILT_IN / APPLE_CALENDAR / FRESHA / SMART_IMPORT all use inline forms.
+    // Built-in reveals the business hours editor below the grid because
+    // the built-in scheduler needs hours to compute availability.
     setPickedTile(id);
   }
 
@@ -137,8 +168,8 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          VibeReception books appointments through whichever calendar you already use. Pick one.
-          You can switch later from settings.
+          VibeReception books appointments through whichever calendar you already use. Pick one. You
+          can switch later from settings.
         </p>
       </header>
 
@@ -193,6 +224,17 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
       </button>
 
       {/* Inline forms for picked tiles */}
+      {pickedTile === 'BUILT_IN' && (
+        <BuiltInConnectForm
+          onSuccess={() => {
+            void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
+            void queryClient.invalidateQueries({ queryKey: ['salon', 'me'] });
+            void queryClient.invalidateQueries({ queryKey: ['salon'] });
+            onCompleted();
+          }}
+          onCancel={() => setPickedTile(null)}
+        />
+      )}
       {pickedTile === 'APPLE_CALENDAR' && (
         <AppleConnectForm
           onSuccess={() => {
@@ -222,9 +264,13 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
       )}
 
       <div className="flex items-center justify-between border-t border-border pt-8">
-        <EditorialCancelButton type="button" onClick={onBack}>
-          ← Back
-        </EditorialCancelButton>
+        {onBack ? (
+          <EditorialCancelButton type="button" onClick={onBack}>
+            ← Back
+          </EditorialCancelButton>
+        ) : (
+          <span />
+        )}
         <EditorialCancelButton type="button" onClick={onCompleted}>
           Skip for now
         </EditorialCancelButton>
@@ -233,9 +279,108 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
   );
 }
 
+// ── Built-in inline business hours form ───────────────────────────
+
+/**
+ * When the user picks "Built-in scheduler", reveal this inline editor
+ * instead of switching immediately. The built-in scheduler needs working
+ * hours to compute free slots — without them, availability queries
+ * return empty and the AI can never offer a time.
+ *
+ * On submit we:
+ *   1. PATCH the salon with the new businessHours
+ *   2. call /api/booking/switch with provider='BUILT_IN' (which now
+ *      validates that businessHours is set — step 1 must happen first)
+ *   3. fire onSuccess() which invalidates queries + advances the step
+ *
+ * Exported because the Settings → Booking panel renders it directly as
+ * the Disconnect flow: clicking Disconnect should land the user on the
+ * hours editor, not on the full provider grid.
+ */
+export function BuiltInConnectForm({
+  onSuccess,
+  onCancel,
+}: {
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const [hours, setHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
+
+  // Prefill from the salon row if hours were already set previously
+  // (e.g. user went through this flow before and is revisiting).
+  const { data: salon } = useQuery({
+    queryKey: ['salon', 'me'],
+    queryFn: () => salonApi.getSalon(),
+  });
+  useEffect(() => {
+    const saved = salon?.businessHours as BusinessHours | null | undefined;
+    if (saved && Object.keys(saved).length > 0) {
+      setHours(saved);
+    }
+  }, [salon?.businessHours]);
+
+  const { toast } = useToast();
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (!salon?.id) throw new Error('Salon not loaded');
+      await salonApi.updateSalon(salon.id, { businessHours: hours });
+      return bookingApi.switchProvider('BUILT_IN');
+    },
+    onSuccess: () => {
+      toast({ message: 'Switched to built-in scheduler.' });
+      onSuccess();
+    },
+  });
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    mutation.mutate();
+  }
+
+  const errorMessage = mutation.error instanceof Error ? mutation.error.message : null;
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6 border border-border bg-transparent p-8">
+      <div className="space-y-2">
+        <h3
+          className="font-display text-[22px] font-light italic leading-tight text-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+        >
+          Set your working hours
+        </h3>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
+          VibeReception's built-in scheduler will offer appointments only inside these hours. You
+          can change them later from Settings → Booking.
+        </p>
+      </div>
+
+      <EditorialField label="Weekly hours">
+        <BusinessHoursEditor value={hours} onChange={setHours} />
+      </EditorialField>
+
+      {errorMessage && <EditorialFormError>{errorMessage}</EditorialFormError>}
+
+      <div className="flex items-center justify-end gap-6 pt-2">
+        <EditorialCancelButton type="button" onClick={onCancel}>
+          Cancel
+        </EditorialCancelButton>
+        <EditorialSubmitButton type="submit" loading={mutation.isPending} loadingText="Saving">
+          Use Built-in scheduler
+        </EditorialSubmitButton>
+      </div>
+    </form>
+  );
+}
+
 // ── Apple inline ASP form ──────────────────────────────────────────
 
-function AppleConnectForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) {
+function AppleConnectForm({
+  onSuccess,
+  onCancel,
+}: {
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
   const [appleId, setAppleId] = useState('');
   const [asp, setAsp] = useState('');
 
@@ -250,10 +395,7 @@ function AppleConnectForm({ onSuccess, onCancel }: { onSuccess: () => void; onCa
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 border border-border bg-transparent p-8"
-    >
+    <form onSubmit={handleSubmit} className="space-y-6 border border-border bg-transparent p-8">
       <div className="space-y-2">
         <h3
           className="font-display text-[22px] font-light italic leading-tight text-foreground"
@@ -340,10 +482,7 @@ function FreshaConnectForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 border border-border bg-transparent p-8"
-    >
+    <form onSubmit={handleSubmit} className="space-y-6 border border-border bg-transparent p-8">
       <div className="space-y-2">
         <h3
           className="font-display text-[22px] font-light italic leading-tight text-foreground"
@@ -385,13 +524,7 @@ function FreshaConnectForm({
 
 // ── Smart Import paste form ────────────────────────────────────────
 
-function SmartImportForm({
-  onSuccess,
-  onCancel,
-}: {
-  onSuccess: () => void;
-  onCancel: () => void;
-}) {
+function SmartImportForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) {
   const [text, setText] = useState('');
   const [source, setSource] = useState<'SMART_IMPORT_CSV' | 'SMART_IMPORT_PASTE'>(
     'SMART_IMPORT_PASTE',

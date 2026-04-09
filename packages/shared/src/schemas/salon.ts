@@ -8,6 +8,8 @@ export const SalonServiceSchema = z.object({
   durationMinutes: z.number().int().positive(),
   isActive: z.boolean(),
   salonId: z.string().uuid(),
+  provider: z.string().nullable(), // BookingProvider enum or null for manual services
+  externalServiceId: z.string().nullable(), // Provider-native ID (Calendly URI, Square catalog ID)
   createdAt: z.string(),
   updatedAt: z.string(),
 });

@@ -34,6 +34,9 @@ type ConversationWithMessages = Prisma.ConversationGetPayload<{
   include: typeof conversationWithMessagesInclude;
 }>;
 
+/** The holding DM sent to the customer when the AI escalates to a human. */
+const HANDOFF_HOLDING_MESSAGE = 'Thanks for your patience! A team member will be with you shortly.';
+
 const salonWithActiveServicesInclude = {
   services: {
     where: { isActive: true },
@@ -47,6 +50,15 @@ interface ProcessInboundMessageParams {
   channel: ConversationChannel;
   content: string;
   externalMessageId?: string;
+  /**
+   * Sandbox mode: when true, the conversation + any bookings created by the
+   * AI are flagged `isSandbox: true`. Used by the Playground feature so test
+   * messages don't pollute real metrics or the customer-facing dashboard.
+   * When true the caller is also responsible for NOT invoking the outbound
+   * Instagram sendMessage afterwards — sandbox conversations don't exist on
+   * Instagram's side.
+   */
+  isSandbox?: boolean;
 }
 
 interface ProcessInboundMessageResult {
@@ -55,6 +67,17 @@ interface ProcessInboundMessageResult {
   assistantMessageId: string | null;
   assistantContent: string | null;
   handedOff?: boolean;
+}
+
+interface ProcessInboundMessageStreamParams extends ProcessInboundMessageParams {
+  onTextDelta: (text: string) => void;
+  onToolCall?: (name: string) => void;
+}
+
+interface ProcessInboundMessageStreamResult {
+  conversationId: string;
+  assistantMessage: string;
+  handedOff: boolean;
 }
 
 interface FindConversationsBySalonParams {
@@ -85,8 +108,15 @@ export class ConversationService {
   async processInboundMessage(
     params: ProcessInboundMessageParams,
   ): Promise<ProcessInboundMessageResult> {
-    const { salonId, externalUserId, externalUserName, channel, content, externalMessageId } =
-      params;
+    const {
+      salonId,
+      externalUserId,
+      externalUserName,
+      channel,
+      content,
+      externalMessageId,
+      isSandbox = false,
+    } = params;
 
     // 1. Load salon with active services
     const salon = await this.prisma.salon.findUnique({
@@ -100,12 +130,16 @@ export class ConversationService {
       });
     }
 
-    // 2. Find existing active or handoff conversation or create new one
+    // 2. Find existing active or handoff conversation or create new one.
+    //    For sandbox calls, new conversations are created with isSandbox=true
+    //    so they (and any downstream bookings/leads created off them) stay
+    //    out of the real dashboard.
     const conversation = await this.findOrCreateConversation(
       salonId,
       externalUserId,
       externalUserName,
       channel,
+      isSandbox,
     );
 
     // 3. Auto-create or update lead (errors must not break conversation)
@@ -166,6 +200,7 @@ export class ConversationService {
         description: salon.description,
         tone: salon.tone,
         businessHours: salon.businessHours,
+        timezone: salon.timezone,
         services: salon.services.map((svc) => ({
           name: svc.name,
           description: svc.description,
@@ -176,12 +211,23 @@ export class ConversationService {
       { hasBooking, bookingTier },
     );
 
-    // 8. Filter history to user/assistant messages only and map to AnthropicService format
+    // 8. Filter history to user/assistant messages only and map to AnthropicService format.
+    //    For link-tier providers, redact booking URLs from previous assistant
+    //    messages so the AI can't recycle a one-time link. Without this,
+    //    Claude pattern-matches on the visible URL and skips calling
+    //    book_appointment — even with explicit "NEVER reuse" instructions.
+    const redactBookingLinks = bookingTier === 'link';
     const llmMessages = history
       .filter((msg) => msg.role === MessageRole.USER || msg.role === MessageRole.ASSISTANT)
       .map((msg) => ({
         role: msg.role === MessageRole.USER ? ('user' as const) : ('assistant' as const),
-        content: msg.content,
+        content:
+          redactBookingLinks && msg.role === MessageRole.ASSISTANT
+            ? msg.content.replace(
+                /https?:\/\/[^\s]+/g,
+                '[link expired — call book_appointment for a fresh one]',
+              )
+            : msg.content,
       }));
 
     // 9. Build tools list — HANDOFF_TOOLS always included, BOOKING_TOOLS when the
@@ -191,14 +237,16 @@ export class ConversationService {
 
     // 10. Track whether a handoff was triggered during tool execution
     let handoffTriggered = false;
+    let handoffMessage: string | null = null;
 
     // 11. Build tool call handler — dispatches through BookingService
     //     regardless of which provider is active
     const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
       if (name === 'request_handoff') {
         const reason = (input.reason as string | undefined) ?? 'No reason provided';
+        handoffMessage = (input.message as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
         try {
-          await this.triggerHandoff(conversation.id, salonId, reason);
+          await this.triggerHandoff(conversation.id, salonId, reason, handoffMessage ?? undefined);
           handoffTriggered = true;
         } catch (err) {
           this.logger.error('triggerHandoff failed during tool call', err);
@@ -247,6 +295,9 @@ export class ConversationService {
             customerInstagramId: externalUserId,
             conversationId: conversation.id,
             notes: input.notes as string | undefined,
+            // Propagate the sandbox flag so AI-created bookings from the
+            // Playground stay tagged and excluded from the real calendar.
+            isSandbox,
           });
           return JSON.stringify(result);
         } catch (err) {
@@ -278,6 +329,11 @@ export class ConversationService {
       assistantContent = await this.anthropic.generateResponse(systemPrompt, llmMessages, {
         tools,
         onToolCall,
+        logContext: {
+          salonId: salon.id,
+          conversationId: conversation.id,
+          source: isSandbox ? 'playground' : channel,
+        },
       });
     } catch (err) {
       this.logger.error('AI generation failed', err);
@@ -291,27 +347,23 @@ export class ConversationService {
       });
     }
 
-    // 13. If a handoff was triggered, skip saving assistant message and return early
-    if (handoffTriggered) {
-      return {
-        conversationId: conversation.id,
-        userMessageId: userMessage.id,
-        assistantMessageId: null,
-        assistantContent: null,
-        handedOff: true,
-      };
-    }
-
-    // 14. Save the assistant message
+    // 13. Save the assistant message. When handoff triggered, use the
+    // standard holding message (the same text the customer receives via
+    // DM in production) instead of whatever Claude generated — this keeps
+    // the Playground preview accurate and avoids empty bubbles when Claude
+    // returns no text after request_handoff.
+    const savedContent = handoffTriggered
+      ? (handoffMessage ?? HANDOFF_HOLDING_MESSAGE)
+      : assistantContent;
     const assistantMessage = await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
-        content: assistantContent,
+        content: savedContent,
         role: MessageRole.ASSISTANT,
       },
     });
 
-    // 15. Update lead engagement after AI response (errors must not break conversation)
+    // 14. Update lead engagement after AI response (errors must not break conversation)
     try {
       await this.leadService.touchLead(salonId, externalUserId, channel);
       if (lead !== null && lead.status === LeadStatus.NEW) {
@@ -321,12 +373,282 @@ export class ConversationService {
       this.logger.error('Failed to update lead engagement', err);
     }
 
-    // 16. Return result
+    // 15. Return result — handedOff flag tells the caller whether a
+    // downstream delivery step should be skipped (see Instagram webhook).
     return {
       conversationId: conversation.id,
       userMessageId: userMessage.id,
       assistantMessageId: assistantMessage.id,
       assistantContent,
+      handedOff: handoffTriggered,
+    };
+  }
+
+  /**
+   * Streaming variant of processInboundMessage. Uses generateResponseStream
+   * so text deltas are emitted as they arrive, and notifies the caller before
+   * each tool dispatch. Used by the Playground SSE endpoint. The tool-call
+   * handler logic is intentionally duplicated from processInboundMessage to
+   * avoid touching the production Instagram webhook path.
+   */
+  async processInboundMessageStream(
+    params: ProcessInboundMessageStreamParams,
+  ): Promise<ProcessInboundMessageStreamResult> {
+    const {
+      salonId,
+      externalUserId,
+      externalUserName,
+      channel,
+      content,
+      externalMessageId,
+      isSandbox = false,
+      onTextDelta,
+      onToolCall: notifyToolCall,
+    } = params;
+
+    // 1. Load salon with active services
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      include: salonWithActiveServicesInclude,
+    });
+
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.CONVERSATION.SALON_NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+
+    // 2. Find or create conversation (sandbox-scoped)
+    const conversation = await this.findOrCreateConversation(
+      salonId,
+      externalUserId,
+      externalUserName,
+      channel,
+      isSandbox,
+    );
+
+    // 3. Auto-create or update lead (errors must not break conversation)
+    let lead: Awaited<ReturnType<LeadService['findOrCreateLead']>> | null = null;
+    try {
+      lead = await this.leadService.findOrCreateLead({
+        salonId,
+        externalUserId,
+        externalUserName,
+        channel,
+      });
+    } catch (err) {
+      this.logger.error('Failed to find or create lead', err);
+    }
+
+    // 4. Save the user message
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        content,
+        role: MessageRole.USER,
+        ...(externalMessageId !== undefined && { externalMessageId }),
+      },
+    });
+
+    // 4a. If conversation is in HANDOFF status, skip AI
+    if (conversation.status === ConversationStatus.HANDOFF) {
+      this.logger.log(
+        `Conversation ${conversation.id} is in HANDOFF — message queued for staff, skipping AI`,
+      );
+      return {
+        conversationId: conversation.id,
+        assistantMessage: '',
+        handedOff: true,
+      };
+    }
+
+    // 5. Load full conversation history for LLM context
+    const history = await this.prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // 6. Fetch booking capabilities
+    const bookingCapabilities = await this.bookingService
+      .getCapabilities(salonId)
+      .catch(() => null);
+    const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
+    const bookingTier = bookingCapabilities?.tier ?? 'manual';
+
+    // 7. Build system prompt
+    const systemPrompt = this.anthropic.buildSystemPrompt(
+      {
+        name: salon.name,
+        description: salon.description,
+        tone: salon.tone,
+        businessHours: salon.businessHours,
+        timezone: salon.timezone,
+        services: salon.services.map((svc) => ({
+          name: svc.name,
+          description: svc.description,
+          price: svc.price.toString(),
+          durationMinutes: svc.durationMinutes,
+        })),
+      },
+      { hasBooking, bookingTier },
+    );
+
+    // 8. Filter history to user/assistant and redact booking links for link-tier
+    const redactBookingLinks = bookingTier === 'link';
+    const llmMessages = history
+      .filter((msg) => msg.role === MessageRole.USER || msg.role === MessageRole.ASSISTANT)
+      .map((msg) => ({
+        role: msg.role === MessageRole.USER ? ('user' as const) : ('assistant' as const),
+        content:
+          redactBookingLinks && msg.role === MessageRole.ASSISTANT
+            ? msg.content.replace(
+                /https?:\/\/[^\s]+/g,
+                '[link expired — call book_appointment for a fresh one]',
+              )
+            : msg.content,
+      }));
+
+    // 9. Build tools list
+    const tools = hasBooking ? [...HANDOFF_TOOLS, ...BOOKING_TOOLS] : [...HANDOFF_TOOLS];
+
+    // 10. Track handoff
+    let handoffTriggered = false;
+    let handoffMessage: string | null = null;
+
+    // 11. Build tool call handler — dispatches through BookingService
+    const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
+      // Notify caller before dispatching
+      notifyToolCall?.(name);
+
+      if (name === 'request_handoff') {
+        const reason = (input.reason as string | undefined) ?? 'No reason provided';
+        handoffMessage = (input.message as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
+        try {
+          await this.triggerHandoff(conversation.id, salonId, reason, handoffMessage ?? undefined);
+          handoffTriggered = true;
+        } catch (err) {
+          this.logger.error('triggerHandoff failed during tool call', err);
+        }
+        return JSON.stringify({
+          success: true,
+          message: 'Handoff triggered. Staff will follow up.',
+        });
+      }
+
+      if (name === 'check_availability') {
+        try {
+          const slots = await this.bookingService.listAvailability(salonId, {
+            start: new Date(input.start_time as string),
+            end: new Date(input.end_time as string),
+          });
+          return JSON.stringify({
+            slots: slots.slice(0, 20).map((s) => ({
+              start: s.start.toISOString(),
+              end: s.end.toISOString(),
+            })),
+            count: slots.length,
+          });
+        } catch (err) {
+          this.logger.error('check_availability failed', err);
+          return JSON.stringify({
+            error: 'Could not check availability',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'book_appointment') {
+        try {
+          const serviceName = input.service_name as string;
+          const service = salon.services.find(
+            (s) => s.name.toLowerCase() === serviceName.toLowerCase(),
+          );
+          const result = await this.bookingService.createBookingOrLink(salonId, {
+            serviceId: service?.id,
+            serviceName,
+            durationMinutes: (input.duration_minutes as number) ?? service?.durationMinutes ?? 60,
+            startTime: new Date(input.start_time as string),
+            customerName: input.customer_name as string | undefined,
+            customerInstagramId: externalUserId,
+            conversationId: conversation.id,
+            notes: input.notes as string | undefined,
+            isSandbox,
+          });
+          return JSON.stringify(result);
+        } catch (err) {
+          this.logger.error('book_appointment failed', err);
+          return JSON.stringify({
+            error: 'Could not create booking',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (name === 'list_services') {
+        return JSON.stringify({
+          services: salon.services.map((s) => ({
+            name: s.name,
+            price: s.price.toString(),
+            durationMinutes: s.durationMinutes,
+            description: s.description,
+          })),
+        });
+      }
+
+      return JSON.stringify({ error: 'Unknown tool' });
+    };
+
+    // 12. Call AnthropicService.generateResponseStream
+    let assistantContent: string;
+    try {
+      assistantContent = await this.anthropic.generateResponseStream(systemPrompt, llmMessages, {
+        tools,
+        onToolCall,
+        onTextDelta,
+        logContext: {
+          salonId: salon.id,
+          conversationId: conversation.id,
+          source: isSandbox ? 'playground' : channel,
+        },
+      });
+    } catch (err) {
+      this.logger.error('AI streaming generation failed', err);
+      throw new InternalServerErrorException({
+        errors: [
+          {
+            code: ErrorCodes.CONVERSATION.AI_GENERATION_FAILED,
+            message: 'Failed to generate AI response',
+          },
+        ],
+      });
+    }
+
+    // 13. Save the assistant message — use the holding message on handoff
+    const savedContent = handoffTriggered
+      ? (handoffMessage ?? HANDOFF_HOLDING_MESSAGE)
+      : assistantContent;
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        content: savedContent,
+        role: MessageRole.ASSISTANT,
+      },
+    });
+
+    // 14. Update lead engagement
+    try {
+      await this.leadService.touchLead(salonId, externalUserId, channel);
+      if (lead !== null && lead.status === LeadStatus.NEW) {
+        await this.leadService.updateLeadStatus(lead.id, salonId, LeadStatusEnum.ENGAGED);
+      }
+    } catch (err) {
+      this.logger.error('Failed to update lead engagement', err);
+    }
+
+    return {
+      conversationId: conversation.id,
+      assistantMessage: savedContent,
+      handedOff: handoffTriggered,
     };
   }
 
@@ -334,6 +656,7 @@ export class ConversationService {
     conversationId: string,
     salonId: string,
     reason: string,
+    customerMessage?: string,
   ): Promise<ConversationWithMessages> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
@@ -381,12 +704,24 @@ export class ConversationService {
       },
     });
 
+    // Sandbox (Playground) threads have a synthetic externalUserId like
+    // "playground-tester" that Instagram's Graph API rejects as invalid,
+    // and the salon owner is the one running the test — they don't need
+    // to receive a holding DM or a handoff-notification email about their
+    // own test. Skip both side-effects for sandbox conversations.
+    if (conversation.isSandbox) {
+      this.logger.debug(
+        `triggerHandoff: skipping outbound DM + email for sandbox conversation ${conversationId}`,
+      );
+      return updated;
+    }
+
     // Fire-and-forget: send holding DM to customer
     try {
       await this.instagramService.sendMessage(
         salonId,
         conversation.externalUserId,
-        'Thanks for your patience! A team member will be with you shortly.',
+        customerMessage ?? HANDOFF_HOLDING_MESSAGE,
       );
     } catch (err) {
       this.logger.error(
@@ -584,6 +919,11 @@ export class ConversationService {
     }
 
     const { status, limit, offset } = params;
+    // Sandbox conversations (created by the Playground feature) ARE included
+    // in this list so salon owners see the full effect of their Playground
+    // sessions — the row carries an `isSandbox` flag the frontend uses to
+    // render a small "SANDBOX" badge so they can still be distinguished from
+    // real customer threads.
     const where: Prisma.ConversationWhereInput = {
       salonId,
       ...(status !== undefined && { status }),
@@ -608,13 +948,17 @@ export class ConversationService {
     externalUserId: string,
     externalUserName: string | undefined,
     channel: ConversationChannel,
+    isSandbox = false,
   ) {
-    // Match ACTIVE or HANDOFF conversations — don't create a new one if one is in progress
+    // Match ACTIVE or HANDOFF conversations — don't create a new one if one
+    // is in progress. We also scope by isSandbox so sandbox and real threads
+    // from the same external user never merge into each other.
     const existing = await this.prisma.conversation.findFirst({
       where: {
         salonId,
         externalUserId,
         channel,
+        isSandbox,
         status: { in: [ConversationStatus.ACTIVE, ConversationStatus.HANDOFF] },
       },
     });
@@ -630,6 +974,7 @@ export class ConversationService {
         externalUserName,
         channel,
         status: ConversationStatus.ACTIVE,
+        isSandbox,
       },
     });
   }

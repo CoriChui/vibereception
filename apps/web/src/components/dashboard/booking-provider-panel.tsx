@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
 import { EditorialSubmitButton, EditorialCancelButton } from '@/components/ui/editorial-sheet';
-import { BookingProviderStep } from '@/components/onboarding/steps/booking-provider-step';
+import {
+  BookingProviderStep,
+  BuiltInConnectForm,
+} from '@/components/onboarding/steps/booking-provider-step';
 import { bookingApi } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
 
 /*
  * BookingProviderPanel — Settings → Booking tab.
@@ -28,28 +30,56 @@ const PROVIDER_LABELS: Record<string, string> = {
   BUILT_IN: 'Built-in scheduler',
 };
 
-const TIER_LABELS: Record<string, string> = {
-  link: 'Link tier',
-  api: 'API tier',
-  manual: 'Manual tier',
+/**
+ * Per-provider summary sentences shown in the settings panel in place of
+ * the old developer-facing capabilities matrix. These describe, in plain
+ * language, what the integration actually does for the salon — no jargon
+ * about tiers, webhooks, or API capabilities.
+ */
+const PROVIDER_SUMMARIES: Record<string, string> = {
+  CALENDLY:
+    'Customers receive a one-time scheduling link in their DM and book through Calendly\u2019s own interface. Availability is managed on Calendly\u2019s side; your dashboard reflects bookings once they\u2019re confirmed.',
+  GOOGLE_CALENDAR:
+    'The AI checks your Google Calendar for real-time availability and creates events directly when customers book. Customers get a Google Calendar invite automatically.',
+  SQUARE:
+    'The AI checks Square Appointments for real-time availability and creates bookings directly in your Square catalog. Existing customer records sync across both systems.',
+  APPLE_CALENDAR:
+    'The AI reads your iCloud calendar via CalDAV to check availability and writes new events when customers book. No invite emails \u2014 you\u2019ll see the event appear in your Apple Calendar apps.',
+  BUILT_IN:
+    'VibeReception\u2019s own scheduler uses your configured working hours to offer free slots and stores bookings in the dashboard. No external calendar is involved.',
 };
+
+type PanelView = 'summary' | 'switch' | 'disconnect';
 
 export function BookingProviderPanel() {
   const queryClient = useQueryClient();
-  const [showSwitch, setShowSwitch] = useState(false);
+  const [view, setView] = useState<PanelView>('summary');
 
   const { data: status, isLoading } = useQuery({
     queryKey: ['booking-status'],
     queryFn: () => bookingApi.getStatus(),
   });
 
-  const switchToBuiltIn = useMutation({
-    mutationFn: () => bookingApi.switchProvider('BUILT_IN'),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
-      setShowSwitch(false);
-    },
-  });
+  // Two entry points land the user on different views:
+  //
+  // - "Switch provider" → full BookingProviderStep grid, so the user can
+  //   pick any other provider (OAuth or inline form).
+  // - "Disconnect" → BuiltInConnectForm directly, because disconnecting
+  //   an OAuth provider necessarily means falling back to Built-in, and
+  //   Built-in requires business hours. Showing the hours editor is the
+  //   honest "what's really happening" — a bare disconnect would hit
+  //   MISSING_BUSINESS_HOURS on the backend with no recovery path.
+  //
+  // The BuiltInConnectForm's mutation already calls switchProvider('BUILT_IN')
+  // on submit, which deletes the stale external connection row server-side
+  // (see booking.service.ts switchProvider rule 3). So this flow is a true
+  // disconnect — the Calendly/Google/Square row is removed.
+
+  const backToSummary = () => setView('summary');
+  const onProviderMutated = () => {
+    void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
+    backToSummary();
+  };
 
   if (isLoading) {
     return (
@@ -59,30 +89,63 @@ export function BookingProviderPanel() {
     );
   }
 
-  if (showSwitch) {
+  if (view === 'switch') {
     return (
       <div className="space-y-6">
-        <BookingProviderStep
-          onCompleted={() => {
-            void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
-            setShowSwitch(false);
-          }}
-          onBack={() => setShowSwitch(false)}
-        />
+        <BookingProviderStep onCompleted={onProviderMutated} onBack={backToSummary} />
+      </div>
+    );
+  }
+
+  if (view === 'disconnect') {
+    const currentLabel =
+      PROVIDER_LABELS[status?.activeProvider ?? 'BUILT_IN'] ?? 'the current provider';
+    return (
+      <div className="space-y-10">
+        <div className="space-y-4">
+          <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            Disconnect
+          </p>
+          <h2
+            className="font-display text-[32px] font-light italic leading-tight text-foreground"
+            style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+          >
+            Disconnect {currentLabel}
+          </h2>
+          <div className="h-px w-12 bg-accent" />
+          <p className="max-w-[520px] text-[13px] leading-relaxed text-muted-foreground">
+            Disconnecting will remove the {currentLabel} connection and fall back to
+            VibeReception&apos;s built-in scheduler. Confirm your working hours below &mdash; the
+            built-in scheduler uses them to compute availability.
+          </p>
+        </div>
+        <BuiltInConnectForm onSuccess={onProviderMutated} onCancel={backToSummary} />
       </div>
     );
   }
 
   const activeProvider = status?.activeProvider ?? 'BUILT_IN';
   const providerLabel = PROVIDER_LABELS[activeProvider] ?? activeProvider;
+  const providerSummary = PROVIDER_SUMMARIES[activeProvider];
   const connection = status?.connection;
-  const capabilities = status?.capabilities;
+  // No "Status: Active" indicator here anymore — a salon can only have
+  // one booking provider active at a time (enforced via the unique
+  // constraint on BookingConnection.salonId), so showing it is
+  // redundant. If a token goes bad (expired/revoked) we'll surface a
+  // targeted warning callout instead of keeping a permanent dot on the
+  // happy path. For now the backend auto-refreshes tokens before they
+  // expire, so the "broken connection" state is rare in practice.
 
   return (
     <div className="space-y-10">
       {/* Current provider card */}
-      <div className="border border-border bg-transparent p-8 space-y-6">
-        <div className="space-y-2">
+      <div className="space-y-8 border border-border bg-transparent p-8">
+        {/* Title block follows the canonical editorial pattern used by
+            PageHeader, OAuthConnectionCard, and EditorialSheetContent:
+            kicker → serif title → accent hairline → italic subtitle.
+            Keeping the order consistent across the app means every
+            card/page reads with the same rhythm. */}
+        <div className="space-y-3">
           <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
             Active provider
           </p>
@@ -93,97 +156,60 @@ export function BookingProviderPanel() {
             {providerLabel}
           </p>
           <div className="h-px w-12 bg-accent" />
+          {providerSummary && (
+            <p
+              className="max-w-[480px] font-display text-[13px] font-light italic leading-relaxed text-muted-foreground"
+              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+            >
+              {providerSummary}
+            </p>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 text-[12px]">
-          <DetailCell label="Status">
-            <span className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'h-[7px] w-[7px] rounded-full',
-                  connection?.status === 'ACTIVE'
-                    ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
-                    : 'border border-muted-foreground/40',
-                )}
-              />
-              {connection?.status ?? (activeProvider === 'BUILT_IN' ? 'BUILT-IN' : 'Disconnected')}
-            </span>
-          </DetailCell>
-          <DetailCell label="Tier">
-            {capabilities?.tier ? TIER_LABELS[capabilities.tier] ?? capabilities.tier : '—'}
-          </DetailCell>
-          {connection?.externalDisplayName && (
-            <DetailCell label="Account">{connection.externalDisplayName}</DetailCell>
-          )}
-          {connection?.externalAccountId && (
-            <DetailCell label="External ID">{connection.externalAccountId}</DetailCell>
-          )}
-          {connection?.createdAt && (
-            <DetailCell label="Connected">
-              {new Date(connection.createdAt).toLocaleDateString()}
-            </DetailCell>
-          )}
-        </div>
+        {(connection?.externalDisplayName || connection?.createdAt) && (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-5">
+            {connection?.externalDisplayName && (
+              <DetailCell label="Account">{connection.externalDisplayName}</DetailCell>
+            )}
+            {connection?.createdAt && (
+              <DetailCell label="Connected">
+                {new Date(connection.createdAt).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </DetailCell>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-6 pt-2">
-          <EditorialSubmitButton type="button" onClick={() => setShowSwitch(true)}>
+          <EditorialSubmitButton type="button" onClick={() => setView('switch')}>
             Switch provider
           </EditorialSubmitButton>
           {activeProvider !== 'BUILT_IN' && (
-            <EditorialCancelButton
-              type="button"
-              onClick={() => switchToBuiltIn.mutate()}
-              disabled={switchToBuiltIn.isPending}
-            >
-              {switchToBuiltIn.isPending ? 'Disconnecting…' : 'Disconnect'}
+            <EditorialCancelButton type="button" onClick={() => setView('disconnect')}>
+              Disconnect
             </EditorialCancelButton>
           )}
         </div>
       </div>
-
-      {/* Capabilities surface */}
-      {capabilities && (
-        <div className="space-y-4">
-          <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            Capabilities
-          </p>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-3 text-[12px]">
-            <CapabilityRow label="Check availability" enabled={capabilities.canCheckAvailability} />
-            <CapabilityRow label="Create bookings" enabled={capabilities.canCreateBooking} />
-            <CapabilityRow label="Generate links" enabled={capabilities.canGenerateLink} />
-            <CapabilityRow label="Cancel" enabled={capabilities.canCancel} />
-            <CapabilityRow label="Reschedule" enabled={capabilities.canReschedule} />
-            <CapabilityRow label="Webhooks" enabled={capabilities.supportsWebhooks} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
 function DetailCell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
         {label}
       </p>
-      <p className="text-foreground">{children}</p>
-    </div>
-  );
-}
-
-function CapabilityRow({ label, enabled }: { label: string; enabled: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span
-        className={cn(
-          'h-[7px] w-[7px] rounded-full',
-          enabled
-            ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
-            : 'border border-muted-foreground/40',
-        )}
-      />
-      <span className={enabled ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
+      <p
+        className="font-display text-[16px] font-light italic leading-snug text-foreground"
+        style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+      >
+        {children}
+      </p>
     </div>
   );
 }

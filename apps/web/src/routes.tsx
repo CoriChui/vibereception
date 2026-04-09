@@ -1,12 +1,17 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import LoginPage from '@/pages/login';
 import SignupPage from '@/pages/signup';
 import OnboardingPage from '@/pages/onboarding';
+import AuthReturnPage from '@/pages/auth-return';
 import DashboardLayout from '@/layouts/dashboard-layout';
 import { useAuth } from '@/lib/auth-context';
+import { onboardingApi } from '@/lib/api-client';
 
 const OverviewPage = lazy(() => import('@/pages/dashboard/overview'));
+const PlaygroundPage = lazy(() => import('@/pages/dashboard/playground'));
 const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
 const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
 const LeadsPage = lazy(() => import('@/pages/dashboard/leads'));
@@ -21,6 +26,58 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   if (isLoading) return null;
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+  return <>{children}</>;
+}
+
+function CenteredLoader() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+    </div>
+  );
+}
+
+/**
+ * Gate for post-onboarding routes (dashboard). If the user hasn't finished
+ * the onboarding wizard yet (i.e. `onboardingCompletedAt` is still null on
+ * their User row), bounce them to /onboarding. Uses the same TanStack
+ * Query cache key as `useOnboarding`, so completion inside the wizard
+ * unlocks the gate on the same render cycle without a round-trip.
+ */
+function RequireOnboardingComplete({ children }: { children: React.ReactNode }) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['onboarding', 'state'],
+    queryFn: () => onboardingApi.getState(),
+    staleTime: 30_000,
+  });
+
+  if (isLoading) return <CenteredLoader />;
+  // On query error, fail open rather than trapping the user. The gate is
+  // a UX nicety, not a security boundary — AI booking creation is gated
+  // on an active subscription server-side regardless.
+  if (isError) return <>{children}</>;
+  if (!data?.completedAt) {
+    return <Navigate to="/onboarding" replace />;
+  }
+  return <>{children}</>;
+}
+
+/**
+ * Inverse gate for /onboarding. Once the wizard is finished, the user
+ * shouldn't be able to revisit it — they'd just end up clicking through
+ * a read-only version of the same screens. Bounces to /dashboard instead.
+ */
+function RedirectIfOnboarded({ children }: { children: React.ReactNode }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['onboarding', 'state'],
+    queryFn: () => onboardingApi.getState(),
+    staleTime: 30_000,
+  });
+
+  if (isLoading) return <CenteredLoader />;
+  if (data?.completedAt) {
+    return <Navigate to="/dashboard" replace />;
   }
   return <>{children}</>;
 }
@@ -57,7 +114,17 @@ export function AppRoutes() {
           path="/onboarding"
           element={
             <RequireAuth>
-              <OnboardingPage />
+              <RedirectIfOnboarded>
+                <OnboardingPage />
+              </RedirectIfOnboarded>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/auth-return"
+          element={
+            <RequireAuth>
+              <AuthReturnPage />
             </RequireAuth>
           }
         />
@@ -65,7 +132,9 @@ export function AppRoutes() {
           path="/dashboard"
           element={
             <RequireAuth>
-              <DashboardLayout />
+              <RequireOnboardingComplete>
+                <DashboardLayout />
+              </RequireOnboardingComplete>
             </RequireAuth>
           }
         >
@@ -74,6 +143,14 @@ export function AppRoutes() {
             element={
               <Suspense>
                 <OverviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="playground"
+            element={
+              <Suspense>
+                <PlaygroundPage />
               </Suspense>
             }
           />

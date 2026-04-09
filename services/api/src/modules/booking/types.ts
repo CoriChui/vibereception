@@ -33,12 +33,27 @@ export type BookingCapabilities = {
   supportsWebhooks: boolean;
 };
 
-/** Service catalog item as returned by an external provider (Square only). */
+/**
+ * Service catalog item as returned by an external provider. Returned
+ * by provider adapters' `listServices(salonId)` method and shown to
+ * the salon owner in the "Import from <provider>" flow so they can
+ * bulk-create local SalonService rows with matching names + durations.
+ *
+ * Price handling varies:
+ *   - Square exposes prices natively → `priceCents` is always populated.
+ *   - Calendly has no price field on event types → `priceCents` is undefined,
+ *     and the import UI requires the user to type a price per row.
+ *
+ * `externalId` is the provider-native identifier (Square CatalogObject ID,
+ * Calendly event_type URI). It's persisted on SalonService.externalServiceId
+ * so the booking adapter can route by ID instead of name-matching.
+ */
 export type ExternalService = {
   externalId: string;
   name: string;
   durationMinutes: number;
   priceCents?: number;
+  description?: string;
 };
 
 export type CreateBookingParams = {
@@ -55,6 +70,12 @@ export type CreateBookingParams = {
   /** Conversation that produced the booking, if any */
   conversationId?: string;
   notes?: string;
+  /**
+   * When true, any Booking/Customer rows created by the adapter get
+   * `isSandbox: true` so they're excluded from real metrics + calendar.
+   * Used by the Playground feature.
+   */
+  isSandbox?: boolean;
 };
 
 export type BookingLinkParams = {
@@ -103,6 +124,13 @@ export type BookingRecord = {
   customerPhone: string | null;
   customerEmail: string | null;
   notes: string | null;
+  isSandbox: boolean;
+  /** Provenance — which booking provider the row originated from (null for
+   *  manually-created or Built-in bookings that aren't tied to a provider). */
+  provider: BookingProvider | null;
+  /** How the row landed in the Booking table (AI-driven, manual entry,
+   *  synced from provider webhook, or bulk-imported at connect time). */
+  createdVia: 'AI_BOT' | 'MANUAL' | 'PROVIDER_SYNC' | 'IMPORTED';
 };
 
 /** Identifies a specific booking by either internal id or external id. */
