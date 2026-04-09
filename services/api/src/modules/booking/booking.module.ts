@@ -14,6 +14,7 @@ import { CalendlyBookingProvider } from './providers/calendly.provider.js';
 import { GoogleCalendarBookingProvider } from './providers/google-calendar.provider.js';
 import { SquareBookingProvider } from './providers/square.provider.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
+import { WatchChannelRenewalService } from './watch-channel-renewal.service.js';
 
 /*
  * BookingModule — multi-provider booking layer.
@@ -46,6 +47,7 @@ import { BookingProviderRegistry } from './providers/booking-provider.registry.j
     GoogleCalendarBookingProvider,
     SquareBookingProvider,
     AppleCalendarBookingProvider,
+    WatchChannelRenewalService,
   ],
   exports: [BookingService, BookingProviderRegistry, ImportJobRunner, SmartImportService],
 })

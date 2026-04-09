@@ -53,8 +53,8 @@ import { buildDedupeKey } from '../utils/dedupe.js';
  *
  * Webhook watch channels are registered after OAuth connect. Google
  * sends push notifications (state: 'exists') to our receiver endpoint
- * whenever calendar events change. Channels expire after 7 days and
- * need a cron job for renewal (see TODO in registerWatchChannel).
+ * whenever calendar events change. Channels expire after 7 days;
+ * WatchChannelRenewalService (cron) renews them before expiry.
  */
 
 const GOOGLE_OAUTH_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -247,7 +247,7 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     // Register a watch channel for real-time push notifications. Non-fatal
     // — if this fails the OAuth connect itself still succeeds; the salon
     // just won't receive real-time calendar updates until they re-connect.
-    await this.registerWatchChannel(salonId, tokenData.access_token).catch((err) => {
+    await this.registerWatchChannel(salonId).catch((err) => {
       this.logger.warn(
         `Google Calendar watch channel registration failed for salon ${salonId}: ${(err as Error).message} — continuing without real-time sync`,
       );
@@ -706,7 +706,20 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
    * style polling) that iterates GOOGLE_CALENDAR connections where
    * config.watchExpiration < now() + 1 day and re-registers the channel.
    */
-  private async registerWatchChannel(salonId: string, accessToken: string): Promise<void> {
+  /**
+   * Register (or re-register) a Google Calendar watch channel for the
+   * given salon. Resolves the access token internally and refreshes it
+   * if needed, so callers only need the salonId.
+   *
+   * Called at OAuth-connect time and by WatchChannelRenewalService (cron)
+   * to renew channels before their 7-day TTL expires.
+   */
+  async registerWatchChannel(salonId: string): Promise<void> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+
     const frontendUrl = this.config.get('frontendUrl', { infer: true });
     // Same origin as the OAuth callback — in dev this is the ngrok static
     // domain; in prod it's the public API host. Reuses FRONTEND_URL for
@@ -743,13 +756,9 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
 
     // Persist channel metadata in the connection's config JSON for
     // later teardown (disconnect) and renewal (cron).
-    const connection = await this.prisma.bookingConnection.findFirst({
-      where: { salonId, provider: 'GOOGLE_CALENDAR' },
-    });
-    if (!connection) return;
-    const existingConfig = (connection.config as Record<string, unknown> | null) ?? {};
+    const existingConfig = (fresh.config as Record<string, unknown> | null) ?? {};
     await this.prisma.bookingConnection.update({
-      where: { id: connection.id },
+      where: { id: fresh.id },
       data: {
         config: {
           ...existingConfig,
