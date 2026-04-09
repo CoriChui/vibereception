@@ -5,6 +5,7 @@ import {
   Headers,
   HttpCode,
   Logger,
+  BadRequestException,
   NotFoundException,
   Param,
   Patch,
@@ -325,6 +326,42 @@ export class BookingController {
       { newStartTime: new Date(body.newStartTime), newDurationMinutes: body.newDurationMinutes },
     );
     return ApiResponseDto.ok({ rescheduled: true });
+  }
+
+  @Patch(':id/status')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update booking status (completed, no-show)' })
+  async updateBookingStatus(
+    @CurrentUser() user: User,
+    @Param('id') bookingId: string,
+    @Body() body: { status: 'COMPLETED' | 'NO_SHOW' },
+  ) {
+    const salon = await this.getSalonForUser(user.id);
+    // Verify booking belongs to salon
+    const booking = await this.prisma.booking.findFirst({
+      where: { id: bookingId, salonId: salon.id, deletedAt: null },
+    });
+    if (!booking) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.BOOKING.NOT_FOUND, message: 'Booking not found' }],
+      });
+    }
+    if (!['CONFIRMED', 'PENDING'].includes(booking.status)) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: `Cannot update a ${booking.status.toLowerCase()} booking`,
+          },
+        ],
+      });
+    }
+    await this.prisma.booking.update({
+      where: { id: bookingId },
+      data: { status: body.status },
+    });
+    return ApiResponseDto.ok({ status: body.status });
   }
 
   // ── Generic OAuth callback (public) ──────────────────────────────

@@ -469,6 +469,15 @@ export const bookingApi = {
   refreshBookings(): Promise<{ imported: number }> {
     return apiClient<{ imported: number }>('/booking/refresh', { method: 'POST' });
   },
+  updateBookingStatus(
+    bookingId: string,
+    status: 'COMPLETED' | 'NO_SHOW',
+  ): Promise<{ status: string }> {
+    return apiClient<{ status: string }>(`/booking/${bookingId}/status`, {
+      method: 'PATCH',
+      body: { status },
+    });
+  },
   cancelBooking(bookingId: string): Promise<{ cancelled: boolean }> {
     return apiClient<{ cancelled: boolean }>(`/booking/${bookingId}/cancel`, { method: 'PATCH' });
   },

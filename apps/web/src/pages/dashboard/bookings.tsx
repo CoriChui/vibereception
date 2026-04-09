@@ -70,12 +70,19 @@ export default function BookingsPage() {
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
   const [detail, setDetail] = useState<DetailView>(null);
   const [newBookingOpen, setNewBookingOpen] = useState(false);
+  const [newBookingDate, setNewBookingDate] = useState('');
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
     queryFn: () => salonApi.getSalon(),
   });
   const tz = salon?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const { data: bookingStatus } = useQuery({
+    queryKey: ['booking-status'],
+    queryFn: () => bookingApi.getStatus(),
+  });
+  const isBuiltIn = bookingStatus?.activeProvider === 'BUILT_IN';
 
   const { startOfGrid, endOfGrid, days } = useMemo(() => buildMonthGrid(cursor), [cursor]);
 
@@ -144,14 +151,19 @@ export default function BookingsPage() {
           >
             Today
           </button>
-          <button
-            type="button"
-            onClick={() => setNewBookingOpen(true)}
-            className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-            New booking
-          </button>
+          {isBuiltIn && (
+            <button
+              type="button"
+              onClick={() => {
+                setNewBookingDate('');
+                setNewBookingOpen(true);
+              }}
+              className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+              New booking
+            </button>
+          )}
         </div>
       </div>
 
@@ -214,7 +226,15 @@ export default function BookingsPage() {
                   className={cn(
                     'min-h-[120px] border-b border-r border-border p-2 transition-colors',
                     inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
+                    isBuiltIn && inMonth && 'cursor-pointer hover:bg-accent/[0.02]',
                   )}
+                  onClick={() => {
+                    if (!isBuiltIn || !inMonth) return;
+                    // Pre-fill the date at 9am salon time for the create form
+                    const dateStr = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}T09:00`;
+                    setNewBookingDate(dateStr);
+                    setNewBookingOpen(true);
+                  }}
                 >
                   <div className="mb-1 flex items-center justify-between">
                     <span
@@ -270,6 +290,7 @@ export default function BookingsPage() {
           <SingleBookingSheet
             booking={detail.booking}
             tz={tz}
+            isBuiltIn={isBuiltIn}
             onSelectRelated={(b) => setDetail({ kind: 'single', booking: b })}
             onCancelled={() => setDetail(null)}
           />
@@ -286,7 +307,7 @@ export default function BookingsPage() {
 
       {/* New booking slide-out */}
       <EditorialSheet open={newBookingOpen} onOpenChange={setNewBookingOpen}>
-        <NewBookingSheet onCreated={() => setNewBookingOpen(false)} />
+        <NewBookingSheet prefillDate={newBookingDate} onCreated={() => setNewBookingOpen(false)} />
       </EditorialSheet>
     </div>
   );
@@ -337,11 +358,13 @@ function BookingCell({
 function SingleBookingSheet({
   booking,
   tz,
+  isBuiltIn,
   onSelectRelated: _onSelectRelated,
   onCancelled,
 }: {
   booking: BookingRecord;
   tz?: string;
+  isBuiltIn?: boolean;
   onSelectRelated: (b: BookingRecord) => void;
   onCancelled?: () => void;
 }) {
@@ -350,32 +373,38 @@ function SingleBookingSheet({
   const [showReschedule, setShowReschedule] = useState(false);
   const [newTime, setNewTime] = useState('');
 
+  const invalidateAndClose = (message: string) => {
+    void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    toast({ message });
+    onCancelled?.();
+  };
+
   const cancelMutation = useMutation({
     mutationFn: () => bookingApi.cancelBooking(booking.id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      toast({ message: `${booking.serviceName} cancelled.` });
-      onCancelled?.();
-    },
+    onSuccess: () => invalidateAndClose(`${booking.serviceName} cancelled.`),
   });
 
   const rescheduleMutation = useMutation({
     mutationFn: (startTime: string) => bookingApi.rescheduleBooking(booking.id, startTime),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      toast({ message: `${booking.serviceName} rescheduled.` });
-      setShowReschedule(false);
-      onCancelled?.(); // close sheet
-    },
+    onSuccess: () => invalidateAndClose(`${booking.serviceName} rescheduled.`),
   });
 
-  // Only show Cancel/Reschedule for providers that support it.
-  // Calendly is link-tier (no API cancel/reschedule). External bookings
-  // from providers no longer connected can't be modified either.
-  const NO_MODIFY_PROVIDERS = new Set(['CALENDLY']);
-  const canModify =
-    (booking.status === 'CONFIRMED' || booking.status === 'PENDING') &&
-    !NO_MODIFY_PROVIDERS.has(booking.provider ?? '');
+  const statusMutation = useMutation({
+    mutationFn: (status: 'COMPLETED' | 'NO_SHOW') =>
+      bookingApi.updateBookingStatus(booking.id, status),
+    onSuccess: (_, status) =>
+      invalidateAndClose(
+        status === 'COMPLETED'
+          ? `${booking.serviceName} marked as completed.`
+          : `${booking.serviceName} marked as no-show.`,
+      ),
+  });
+
+  // Built-in bookings: full management (cancel, reschedule, mark status)
+  // External provider bookings: read-only (owner manages in their calendar)
+  const isActive = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
+  const canModify = isActive && isBuiltIn && !booking.provider;
+  const canMarkStatus = isActive && isBuiltIn && !booking.provider;
 
   return (
     <EditorialSheetContent
@@ -423,6 +452,17 @@ function SingleBookingSheet({
           {booking.notes && <DetailRow label="Notes" value={booking.notes} multiline />}
         </div>
 
+        {/* External provider: read-only notice */}
+        {!canModify && isActive && booking.provider && (
+          <div className="border-t border-border pt-6">
+            <p className="text-[11px] italic text-muted-foreground/60">
+              Manage this booking in {formatProvider(booking.provider)} — changes sync back
+              automatically.
+            </p>
+          </div>
+        )}
+
+        {/* Built-in: full management */}
         {canModify && (
           <div className="space-y-4 border-t border-border pt-6">
             {showReschedule ? (
@@ -458,7 +498,7 @@ function SingleBookingSheet({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <EditorialCancelButton type="button" onClick={() => setShowReschedule(true)}>
                   Reschedule
                 </EditorialCancelButton>
@@ -467,8 +507,27 @@ function SingleBookingSheet({
                   onClick={() => cancelMutation.mutate()}
                   disabled={cancelMutation.isPending}
                 >
-                  {cancelMutation.isPending ? 'Cancelling...' : 'Cancel booking'}
+                  {cancelMutation.isPending ? 'Cancelling...' : 'Cancel'}
                 </EditorialCancelButton>
+                {canMarkStatus && (
+                  <>
+                    <EditorialSubmitButton
+                      type="button"
+                      onClick={() => statusMutation.mutate('COMPLETED')}
+                      loading={statusMutation.isPending}
+                      loadingText="Saving"
+                    >
+                      Mark completed
+                    </EditorialSubmitButton>
+                    <EditorialCancelButton
+                      type="button"
+                      onClick={() => statusMutation.mutate('NO_SHOW')}
+                      disabled={statusMutation.isPending}
+                    >
+                      No-show
+                    </EditorialCancelButton>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -565,12 +624,18 @@ function DayListSheet({
 
 // ── Sheet variant: new booking form ──────────────────────────────
 
-function NewBookingSheet({ onCreated }: { onCreated: () => void }) {
+function NewBookingSheet({
+  prefillDate,
+  onCreated,
+}: {
+  prefillDate?: string;
+  onCreated: () => void;
+}) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [serviceName, setServiceName] = useState('');
-  const [startTime, setStartTime] = useState('');
+  const [startTime, setStartTime] = useState(prefillDate ?? '');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [customerName, setCustomerName] = useState('');
   const [notes, setNotes] = useState('');
