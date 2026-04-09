@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
@@ -7,7 +7,10 @@ import {
   EditorialSheet,
   EditorialSheetBody,
   EditorialSheetContent,
+  EditorialCancelButton,
+  EditorialSubmitButton,
 } from '@/components/ui/editorial-sheet';
+import { useToast } from '@/components/ui/editorial-toast';
 import {
   bookingApi,
   salonApi,
@@ -254,6 +257,7 @@ export default function BookingsPage() {
             booking={detail.booking}
             tz={tz}
             onSelectRelated={(b) => setDetail({ kind: 'single', booking: b })}
+            onCancelled={() => setDetail(null)}
           />
         )}
         {detail?.kind === 'day' && (
@@ -315,11 +319,45 @@ function SingleBookingSheet({
   booking,
   tz,
   onSelectRelated: _onSelectRelated,
+  onCancelled,
 }: {
   booking: BookingRecord;
   tz?: string;
   onSelectRelated: (b: BookingRecord) => void;
+  onCancelled?: () => void;
 }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [newTime, setNewTime] = useState('');
+
+  const cancelMutation = useMutation({
+    mutationFn: () => bookingApi.cancelBooking(booking.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      toast({ message: `${booking.serviceName} cancelled.` });
+      onCancelled?.();
+    },
+  });
+
+  const rescheduleMutation = useMutation({
+    mutationFn: (startTime: string) => bookingApi.rescheduleBooking(booking.id, startTime),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      toast({ message: `${booking.serviceName} rescheduled.` });
+      setShowReschedule(false);
+      onCancelled?.(); // close sheet
+    },
+  });
+
+  // Only show Cancel/Reschedule for providers that support it.
+  // Calendly is link-tier (no API cancel/reschedule). External bookings
+  // from providers no longer connected can't be modified either.
+  const NO_MODIFY_PROVIDERS = new Set(['CALENDLY']);
+  const canModify =
+    (booking.status === 'CONFIRMED' || booking.status === 'PENDING') &&
+    !NO_MODIFY_PROVIDERS.has(booking.provider ?? '');
+
   return (
     <EditorialSheetContent
       title={booking.serviceName}
@@ -365,6 +403,57 @@ function SingleBookingSheet({
           {booking.customerEmail && <DetailRow label="Email" value={booking.customerEmail} />}
           {booking.notes && <DetailRow label="Notes" value={booking.notes} multiline />}
         </div>
+
+        {canModify && (
+          <div className="space-y-4 border-t border-border pt-6">
+            {showReschedule ? (
+              <div className="space-y-3">
+                <label className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                  New date &amp; time
+                </label>
+                <input
+                  type="datetime-local"
+                  value={newTime}
+                  onChange={(e) => setNewTime(e.target.value)}
+                  className="w-full border-b border-border bg-transparent py-2 text-[14px] text-foreground focus:border-accent focus:outline-none"
+                />
+                <div className="flex items-center gap-3 pt-2">
+                  <EditorialSubmitButton
+                    type="button"
+                    onClick={() => {
+                      if (newTime) rescheduleMutation.mutate(new Date(newTime).toISOString());
+                    }}
+                    loading={rescheduleMutation.isPending}
+                    loadingText="Saving"
+                    disabled={!newTime}
+                  >
+                    Confirm
+                  </EditorialSubmitButton>
+                  <EditorialCancelButton
+                    type="button"
+                    onClick={() => setShowReschedule(false)}
+                    disabled={rescheduleMutation.isPending}
+                  >
+                    Back
+                  </EditorialCancelButton>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <EditorialCancelButton type="button" onClick={() => setShowReschedule(true)}>
+                  Reschedule
+                </EditorialCancelButton>
+                <EditorialCancelButton
+                  type="button"
+                  onClick={() => cancelMutation.mutate()}
+                  disabled={cancelMutation.isPending}
+                >
+                  {cancelMutation.isPending ? 'Cancelling...' : 'Cancel booking'}
+                </EditorialCancelButton>
+              </div>
+            )}
+          </div>
+        )}
       </EditorialSheetBody>
     </EditorialSheetContent>
   );

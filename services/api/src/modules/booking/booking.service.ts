@@ -169,9 +169,31 @@ export class BookingService {
     return adapter.createBookingOrLink(salonId, params);
   }
 
+  /**
+   * Resolve the adapter for a specific booking — uses the booking's own
+   * provider (not the salon's current active provider) so that cancel and
+   * reschedule go through the correct system.
+   */
+  private async getAdapterForBooking(salonId: string, ref: BookingRef) {
+    if (ref.kind === 'internal') {
+      const booking = await this.prisma.booking.findUnique({
+        where: { id: ref.id },
+        select: { provider: true, salonId: true },
+      });
+      if (!booking || booking.salonId !== salonId) {
+        throw new NotFoundException({
+          errors: [{ code: ErrorCodes.BOOKING.NOT_FOUND, message: 'Booking not found' }],
+        });
+      }
+      const provider = booking.provider ?? (await this.getActiveProvider(salonId));
+      return this.registry.resolve(provider);
+    }
+    return this.registry.resolve(ref.provider);
+  }
+
   async cancelBooking(salonId: string, ref: BookingRef): Promise<void> {
     await this.assertActiveSubscription(salonId);
-    const adapter = await this.getAdapter(salonId);
+    const adapter = await this.getAdapterForBooking(salonId, ref);
     if (!adapter.cancelBooking || !adapter.capabilities.canCancel) {
       throw new ForbiddenException({
         errors: [
@@ -191,7 +213,7 @@ export class BookingService {
     params: RescheduleParams,
   ): Promise<void> {
     await this.assertActiveSubscription(salonId);
-    const adapter = await this.getAdapter(salonId);
+    const adapter = await this.getAdapterForBooking(salonId, ref);
     if (!adapter.rescheduleBooking || !adapter.capabilities.canReschedule) {
       throw new ForbiddenException({
         errors: [

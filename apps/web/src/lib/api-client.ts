@@ -455,6 +455,15 @@ export const bookingApi = {
   getImportableServices(): Promise<ImportableServicesResponse> {
     return apiClient<ImportableServicesResponse>('/booking/services/importable');
   },
+  cancelBooking(bookingId: string): Promise<{ cancelled: boolean }> {
+    return apiClient<{ cancelled: boolean }>(`/booking/${bookingId}/cancel`, { method: 'PATCH' });
+  },
+  rescheduleBooking(bookingId: string, newStartTime: string): Promise<{ rescheduled: boolean }> {
+    return apiClient<{ rescheduled: boolean }>(`/booking/${bookingId}/reschedule`, {
+      method: 'PATCH',
+      body: { newStartTime },
+    });
+  },
   listBookings(start: Date, end: Date): Promise<{ bookings: BookingRecord[] }> {
     const params = new URLSearchParams({
       start: start.toISOString(),

@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -246,6 +247,36 @@ export class BookingController {
     const adapter = this.registry.resolve(provider);
     const url = await adapter.getAuthUrl(salon.id);
     return ApiResponseDto.ok({ url });
+  }
+
+  // ── Cancel / Reschedule ──────────────────────────────────────────
+
+  @Patch(':id/cancel')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Cancel a booking' })
+  async cancelBooking(@CurrentUser() user: User, @Param('id') bookingId: string) {
+    const salon = await this.getSalonForUser(user.id);
+    await this.bookingService.cancelBooking(salon.id, { kind: 'internal', id: bookingId });
+    return ApiResponseDto.ok({ cancelled: true });
+  }
+
+  @Patch(':id/reschedule')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Reschedule a booking to a new time' })
+  async rescheduleBooking(
+    @CurrentUser() user: User,
+    @Param('id') bookingId: string,
+    @Body() body: { newStartTime: string; newDurationMinutes?: number },
+  ) {
+    const salon = await this.getSalonForUser(user.id);
+    await this.bookingService.rescheduleBooking(
+      salon.id,
+      { kind: 'internal', id: bookingId },
+      { newStartTime: new Date(body.newStartTime), newDurationMinutes: body.newDurationMinutes },
+    );
+    return ApiResponseDto.ok({ rescheduled: true });
   }
 
   // ── Generic OAuth callback (public) ──────────────────────────────
