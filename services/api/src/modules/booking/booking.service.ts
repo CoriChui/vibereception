@@ -170,6 +170,7 @@ export class BookingService {
       const conflict = await this.prisma.booking.findFirst({
         where: {
           salonId,
+          deletedAt: null,
           status: { in: ['PENDING', 'CONFIRMED'] },
           isSandbox: params.isSandbox ?? false,
           startTime: { lt: endTime },
@@ -202,8 +203,8 @@ export class BookingService {
    */
   private async getAdapterForBooking(salonId: string, ref: BookingRef) {
     if (ref.kind === 'internal') {
-      const booking = await this.prisma.booking.findUnique({
-        where: { id: ref.id },
+      const booking = await this.prisma.booking.findFirst({
+        where: { id: ref.id, deletedAt: null },
         select: { provider: true, salonId: true },
       });
       if (!booking || booking.salonId !== salonId) {
@@ -283,8 +284,8 @@ export class BookingService {
     errorCode: string,
     verb: string,
   ): Promise<void> {
-    const booking = await this.prisma.booking.findUnique({
-      where: { id: bookingId },
+    const booking = await this.prisma.booking.findFirst({
+      where: { id: bookingId, deletedAt: null },
       select: { status: true, salonId: true },
     });
     if (!booking || booking.salonId !== salonId) {

@@ -319,7 +319,7 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
 
     if (dedupeKey) {
       const existing = await this.prisma.customer.findFirst({
-        where: { salonId, dedupeKey },
+        where: { salonId, dedupeKey, deletedAt: null },
       });
       if (existing) {
         await this.prisma.customer.update({

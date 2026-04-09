@@ -52,6 +52,7 @@ export class CustomersController {
 
     const where = {
       salonId: salon.id,
+      deletedAt: null,
       // Sandbox customers ARE included so salon owners see test customers
       // created during Playground sessions. Each row carries isSandbox for
       // optional visual marking on the frontend.

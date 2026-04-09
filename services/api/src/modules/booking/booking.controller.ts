@@ -32,7 +32,9 @@ import {
   CalendlyBookingProvider,
   type CalendlyInviteeWebhookPayload,
 } from './providers/calendly.provider.js';
+import { GoogleCalendarBookingProvider } from './providers/google-calendar.provider.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
+import { SquareBookingProvider } from './providers/square.provider.js';
 
 /** Map URL slug → BookingProvider enum value for the generic OAuth callback. */
 const PROVIDER_SLUG_MAP: Record<string, BookingProviderEnum> = {
@@ -62,6 +64,8 @@ export class BookingController {
     private readonly config: ConfigService<AppConfig, true>,
     private readonly appleProvider: AppleCalendarBookingProvider,
     private readonly calendlyProvider: CalendlyBookingProvider,
+    private readonly googleProvider: GoogleCalendarBookingProvider,
+    private readonly squareProvider: SquareBookingProvider,
   ) {}
 
   // ── Salon resolution helper ───────────────────────────────────────
@@ -451,6 +455,100 @@ export class BookingController {
       `Calendly webhook: ${payload.event} for ${payload.payload.scheduled_event.uri}`,
     );
     await this.calendlyProvider.handleInviteeWebhook(payload);
+    return { received: true };
+  }
+
+  // ── Google Calendar push notification receiver (public) ──────────
+
+  /**
+   * POST /api/booking/webhooks/google
+   *
+   * Receives push notifications from Google Calendar watch channels.
+   * Google sends custom headers identifying the channel and the type
+   * of change. state='sync' is the initial verification handshake —
+   * we acknowledge with 200. state='exists' means events have changed
+   * and we need to fetch and sync them.
+   *
+   * No HMAC verification is needed: Google watch channels are secured
+   * by the unique channel ID (UUID) that we generate and store in the
+   * BookingConnection config. Only Google knows this channel ID because
+   * we registered it via an authenticated API call.
+   */
+  @Post('webhooks/google')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Google Calendar push notification receiver' })
+  async handleGoogleWebhook(
+    @Headers('x-goog-channel-id') channelId: string | undefined,
+    @Headers('x-goog-resource-id') resourceId: string | undefined,
+    @Headers('x-goog-resource-state') state: string | undefined,
+  ): Promise<{ received: true }> {
+    // state === 'sync' is the initial verification handshake — just ack.
+    if (state === 'sync') {
+      this.logger.log('Google Calendar webhook: sync handshake received');
+      return { received: true };
+    }
+
+    if (!channelId || !resourceId) {
+      this.logger.warn('Google Calendar webhook missing channel-id or resource-id headers');
+      return { received: true };
+    }
+
+    if (state === 'exists') {
+      this.logger.log(`Google Calendar webhook: events changed for channelId=${channelId}`);
+      try {
+        await this.googleProvider.handlePushNotification(channelId, resourceId);
+      } catch (err) {
+        this.logger.error(`Google Calendar webhook handler failed: ${(err as Error).message}`);
+        // Still return 200 — Google retries on non-2xx, and if our handler
+        // threw it was already logged + audited. Retrying would be safe
+        // (handler is idempotent) but we avoid the noise for now.
+      }
+    } else {
+      this.logger.log(`Google Calendar webhook: ignoring state=${state}`);
+    }
+
+    return { received: true };
+  }
+
+  // ── Square webhook receiver (public, HMAC-signed) ────────────────
+
+  /**
+   * POST /api/booking/webhooks/square
+   *
+   * Receives booking.created, booking.updated, booking.cancelled events
+   * from Square's webhook subscription. Verifies the HMAC-SHA256
+   * signature (x-square-hmacsha256-signature header) using the per-
+   * connection signature key stored at webhook registration time.
+   *
+   * Always responds 200 on success so Square considers the delivery
+   * successful. Signature failures respond 401. Handler errors also
+   * return non-2xx so Square retries — the handler is idempotent.
+   *
+   * Raw body access relies on `rawBody: true` in NestFactory.create
+   * (same setup as Calendly webhook).
+   */
+  @Post('webhooks/square')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Square webhook receiver (public, HMAC-signed)' })
+  async handleSquareWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('x-square-hmacsha256-signature') signature: string | undefined,
+  ): Promise<{ received: true }> {
+    if (!req.rawBody) {
+      this.logger.warn('Square webhook missing raw body — signature cannot be verified');
+      throw new UnauthorizedException({
+        errors: [{ code: ErrorCodes.BOOKING.OAUTH_FAILED, message: 'Missing raw body' }],
+      });
+    }
+
+    try {
+      await this.squareProvider.handleWebhook(req.rawBody, signature ?? null);
+    } catch (err) {
+      this.logger.error(`Square webhook handler failed: ${(err as Error).message}`);
+      // Re-throw so Square sees a non-2xx and retries (handler is idempotent).
+      throw err;
+    }
+
     return { received: true };
   }
 

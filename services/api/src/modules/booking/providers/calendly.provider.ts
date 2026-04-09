@@ -381,6 +381,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     const rows = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         provider: 'CALENDLY',
         startTime: { lt: range.end },
         endTime: { gt: range.start },
@@ -938,7 +939,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         let customerId: string | null = null;
         if (inviteePayload.email) {
           const customer = await this.prisma.customer.findFirst({
-            where: { salonId: connection.salonId, email: inviteePayload.email },
+            where: { salonId: connection.salonId, email: inviteePayload.email, deletedAt: null },
             select: { id: true },
           });
           customerId = customer?.id ?? null;
@@ -951,6 +952,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         const possibleSandboxOrigin = await this.prisma.booking.findFirst({
           where: {
             salonId: connection.salonId,
+            deletedAt: null,
             isSandbox: true,
             startTime: {
               gte: new Date(startTime.getTime() - 60_000),

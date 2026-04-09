@@ -6,11 +6,12 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import {
   BookingCreatedVia,
   BookingStatus,
   type BookingConnection,
+  type Prisma,
   type BookingProvider as BookingProviderEnum,
 } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
@@ -30,6 +31,7 @@ import type {
   ProviderTier,
   RescheduleParams,
   Slot,
+  WebhookEvent,
 } from '../types.js';
 import { buildDedupeKey } from '../utils/dedupe.js';
 
@@ -44,8 +46,8 @@ import { buildDedupeKey } from '../utils/dedupe.js';
  *   - Auto-uses the merchant's first location (no picker UI for MVP)
  *   - 24-month structured import on connect (no LLM needed — Square
  *     returns fully structured data)
- *   - Webhook subscription is stubbed (handleWebhook present but the
- *     subscription registration step is deferred to a follow-up)
+ *   - Webhook subscription registered on OAuth connect for real-time
+ *     booking sync (booking.created, booking.updated, booking.cancelled)
  *
  * Square's OAuth tokens have ~30-day expiry and refresh works via
  * /v2/o2/token with grant_type=refresh_token. We use a 6-hour buffer
@@ -149,6 +151,36 @@ interface SquareCatalogItem {
 interface SquareCatalogListResponse {
   objects?: SquareCatalogItem[];
   cursor?: string;
+}
+
+interface SquareWebhookSubscriptionResponse {
+  subscription?: {
+    id: string;
+    name?: string;
+    enabled?: boolean;
+    event_types?: string[];
+    notification_url?: string;
+    signature_key?: string;
+    api_version?: string;
+  };
+}
+
+/**
+ * Shape of a Square webhook event envelope. Square wraps the domain event
+ * in a top-level object with `type`, `merchant_id`, and `data`.
+ */
+interface SquareWebhookPayload {
+  type: string;
+  merchant_id: string;
+  event_id?: string;
+  created_at?: string;
+  data?: {
+    type?: string;
+    id?: string;
+    object?: {
+      booking?: SquareBooking;
+    };
+  };
 }
 
 @Injectable()
@@ -306,6 +338,15 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       this.logger.warn(`Square historical import failed: ${(err as Error).message}`);
     }
 
+    // Register webhook subscription for real-time booking sync. Non-fatal —
+    // if this fails the OAuth connect itself still succeeds; the salon just
+    // won't receive real-time booking updates until they re-connect.
+    await this.registerWebhookSubscription(salonId, tokenData.access_token).catch((err) => {
+      this.logger.warn(
+        `Square webhook registration failed for salon ${salonId}: ${(err as Error).message} — continuing without webhook sync`,
+      );
+    });
+
     return salonId;
   }
 
@@ -314,11 +355,34 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       where: { salonId, provider: 'SQUARE' },
     });
     if (connection) {
+      const encryptionKey = this.config.get('encryptionKey', { infer: true });
+      const accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
+
+      // Best-effort: tear down the webhook subscription before revoking
+      // the token. If this fails we still want disconnect to succeed.
+      const cfg = (connection.config ?? {}) as { squareWebhookSubscriptionId?: string };
+      if (cfg.squareWebhookSubscriptionId) {
+        try {
+          await fetch(
+            `${this.apiBase()}/v2/webhooks/subscriptions/${cfg.squareWebhookSubscriptionId}`,
+            {
+              method: 'DELETE',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                'Square-Version': '2024-12-18',
+              },
+            },
+          );
+        } catch (err) {
+          this.logger.warn(
+            `Square webhook teardown failed for ${cfg.squareWebhookSubscriptionId}: ${(err as Error).message}`,
+          );
+        }
+      }
+
       // Best-effort revoke — Square's revoke endpoint requires
       // Authorization: Client {app_secret} + access_token in body.
       try {
-        const encryptionKey = this.config.get('encryptionKey', { infer: true });
-        const accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
         const appId = this.config.get('square.appId', { infer: true });
         const appSecret = this.config.get('square.appSecret', { infer: true });
         await fetch(`${this.connectBase()}/oauth2/revoke`, {
@@ -385,6 +449,7 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
     const bookings = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         provider: 'SQUARE',
         status: { in: ['PENDING', 'CONFIRMED'] },
         startTime: { lt: range.end },
@@ -411,6 +476,7 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
     const rows = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         provider: 'SQUARE',
         startTime: { lt: range.end },
         endTime: { gt: range.start },
@@ -592,6 +658,292 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
     // /v2/bookings/{id} here too.
   }
 
+  // ── Webhook handling ──────────────────────────────────────────────
+
+  /**
+   * Verify the HMAC-SHA256 signature on an incoming Square webhook request.
+   *
+   * Square signs webhooks as: HMAC-SHA256(notification_url + raw_body)
+   * using the webhook subscription's signature_key. The signature is
+   * sent in the `x-square-hmacsha256-signature` header as base64.
+   *
+   * If no signature key is stored in the connection config we log a
+   * warning and return true (best-effort MVP — the salon still gets
+   * real-time updates).
+   */
+  verifyWebhookSignature(
+    rawBody: Buffer,
+    signature: string | null,
+    signatureKey: string | null,
+    notificationUrl: string,
+  ): boolean {
+    if (!signatureKey) {
+      this.logger.warn(
+        'Square webhook signature key not configured on connection — skipping verification',
+      );
+      return true;
+    }
+    if (!signature) return false;
+
+    const payload = notificationUrl + rawBody.toString('utf8');
+    const expected = createHmac('sha256', signatureKey).update(payload).digest('base64');
+
+    const expectedBuf = Buffer.from(expected, 'base64');
+    const receivedBuf = Buffer.from(signature, 'base64');
+    if (expectedBuf.length !== receivedBuf.length) return false;
+    return timingSafeEqual(expectedBuf, receivedBuf);
+  }
+
+  /**
+   * Process a verified Square webhook payload. Looks up the owning
+   * BookingConnection by merchant_id, then upserts/cancels the booking
+   * in the local DB. Returns normalized WebhookEvent[] for the caller.
+   *
+   * Idempotent: uses the Square booking id as externalBookingId to
+   * match the historical-import convention, so webhook deliveries
+   * won't create duplicate rows.
+   */
+  async handleWebhook(rawBody: Buffer, signature: string | null): Promise<WebhookEvent[]> {
+    let payload: SquareWebhookPayload;
+    try {
+      payload = JSON.parse(rawBody.toString('utf8')) as SquareWebhookPayload;
+    } catch (err) {
+      this.logger.warn(`Square webhook JSON parse failed: ${(err as Error).message}`);
+      return [];
+    }
+
+    const eventType = payload.type;
+    const merchantId = payload.merchant_id;
+    const bookingData = payload.data?.object?.booking;
+    const externalBookingId = bookingData?.id ?? payload.data?.id ?? null;
+
+    // ── Audit log: record receipt ────────────────────────────────────
+    let webhookLogId: string | null = null;
+    try {
+      const log = await this.prisma.webhookLog.create({
+        data: {
+          provider: 'SQUARE',
+          event: eventType,
+          externalBookingId,
+          salonId: null,
+          status: 'received',
+          payload: payload as unknown as Prisma.InputJsonValue,
+        },
+      });
+      webhookLogId = log.id;
+    } catch (logErr) {
+      this.logger.warn(`Failed to create Square webhook audit log: ${(logErr as Error).message}`);
+    }
+
+    // Only process booking events
+    if (
+      eventType !== 'booking.created' &&
+      eventType !== 'booking.updated' &&
+      eventType !== 'booking.cancelled'
+    ) {
+      this.logger.log(`Square webhook: ignoring unsupported event type ${eventType}`);
+      return [];
+    }
+
+    if (!merchantId) {
+      this.logger.warn('Square webhook payload has no merchant_id — dropping');
+      return [];
+    }
+
+    // Find the connection by merchant_id (stored as externalAccountId)
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: {
+        provider: 'SQUARE',
+        externalAccountId: merchantId,
+      },
+    });
+    if (!connection) {
+      this.logger.warn(
+        `Square webhook for unknown merchant ${merchantId} — no matching BookingConnection`,
+      );
+      return [];
+    }
+
+    // Verify signature using the per-connection signature key
+    const cfg = (connection.config ?? {}) as Record<string, unknown>;
+    const signatureKey = (cfg.squareWebhookSignatureKey as string) ?? null;
+    const notificationUrl = (cfg.squareWebhookNotificationUrl as string) ?? '';
+    const sigOk = this.verifyWebhookSignature(rawBody, signature, signatureKey, notificationUrl);
+    if (!sigOk) {
+      this.logger.warn(`Square webhook signature verification failed for merchant ${merchantId}`);
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: { status: 'failed', error: 'Signature verification failed' },
+          });
+        } catch {
+          /* non-fatal */
+        }
+      }
+      return [];
+    }
+
+    // Back-fill salonId on the audit log now that we resolved it.
+    if (webhookLogId) {
+      try {
+        await this.prisma.webhookLog.update({
+          where: { id: webhookLogId },
+          data: { salonId: connection.salonId },
+        });
+      } catch (logErr) {
+        this.logger.warn(
+          `Failed to update Square webhook audit log salonId: ${(logErr as Error).message}`,
+        );
+      }
+    }
+
+    if (!bookingData || !externalBookingId) {
+      this.logger.warn('Square webhook payload has no booking data — dropping');
+      return [];
+    }
+
+    const events: WebhookEvent[] = [];
+
+    try {
+      if (eventType === 'booking.cancelled') {
+        const existing = await this.prisma.booking.findUnique({
+          where: {
+            external_booking_idempotency: {
+              salonId: connection.salonId,
+              provider: 'SQUARE',
+              externalBookingId,
+            },
+          },
+        });
+        if (existing) {
+          await this.prisma.booking.update({
+            where: { id: existing.id },
+            data: { status: BookingStatus.CANCELLED },
+          });
+          this.logger.log(
+            `Square webhook: cancelled booking ${existing.id} (external ${externalBookingId})`,
+          );
+        } else {
+          this.logger.log(
+            `Square webhook: cancel for unknown booking ${externalBookingId} — nothing to update`,
+          );
+        }
+        events.push({ kind: 'booking_cancelled', externalId: externalBookingId, payload });
+      } else {
+        // booking.created or booking.updated — upsert into local table
+        const startAt = bookingData.start_at;
+        if (!startAt) {
+          this.logger.warn(
+            `Square webhook: booking ${externalBookingId} missing start_at — skipping`,
+          );
+          return events;
+        }
+        const startTime = new Date(startAt);
+        if (Number.isNaN(startTime.getTime())) {
+          this.logger.warn(
+            `Square webhook: booking ${externalBookingId} invalid start_at — skipping`,
+          );
+          return events;
+        }
+        const segment = bookingData.appointment_segments?.[0];
+        const durationMinutes = segment?.duration_minutes ?? 60;
+        const endTime = new Date(startTime.getTime() + durationMinutes * 60_000);
+
+        // Try to resolve local customer by Square customer_id
+        let customerId: string | null = null;
+        if (bookingData.customer_id) {
+          const customer = await this.prisma.customer.findFirst({
+            where: {
+              salonId: connection.salonId,
+              externalId: bookingData.customer_id,
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+          customerId = customer?.id ?? null;
+        }
+
+        await this.prisma.booking.upsert({
+          where: {
+            external_booking_idempotency: {
+              salonId: connection.salonId,
+              provider: 'SQUARE',
+              externalBookingId,
+            },
+          },
+          create: {
+            salonId: connection.salonId,
+            customerId,
+            provider: 'SQUARE',
+            externalBookingId,
+            serviceName: 'Square appointment',
+            durationMinutes,
+            startTime,
+            endTime,
+            status: this.mapSquareBookingStatus(bookingData.status),
+            createdVia: BookingCreatedVia.PROVIDER_SYNC,
+            notes: bookingData.customer_note ?? null,
+          },
+          update: {
+            startTime,
+            endTime,
+            durationMinutes,
+            status: this.mapSquareBookingStatus(bookingData.status),
+            notes: bookingData.customer_note ?? null,
+            ...(customerId ? { customerId } : {}),
+          },
+        });
+        this.logger.log(
+          `Square webhook: upserted booking ${externalBookingId} at ${startTime.toISOString()}`,
+        );
+
+        events.push({
+          kind: eventType === 'booking.created' ? 'booking_created' : 'booking_updated',
+          externalId: externalBookingId,
+          payload,
+        });
+      }
+
+      // ── Audit log: mark processed ───────────────────────────────────
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: { status: 'processed' },
+          });
+        } catch (logErr) {
+          this.logger.warn(
+            `Failed to update Square webhook audit log to processed: ${(logErr as Error).message}`,
+          );
+        }
+      }
+    } catch (err) {
+      // ── Audit log: mark failed ──────────────────────────────────────
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: {
+              status: 'failed',
+              error: (err as Error).message,
+            },
+          });
+        } catch (logErr) {
+          this.logger.warn(
+            `Failed to update Square webhook audit log to failed: ${(logErr as Error).message}`,
+          );
+        }
+      }
+      this.logger.error(
+        `Square webhook processing failed for ${externalBookingId}: ${(err as Error).message}`,
+      );
+      throw err;
+    }
+
+    return events;
+  }
+
   // ── Historical import (structured, no LLM) ───────────────────────
 
   /**
@@ -709,6 +1061,87 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
   }
 
   // ── Helpers ──────────────────────────────────────────────────────
+
+  /**
+   * Register a Square webhook subscription for booking events after
+   * OAuth connect. Stores the subscription ID and signature key in
+   * the BookingConnection's config field for later verification.
+   *
+   * The notification URL points at our public webhook receiver endpoint.
+   * We reuse FRONTEND_URL (same pattern as Calendly) since frontend + API
+   * are served from the same domain.
+   */
+  private async registerWebhookSubscription(salonId: string, accessToken: string): Promise<void> {
+    const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    const notificationUrl = `${frontendUrl}/api/booking/webhooks/square`;
+
+    const res = await fetch(`${this.apiBase()}/v2/webhooks/subscriptions`, {
+      method: 'POST',
+      headers: {
+        'Square-Version': '2024-12-18',
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        idempotency_key: randomUUID(),
+        subscription: {
+          name: `vibereception-${salonId}`,
+          enabled: true,
+          event_types: ['booking.created', 'booking.updated', 'booking.cancelled'],
+          notification_url: notificationUrl,
+          api_version: '2024-12-18',
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`Square /v2/webhooks/subscriptions returned ${res.status}: ${body}`);
+    }
+
+    const data = (await res.json()) as SquareWebhookSubscriptionResponse;
+    const subscriptionId = data.subscription?.id ?? null;
+    const signatureKey = data.subscription?.signature_key ?? null;
+
+    if (subscriptionId) {
+      await this.storeWebhookConfig(salonId, {
+        squareWebhookSubscriptionId: subscriptionId,
+        squareWebhookSignatureKey: signatureKey,
+        squareWebhookNotificationUrl: notificationUrl,
+      });
+      this.logger.log(
+        `Registered Square webhook subscription ${subscriptionId} for salon ${salonId}`,
+      );
+    } else {
+      this.logger.warn(
+        `Square webhook subscription response missing subscription ID for salon ${salonId}`,
+      );
+    }
+  }
+
+  /**
+   * Merge webhook-related config into the BookingConnection.config
+   * JSON field without overwriting existing keys (locationId, etc.).
+   */
+  private async storeWebhookConfig(
+    salonId: string,
+    webhookConfig: Record<string, string | null>,
+  ): Promise<void> {
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: { salonId, provider: 'SQUARE' },
+    });
+    if (!connection) return;
+    const existingConfig = (connection.config as Record<string, unknown> | null) ?? {};
+    await this.prisma.bookingConnection.update({
+      where: { id: connection.id },
+      data: {
+        config: {
+          ...existingConfig,
+          ...webhookConfig,
+        } as Prisma.InputJsonValue,
+      },
+    });
+  }
 
   private apiBase(): string {
     const env = this.config.get('square.environment', { infer: true });
@@ -860,7 +1293,9 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
 
   private async findBooking(salonId: string, ref: BookingRef) {
     if (ref.kind === 'internal') {
-      const booking = await this.prisma.booking.findFirst({ where: { id: ref.id, salonId } });
+      const booking = await this.prisma.booking.findFirst({
+        where: { id: ref.id, salonId, deletedAt: null },
+      });
       if (!booking) {
         throw new NotFoundException({
           errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
@@ -869,7 +1304,12 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       return booking;
     }
     const booking = await this.prisma.booking.findFirst({
-      where: { salonId, provider: ref.provider, externalBookingId: ref.externalId },
+      where: {
+        salonId,
+        deletedAt: null,
+        provider: ref.provider,
+        externalBookingId: ref.externalId,
+      },
     });
     if (!booking) {
       throw new NotFoundException({
@@ -915,7 +1355,7 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
       instagramId: params.customerInstagramId,
     });
     let local = dedupeKey
-      ? await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } })
+      ? await this.prisma.customer.findFirst({ where: { salonId, dedupeKey, deletedAt: null } })
       : null;
     if (!local) {
       local = await this.prisma.customer.create({
@@ -953,7 +1393,9 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
     });
 
     if (dedupeKey) {
-      const existing = await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } });
+      const existing = await this.prisma.customer.findFirst({
+        where: { salonId, dedupeKey, deletedAt: null },
+      });
       if (existing) {
         await this.prisma.customer.update({
           where: { id: existing.id },

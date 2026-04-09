@@ -14,7 +14,7 @@ import {
   type BookingProvider as BookingProviderEnum,
 } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
-import { encrypt } from '../../../common/crypto.js';
+import { decrypt, encrypt } from '../../../common/crypto.js';
 import type { AppConfig } from '../../../config/configuration.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { BookingProvider } from './booking-provider.interface.js';
@@ -32,7 +32,8 @@ import type {
 } from '../types.js';
 
 /*
- * AppleCalendarBookingProvider — minimal CalDAV adapter for iCloud.
+ * AppleCalendarBookingProvider — CalDAV adapter for iCloud with
+ * bidirectional sync.
  *
  * Auth model: HTTP Basic with Apple ID email + an app-specific password
  * (ASP) the user generates at appleid.apple.com → Sign-In and Security
@@ -42,25 +43,24 @@ import type {
  * HANDOFF.md) because the alternative — bridging through Google
  * Calendar — is slower and less reliable.
  *
- * MVP scope per HANDOFF.md pragmatic shortcut:
- *   - ASP credentials are validated against caldav.icloud.com via a
- *     single PROPFIND request, then stored encrypted in
- *     BookingConnection.encryptedAccessToken (the ASP) +
- *     externalAccountId (the Apple ID).
- *   - listAvailability / listBookings operate on the local Booking
- *     table only — no live CalDAV REPORT calls.
- *   - createBookingOrLink mirrors into the local Booking table and
- *     returns success. The actual CalDAV PUT to push the event into
- *     the user's iCloud calendar is left as a follow-up — adding it
- *     requires DAV principal discovery + calendar-home-set lookup +
- *     XML response parsing, which is more code than the MVP justifies.
- *   - 15-minute polling sync of externally-created events is also
- *     deferred to a follow-up.
+ * Sync model:
+ *   - connectWithAsp validates credentials via PROPFIND, discovers the
+ *     CalDAV principal → calendar-home-set → default calendar URL,
+ *     and stores it in BookingConnection.config.calendarUrl.
+ *   - createBookingOrLink writes to local Booking table AND pushes the
+ *     event to iCloud via CalDAV PUT (best-effort — local write always
+ *     succeeds even if CalDAV push fails).
+ *   - cancelBooking updates local status AND deletes the event from
+ *     iCloud via CalDAV DELETE (best-effort).
+ *   - rescheduleBooking updates local row AND re-pushes via CalDAV PUT.
+ *   - importHistoricalBookings / pullExternalEvents issues a CalDAV
+ *     REPORT to fetch events from the calendar and upserts them into
+ *     the local Booking table. Available via POST /api/booking/refresh.
+ *   - listAvailability reads from local Booking table (populated by
+ *     the pull flow).
  *
- * The salon can use Apple Calendar as their "active provider" today
- * to surface a connected status and gather their ASP up-front; the
- * full two-way sync layers on top later without changing the data
- * model or auth flow.
+ * All CalDAV operations are wrapped in try/catch — failures are logged
+ * but never prevent local operations from succeeding.
  */
 
 const ICLOUD_CALDAV_BASE = 'https://caldav.icloud.com';
@@ -122,9 +122,9 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
   /**
    * Connect a salon to iCloud CalDAV using an Apple ID + app-specific
    * password. Validates the credentials by issuing a PROPFIND against
-   * `https://caldav.icloud.com/` — a 207 Multi-Status response means the
-   * ASP is valid. Any other status means the user mistyped the password
-   * or hasn't generated an ASP for the right Apple ID.
+   * `https://caldav.icloud.com/`, discovers the default calendar URL
+   * via principal → calendar-home-set → calendar list, and stores
+   * everything in BookingConnection.
    */
   async connectWithAsp(input: {
     salonId: string;
@@ -157,6 +157,19 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
 
     const encryptedAsp = encrypt(input.appSpecificPassword, encryptionKey);
 
+    // Discover the default calendar URL for CalDAV sync.
+    // This is best-effort — if discovery fails, we still store the
+    // connection (the salon appears as "connected") and retry discovery
+    // on the next CalDAV operation.
+    let calendarUrl: string | null = null;
+    try {
+      calendarUrl = await this.discoverCalendarUrl(input.appleId, input.appSpecificPassword);
+    } catch (err) {
+      this.logger.warn(
+        `Calendar URL discovery failed for ${input.appleId}: ${(err as Error).message}`,
+      );
+    }
+
     await this.prisma.bookingConnection.upsert({
       where: { salonId: input.salonId },
       create: {
@@ -168,7 +181,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
         encryptedAccessToken: encryptedAsp,
         encryptedRefreshToken: null,
         tokenExpiresAt: null,
-        config: { caldavBase: ICLOUD_CALDAV_BASE },
+        config: { caldavBase: ICLOUD_CALDAV_BASE, calendarUrl },
       },
       update: {
         provider: 'APPLE_CALENDAR',
@@ -178,7 +191,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
         encryptedAccessToken: encryptedAsp,
         encryptedRefreshToken: null,
         tokenExpiresAt: null,
-        config: { caldavBase: ICLOUD_CALDAV_BASE },
+        config: { caldavBase: ICLOUD_CALDAV_BASE, calendarUrl },
       },
     });
 
@@ -202,9 +215,8 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
 
   /**
    * Compute free slots from salon.businessHours minus existing local
-   * Apple-provider Booking rows. We deliberately do NOT issue a CalDAV
-   * REPORT here — that's part of the deferred polling sync — so the
-   * dashboard reflects only what the AI has booked through us.
+   * Apple-provider Booking rows (which now include events pulled from
+   * iCloud via importHistoricalBookings / refresh).
    */
   async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
     const salon = await this.prisma.salon.findUnique({
@@ -225,6 +237,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
     const bookings = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         provider: 'APPLE_CALENDAR',
         status: { in: ['PENDING', 'CONFIRMED'] },
         startTime: { lt: range.end },
@@ -246,6 +259,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
     const rows = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         provider: 'APPLE_CALENDAR',
         startTime: { lt: range.end },
         endTime: { gt: range.start },
@@ -274,13 +288,13 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
   // ── Writes ────────────────────────────────────────────────────────
 
   /**
-   * Create a booking. For MVP this only writes to the local Booking
-   * table — pushing the event to the user's actual iCloud calendar via
-   * CalDAV PUT is deferred. Customer dedup uses the same fuzzy key as
-   * every other adapter.
+   * Create a booking: writes to the local Booking table AND pushes the
+   * event to iCloud via CalDAV PUT. The CalDAV push is best-effort — if
+   * it fails, the local booking still stands and the user sees it in the
+   * dashboard. Customer dedup uses the same fuzzy key as every other adapter.
    */
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
-    await this.requireConnection(salonId);
+    const connection = await this.requireConnection(salonId);
 
     const customer = await this.upsertCustomer(salonId, params);
     const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
@@ -302,6 +316,20 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
           conversationId: params.conversationId ?? null,
         },
       });
+
+      // Best-effort CalDAV PUT to push the event to iCloud
+      try {
+        await this.pushEventToIcloud(connection, {
+          uid: booking.id,
+          summary: params.serviceName,
+          dtstart: params.startTime,
+          dtend: endTime,
+          description: `Booked via VibeReception AI${params.customerName ? ` for ${params.customerName}` : ''}`,
+        });
+      } catch (err) {
+        this.logger.warn(`CalDAV PUT failed for booking ${booking.id}: ${(err as Error).message}`);
+      }
+
       return {
         type: 'booking',
         bookingId: booking.id,
@@ -329,6 +357,18 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       where: { id: booking.id },
       data: { status: BookingStatus.CANCELLED },
     });
+
+    // Best-effort CalDAV DELETE to remove the event from iCloud
+    try {
+      const connection = await this.prisma.bookingConnection.findFirst({
+        where: { salonId, provider: 'APPLE_CALENDAR' },
+      });
+      if (connection) {
+        await this.deleteEventFromIcloud(connection, booking.id);
+      }
+    } catch (err) {
+      this.logger.warn(`CalDAV DELETE failed for booking ${booking.id}: ${(err as Error).message}`);
+    }
   }
 
   async rescheduleBooking(
@@ -340,10 +380,30 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
     const duration = params.newDurationMinutes ?? booking.durationMinutes;
     const endTime = new Date(params.newStartTime.getTime() + duration * 60_000);
     try {
-      await this.prisma.booking.update({
+      const updated = await this.prisma.booking.update({
         where: { id: booking.id },
         data: { startTime: params.newStartTime, endTime, durationMinutes: duration },
       });
+
+      // Best-effort CalDAV PUT to update the event in iCloud
+      try {
+        const connection = await this.prisma.bookingConnection.findFirst({
+          where: { salonId, provider: 'APPLE_CALENDAR' },
+        });
+        if (connection) {
+          await this.pushEventToIcloud(connection, {
+            uid: updated.id,
+            summary: updated.serviceName,
+            dtstart: updated.startTime,
+            dtend: updated.endTime,
+            description: 'Rescheduled via VibeReception AI',
+          });
+        }
+      } catch (pushErr) {
+        this.logger.warn(
+          `CalDAV PUT (reschedule) failed for booking ${booking.id}: ${(pushErr as Error).message}`,
+        );
+      }
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code === 'P2002') {
@@ -357,15 +417,161 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
     }
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────
+  // ── CalDAV sync: pull external events ─────────────────────────────
+
+  /**
+   * Pull events from the user's iCloud calendar via CalDAV REPORT and
+   * upsert them into the local Booking table. Returns the count of
+   * newly created/updated booking rows.
+   *
+   * This is the read side of bidirectional sync. Events that originated
+   * from VibeReception (identified by their UID matching a local booking id)
+   * are skipped to avoid duplication. External events are created with
+   * `createdVia: PROVIDER_SYNC`.
+   *
+   * Exposed as `importHistoricalBookings` so the BookingService refresh
+   * endpoint (POST /api/booking/refresh) picks it up via duck-typing.
+   */
+  async importHistoricalBookings(salonId: string): Promise<number> {
+    const connection = await this.requireConnection(salonId);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const asp = decrypt(connection.encryptedAccessToken, encryptionKey);
+    const appleId = connection.externalAccountId;
+    if (!appleId) {
+      this.logger.warn(`Apple Calendar connection for salon ${salonId} has no externalAccountId`);
+      return 0;
+    }
+
+    const calendarUrl = await this.resolveCalendarUrl(connection, appleId, asp);
+    if (!calendarUrl) {
+      this.logger.warn(`No calendar URL for salon ${salonId} — cannot pull events`);
+      return 0;
+    }
+
+    const auth = Buffer.from(`${appleId}:${asp}`).toString('base64');
+
+    // Query events from 90 days ago to 90 days in the future
+    const rangeStart = new Date(Date.now() - 90 * 24 * 60 * 60_000);
+    const rangeEnd = new Date(Date.now() + 90 * 24 * 60 * 60_000);
+    const fmtRange = (d: Date) =>
+      d
+        .toISOString()
+        .replace(/[-:]/g, '')
+        .replace(/\.\d{3}/, '');
+
+    const reportBody = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
+      '  <D:prop>',
+      '    <D:getetag/>',
+      '    <C:calendar-data/>',
+      '  </D:prop>',
+      '  <C:filter>',
+      '    <C:comp-filter name="VCALENDAR">',
+      '      <C:comp-filter name="VEVENT">',
+      `        <C:time-range start="${fmtRange(rangeStart)}" end="${fmtRange(rangeEnd)}"/>`,
+      '      </C:comp-filter>',
+      '    </C:comp-filter>',
+      '  </C:filter>',
+      '</C:calendar-query>',
+    ].join('\r\n');
+
+    let responseText: string;
+    try {
+      const res = await fetch(calendarUrl, {
+        method: 'REPORT',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          Depth: '1',
+          'Content-Type': 'application/xml; charset=utf-8',
+        },
+        body: reportBody,
+      });
+      if (res.status !== 207 && !res.ok) {
+        this.logger.warn(`CalDAV REPORT returned ${res.status} for salon ${salonId}`);
+        return 0;
+      }
+      responseText = await res.text();
+    } catch (err) {
+      this.logger.error(`CalDAV REPORT failed for salon ${salonId}: ${(err as Error).message}`);
+      return 0;
+    }
+
+    // Parse VCALENDAR blocks out of the multi-status XML response
+    const events = parseVeventsFromMultiStatus(responseText);
+
+    // Find existing booking IDs for this salon so we can skip VibeReception-originated events
+    const existingBookings = await this.prisma.booking.findMany({
+      where: { salonId, provider: 'APPLE_CALENDAR' },
+      select: { id: true, externalBookingId: true },
+    });
+    const existingIds = new Set(existingBookings.map((b) => b.id));
+    const existingExternalIds = new Set(
+      existingBookings.map((b) => b.externalBookingId).filter(Boolean),
+    );
+
+    let imported = 0;
+    for (const evt of events) {
+      // Skip events we pushed to iCloud (UID matches a local booking id)
+      if (existingIds.has(evt.uid)) continue;
+      // Skip events we already imported (externalBookingId match)
+      if (existingExternalIds.has(evt.uid)) continue;
+
+      if (!evt.dtstart || !evt.dtend) continue;
+
+      const durationMs = evt.dtend.getTime() - evt.dtstart.getTime();
+      const durationMinutes = Math.round(durationMs / 60_000);
+      if (durationMinutes <= 0) continue;
+
+      try {
+        await this.prisma.booking.upsert({
+          where: {
+            // Use the external_booking_idempotency unique constraint
+            external_booking_idempotency: {
+              salonId,
+              provider: 'APPLE_CALENDAR',
+              externalBookingId: evt.uid,
+            },
+          },
+          create: {
+            salonId,
+            provider: 'APPLE_CALENDAR',
+            externalBookingId: evt.uid,
+            serviceName: evt.summary || 'iCloud Event',
+            durationMinutes,
+            startTime: evt.dtstart,
+            endTime: evt.dtend,
+            status: BookingStatus.CONFIRMED,
+            createdVia: BookingCreatedVia.PROVIDER_SYNC,
+            notes: evt.description ?? null,
+          },
+          update: {
+            serviceName: evt.summary || 'iCloud Event',
+            durationMinutes,
+            startTime: evt.dtstart,
+            endTime: evt.dtend,
+            notes: evt.description ?? null,
+          },
+        });
+        imported++;
+      } catch (err) {
+        // Skip individual events that fail (e.g. unique constraint on double_booking_guard)
+        this.logger.debug(`Skipping iCloud event ${evt.uid}: ${(err as Error).message}`);
+      }
+    }
+
+    this.logger.log(
+      `Pulled ${events.length} events from iCloud, imported/updated ${imported} for salon ${salonId}`,
+    );
+    return imported;
+  }
+
+  // ── CalDAV helpers ──────────────────────────────────────────────────
 
   /**
    * Validate an Apple ID + ASP combination by issuing a PROPFIND
    * against the iCloud CalDAV root. A 207 Multi-Status (or any 2xx)
-   * response means the credentials are accepted. We deliberately
-   * issue a single short request and don't try to discover the
-   * principal or calendar home — that's part of the deferred sync
-   * work and not needed just to validate auth.
+   * response means the credentials are accepted.
    */
   private async validateAsp(appleId: string, asp: string): Promise<boolean> {
     const auth = Buffer.from(`${appleId}:${asp}`).toString('base64');
@@ -392,6 +598,165 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
     }
   }
 
+  /**
+   * Discover the default calendar URL via CalDAV principal discovery:
+   *   1. PROPFIND on caldav.icloud.com → current-user-principal
+   *   2. PROPFIND on principal → calendar-home-set
+   *   3. PROPFIND on calendar-home-set → list calendars, pick default
+   *
+   * Returns null if discovery fails at any step.
+   */
+  private async discoverCalendarUrl(appleId: string, asp: string): Promise<string | null> {
+    const auth = Buffer.from(`${appleId}:${asp}`).toString('base64');
+    const headers = {
+      Authorization: `Basic ${auth}`,
+      Depth: '0',
+      'Content-Type': 'application/xml; charset=utf-8',
+    };
+
+    // Step 1: Get current-user-principal
+    const principalRes = await fetch(`${ICLOUD_CALDAV_BASE}/`, {
+      method: 'PROPFIND',
+      headers,
+      body: PROPFIND_PRINCIPAL_BODY,
+    });
+    if (principalRes.status !== 207) return null;
+    const principalXml = await principalRes.text();
+    const principalHref = extractHref(principalXml, 'current-user-principal');
+    if (!principalHref) return null;
+
+    const principalUrl = principalHref.startsWith('http')
+      ? principalHref
+      : `${ICLOUD_CALDAV_BASE}${principalHref}`;
+
+    // Step 2: Get calendar-home-set from the principal
+    const homeRes = await fetch(principalUrl, {
+      method: 'PROPFIND',
+      headers,
+      body: PROPFIND_CALENDAR_HOME_BODY,
+    });
+    if (homeRes.status !== 207) return null;
+    const homeXml = await homeRes.text();
+    const homeHref = extractHref(homeXml, 'calendar-home-set');
+    if (!homeHref) return null;
+
+    const homeUrl = homeHref.startsWith('http') ? homeHref : `${ICLOUD_CALDAV_BASE}${homeHref}`;
+
+    // Step 3: List calendars in the home-set, pick the first VEVENT calendar
+    const listRes = await fetch(homeUrl, {
+      method: 'PROPFIND',
+      headers: { ...headers, Depth: '1' },
+      body: PROPFIND_CALENDARS_BODY,
+    });
+    if (listRes.status !== 207) return null;
+    const listXml = await listRes.text();
+    const calHref = pickDefaultCalendar(listXml);
+    if (!calHref) return null;
+
+    const calUrl = calHref.startsWith('http') ? calHref : `${ICLOUD_CALDAV_BASE}${calHref}`;
+
+    this.logger.log(`Discovered iCloud calendar URL: ${calUrl}`);
+    return calUrl;
+  }
+
+  /**
+   * Get or rediscover the calendar URL from a connection. If the stored
+   * URL is missing (e.g. discovery failed at connect time), attempts
+   * discovery again and persists the result.
+   */
+  private async resolveCalendarUrl(
+    connection: BookingConnection,
+    appleId: string,
+    asp: string,
+  ): Promise<string | null> {
+    const config = connection.config as { calendarUrl?: string } | null;
+    if (config?.calendarUrl) return config.calendarUrl;
+
+    // Retry discovery
+    const calendarUrl = await this.discoverCalendarUrl(appleId, asp);
+    if (calendarUrl) {
+      await this.prisma.bookingConnection.update({
+        where: { id: connection.id },
+        data: {
+          config: { ...(connection.config as Record<string, unknown> | null), calendarUrl },
+        },
+      });
+    }
+    return calendarUrl;
+  }
+
+  /**
+   * Push an event to iCloud via CalDAV PUT. The event URL uses the
+   * booking's UUID as filename so re-puts (reschedule) overwrite the
+   * same resource.
+   */
+  private async pushEventToIcloud(
+    connection: BookingConnection,
+    event: { uid: string; summary: string; dtstart: Date; dtend: Date; description?: string },
+  ): Promise<void> {
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const asp = decrypt(connection.encryptedAccessToken, encryptionKey);
+    const appleId = connection.externalAccountId;
+    if (!appleId) return;
+
+    const calendarUrl = await this.resolveCalendarUrl(connection, appleId, asp);
+    if (!calendarUrl) return;
+
+    const auth = Buffer.from(`${appleId}:${asp}`).toString('base64');
+    const icsBody = buildIcsEvent(event);
+    const eventUrl = `${calendarUrl}${event.uid}.ics`;
+
+    const res = await fetch(eventUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'text/calendar; charset=utf-8',
+      },
+      body: icsBody,
+    });
+
+    if (res.status >= 200 && res.status < 300) {
+      this.logger.debug(`CalDAV PUT succeeded for ${event.uid}`);
+    } else {
+      this.logger.warn(`CalDAV PUT returned ${res.status} for ${event.uid}`);
+    }
+  }
+
+  /**
+   * Delete an event from iCloud via CalDAV DELETE.
+   */
+  private async deleteEventFromIcloud(
+    connection: BookingConnection,
+    bookingId: string,
+  ): Promise<void> {
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const asp = decrypt(connection.encryptedAccessToken, encryptionKey);
+    const appleId = connection.externalAccountId;
+    if (!appleId) return;
+
+    const calendarUrl = await this.resolveCalendarUrl(connection, appleId, asp);
+    if (!calendarUrl) return;
+
+    const auth = Buffer.from(`${appleId}:${asp}`).toString('base64');
+    const eventUrl = `${calendarUrl}${bookingId}.ics`;
+
+    const res = await fetch(eventUrl, {
+      method: 'DELETE',
+      headers: { Authorization: `Basic ${auth}` },
+    });
+
+    if (res.status >= 200 && res.status < 300) {
+      this.logger.debug(`CalDAV DELETE succeeded for ${bookingId}`);
+    } else if (res.status === 404) {
+      // Event already gone — not an error
+      this.logger.debug(`CalDAV DELETE: event ${bookingId} not found (already removed)`);
+    } else {
+      this.logger.warn(`CalDAV DELETE returned ${res.status} for ${bookingId}`);
+    }
+  }
+
+  // ── Internal helpers ──────────────────────────────────────────────
+
   private async requireConnection(salonId: string): Promise<BookingConnection> {
     const connection = await this.prisma.bookingConnection.findFirst({
       where: { salonId, provider: 'APPLE_CALENDAR' },
@@ -411,7 +776,9 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
 
   private async findBooking(salonId: string, ref: BookingRef) {
     if (ref.kind === 'internal') {
-      const booking = await this.prisma.booking.findFirst({ where: { id: ref.id, salonId } });
+      const booking = await this.prisma.booking.findFirst({
+        where: { id: ref.id, salonId, deletedAt: null },
+      });
       if (!booking) {
         throw new NotFoundException({
           errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
@@ -420,7 +787,12 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       return booking;
     }
     const booking = await this.prisma.booking.findFirst({
-      where: { salonId, provider: ref.provider, externalBookingId: ref.externalId },
+      where: {
+        salonId,
+        deletedAt: null,
+        provider: ref.provider,
+        externalBookingId: ref.externalId,
+      },
     });
     if (!booking) {
       throw new NotFoundException({
@@ -449,7 +821,9 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       instagramId: params.customerInstagramId,
     });
     if (dedupeKey) {
-      const existing = await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } });
+      const existing = await this.prisma.customer.findFirst({
+        where: { salonId, dedupeKey, deletedAt: null },
+      });
       if (existing) {
         await this.prisma.customer.update({
           where: { id: existing.id },
@@ -475,7 +849,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
   }
 }
 
-// ── PROPFIND XML payload (current-user-principal) ────────────────
+// ── CalDAV XML payloads ────────────────────────────────────────────
 
 const PROPFIND_PRINCIPAL_BODY = `<?xml version="1.0" encoding="utf-8"?>
 <propfind xmlns="DAV:">
@@ -483,6 +857,221 @@ const PROPFIND_PRINCIPAL_BODY = `<?xml version="1.0" encoding="utf-8"?>
     <current-user-principal />
   </prop>
 </propfind>`;
+
+const PROPFIND_CALENDAR_HOME_BODY = `<?xml version="1.0" encoding="utf-8"?>
+<propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+  <prop>
+    <C:calendar-home-set />
+  </prop>
+</propfind>`;
+
+const PROPFIND_CALENDARS_BODY = `<?xml version="1.0" encoding="utf-8"?>
+<propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/">
+  <prop>
+    <resourcetype />
+    <displayname />
+    <C:supported-calendar-component-set />
+  </prop>
+</propfind>`;
+
+// ── ICS event builder ─────────────────────────────────────────────
+
+function buildIcsEvent(params: {
+  uid: string;
+  summary: string;
+  dtstart: Date;
+  dtend: Date;
+  description?: string;
+}): string {
+  const formatDt = (d: Date) =>
+    d
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}/, '');
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//VibeReception//EN',
+    'BEGIN:VEVENT',
+    `UID:${params.uid}`,
+    `DTSTAMP:${formatDt(new Date())}`,
+    `DTSTART:${formatDt(params.dtstart)}`,
+    `DTEND:${formatDt(params.dtend)}`,
+    `SUMMARY:${params.summary}`,
+    params.description ? `DESCRIPTION:${params.description}` : '',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ]
+    .filter(Boolean)
+    .join('\r\n');
+}
+
+// ── CalDAV XML response parsing helpers ───────────────────────────
+
+/**
+ * Extract the first href inside a named element from a WebDAV
+ * multi-status XML response. Handles both DAV: namespaced and
+ * CalDAV namespaced elements.
+ *
+ * Example: extractHref(xml, 'current-user-principal') finds
+ * `<current-user-principal><href>/123/principal/</href></current-user-principal>`
+ */
+function extractHref(xml: string, elementName: string): string | null {
+  // Match with or without namespace prefix (D:, d:, etc.)
+  const patterns = [
+    new RegExp(`<[^>]*${elementName}[^>]*>\\s*<[^>]*href[^>]*>([^<]+)<`, 'i'),
+    new RegExp(`<[^>]*${elementName}[^>]*>[\\s\\S]*?<[^>]*href[^>]*>([^<]+)<`, 'i'),
+  ];
+  for (const re of patterns) {
+    const match = xml.match(re);
+    if (match?.[1]) return match[1].trim();
+  }
+  return null;
+}
+
+/**
+ * Pick the default calendar from a PROPFIND listing of calendars.
+ * Prefers the first calendar that supports VEVENT and has a non-empty
+ * displayname. Falls back to the first calendar found.
+ */
+function pickDefaultCalendar(xml: string): string | null {
+  // Split into response blocks
+  const responseBlocks = xml.split(/<\/?\w*:?response>/i).filter((b) => b.includes('<'));
+
+  let fallbackHref: string | null = null;
+
+  for (const block of responseBlocks) {
+    // Check if this is a calendar resource (contains <calendar/> in resourcetype)
+    const isCalendar = /<[^>]*calendar\s*\/?\s*>/i.test(block);
+    if (!isCalendar) continue;
+
+    // Extract href
+    const hrefMatch = block.match(/<[^>]*href[^>]*>([^<]+)</i);
+    if (!hrefMatch?.[1]) continue;
+    const href = hrefMatch[1].trim();
+
+    // Check if it supports VEVENT
+    const supportsVevent = /VEVENT/i.test(block);
+
+    if (supportsVevent) return href;
+    if (!fallbackHref) fallbackHref = href;
+  }
+
+  return fallbackHref;
+}
+
+/** Parsed VEVENT data from a CalDAV REPORT response. */
+type ParsedVevent = {
+  uid: string;
+  summary: string;
+  dtstart: Date | null;
+  dtend: Date | null;
+  description: string | null;
+};
+
+/**
+ * Parse VCALENDAR/VEVENT data out of a CalDAV multi-status XML response.
+ * The calendar-data element contains raw ICS text. We extract the VEVENT
+ * properties we care about via simple line-based parsing.
+ */
+function parseVeventsFromMultiStatus(xml: string): ParsedVevent[] {
+  const events: ParsedVevent[] = [];
+
+  // Extract all calendar-data content blocks
+  const calDataRegex = /<[^>]*calendar-data[^>]*>([\s\S]*?)<\/[^>]*calendar-data>/gi;
+  let calMatch: RegExpExecArray | null;
+  while ((calMatch = calDataRegex.exec(xml)) !== null) {
+    const icsText = calMatch[1]
+      // Unescape XML entities
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+
+    // Handle folded lines (RFC 5545: lines starting with space/tab are continuations)
+    const unfoldedIcs = icsText.replace(/\r?\n[ \t]/g, '');
+
+    const lines = unfoldedIcs.split(/\r?\n/);
+    let inVevent = false;
+    let uid = '';
+    let summary = '';
+    let dtstart = '';
+    let dtend = '';
+    let description = '';
+
+    for (const line of lines) {
+      if (line.startsWith('BEGIN:VEVENT')) {
+        inVevent = true;
+        uid = '';
+        summary = '';
+        dtstart = '';
+        dtend = '';
+        description = '';
+        continue;
+      }
+      if (line.startsWith('END:VEVENT')) {
+        if (uid) {
+          events.push({
+            uid,
+            summary,
+            dtstart: parseIcsDt(dtstart),
+            dtend: parseIcsDt(dtend),
+            description: description || null,
+          });
+        }
+        inVevent = false;
+        continue;
+      }
+      if (!inVevent) continue;
+
+      // Handle properties with parameters (e.g. DTSTART;TZID=America/New_York:20260409T090000)
+      if (line.startsWith('UID:') || line.startsWith('UID;')) {
+        uid = line.slice(line.indexOf(':') + 1).trim();
+      } else if (line.startsWith('SUMMARY:') || line.startsWith('SUMMARY;')) {
+        summary = line.slice(line.indexOf(':') + 1).trim();
+      } else if (line.startsWith('DTSTART:') || line.startsWith('DTSTART;')) {
+        dtstart = line.slice(line.indexOf(':') + 1).trim();
+      } else if (line.startsWith('DTEND:') || line.startsWith('DTEND;')) {
+        dtend = line.slice(line.indexOf(':') + 1).trim();
+      } else if (line.startsWith('DESCRIPTION:') || line.startsWith('DESCRIPTION;')) {
+        description = line.slice(line.indexOf(':') + 1).trim();
+      }
+    }
+  }
+
+  return events;
+}
+
+/**
+ * Parse an iCalendar date-time string into a JS Date.
+ * Handles formats:
+ *   - 20260409T090000Z       (UTC)
+ *   - 20260409T090000        (floating, treated as UTC)
+ *   - 20260409               (all-day, midnight UTC)
+ */
+function parseIcsDt(value: string): Date | null {
+  if (!value) return null;
+  const clean = value.replace('Z', '');
+  if (clean.length >= 15) {
+    // YYYYMMDDTHHmmss
+    const y = parseInt(clean.slice(0, 4), 10);
+    const mo = parseInt(clean.slice(4, 6), 10) - 1;
+    const d = parseInt(clean.slice(6, 8), 10);
+    const h = parseInt(clean.slice(9, 11), 10);
+    const mi = parseInt(clean.slice(11, 13), 10);
+    const s = parseInt(clean.slice(13, 15), 10);
+    return new Date(Date.UTC(y, mo, d, h, mi, s));
+  }
+  if (clean.length >= 8) {
+    // YYYYMMDD (all-day)
+    const y = parseInt(clean.slice(0, 4), 10);
+    const mo = parseInt(clean.slice(4, 6), 10) - 1;
+    const d = parseInt(clean.slice(6, 8), 10);
+    return new Date(Date.UTC(y, mo, d, 0, 0, 0));
+  }
+  return null;
+}
 
 // ── Free-slot computation (timezone-aware) ──────────────────────────
 

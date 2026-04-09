@@ -131,6 +131,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     const bookings = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         ...(!options?.includeSandbox && { isSandbox: false }),
         status: { in: ['PENDING', 'CONFIRMED'] },
         startTime: { lt: range.end },
@@ -236,6 +237,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     const rows = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         startTime: { lt: range.end },
         endTime: { gt: range.start },
       },
@@ -360,7 +362,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
   private async findBooking(salonId: string, ref: BookingRef) {
     if (ref.kind === 'internal') {
       const booking = await this.prisma.booking.findFirst({
-        where: { id: ref.id, salonId },
+        where: { id: ref.id, salonId, deletedAt: null },
       });
       if (!booking) {
         throw new NotFoundException({
@@ -370,7 +372,12 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       return booking;
     }
     const booking = await this.prisma.booking.findFirst({
-      where: { salonId, provider: ref.provider, externalBookingId: ref.externalId },
+      where: {
+        salonId,
+        deletedAt: null,
+        provider: ref.provider,
+        externalBookingId: ref.externalId,
+      },
     });
     if (!booking) {
       throw new NotFoundException({
@@ -409,7 +416,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     // only against real rows, so the two universes never merge.
     if (dedupeKey) {
       const existing = await this.prisma.customer.findFirst({
-        where: { salonId, dedupeKey, isSandbox: params.isSandbox ?? false },
+        where: { salonId, dedupeKey, deletedAt: null, isSandbox: params.isSandbox ?? false },
       });
       if (existing) {
         await this.prisma.customer.update({

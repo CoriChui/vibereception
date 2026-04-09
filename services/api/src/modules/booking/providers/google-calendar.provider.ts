@@ -7,11 +7,12 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'crypto';
+import { createHmac, randomUUID } from 'crypto';
 import {
   BookingCreatedVia,
   BookingStatus,
   type BookingConnection,
+  type Prisma,
   type BookingProvider as BookingProviderEnum,
 } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
@@ -50,10 +51,10 @@ import { buildDedupeKey } from '../utils/dedupe.js';
  * are usually all bookings already, so the LLM step is wasted cost for
  * MVP. We can layer it on later if needed.
  *
- * Webhook watch channels are NOT registered in MVP — users hit
- * "Refresh" in Settings to pull new events. The watch channel +
- * push notification flow is added in a follow-up once we have a
- * verified production callback URL.
+ * Webhook watch channels are registered after OAuth connect. Google
+ * sends push notifications (state: 'exists') to our receiver endpoint
+ * whenever calendar events change. Channels expire after 7 days and
+ * need a cron job for renewal (see TODO in registerWatchChannel).
  */
 
 const GOOGLE_OAUTH_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -115,7 +116,7 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     canReschedule: true,
     supportsServices: false, // Salon services come from SalonService catalog
     supportsStaff: false,
-    supportsWebhooks: false, // Watch channel deferred per HANDOFF
+    supportsWebhooks: true,
   };
 
   constructor(
@@ -243,10 +244,54 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       this.logger.warn(`Historical import failed for salon ${salonId}: ${(err as Error).message}`);
     }
 
+    // Register a watch channel for real-time push notifications. Non-fatal
+    // — if this fails the OAuth connect itself still succeeds; the salon
+    // just won't receive real-time calendar updates until they re-connect.
+    await this.registerWatchChannel(salonId, tokenData.access_token).catch((err) => {
+      this.logger.warn(
+        `Google Calendar watch channel registration failed for salon ${salonId}: ${(err as Error).message} — continuing without real-time sync`,
+      );
+    });
+
     return salonId;
   }
 
   async disconnect(salonId: string): Promise<void> {
+    // Best-effort: tear down the watch channel on Google's side before
+    // wiping the connection row. If this fails we still proceed — a stale
+    // channel is harmless because Google will stop delivering once the
+    // token is revoked or the channel expires naturally.
+    const existing = await this.prisma.bookingConnection.findFirst({
+      where: { salonId, provider: 'GOOGLE_CALENDAR' },
+    });
+    if (existing) {
+      const cfg = (existing.config ?? {}) as {
+        watchChannelId?: string;
+        watchResourceId?: string;
+      };
+      if (cfg.watchChannelId && cfg.watchResourceId) {
+        const encryptionKey = this.config.get('encryptionKey', { infer: true });
+        try {
+          const accessToken = decrypt(existing.encryptedAccessToken, encryptionKey);
+          await fetch(`${GOOGLE_CALENDAR_API}/channels/stop`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              id: cfg.watchChannelId,
+              resourceId: cfg.watchResourceId,
+            }),
+          });
+        } catch (err) {
+          this.logger.warn(
+            `Google Calendar watch channel teardown failed for salon ${salonId}: ${(err as Error).message}`,
+          );
+        }
+      }
+    }
+
     await this.prisma.bookingConnection.deleteMany({
       where: { salonId, provider: 'GOOGLE_CALENDAR' },
     });
@@ -329,6 +374,7 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     const rows = await this.prisma.booking.findMany({
       where: {
         salonId,
+        deletedAt: null,
         provider: 'GOOGLE_CALENDAR',
         startTime: { lt: range.end },
         endTime: { gt: range.start },
@@ -428,7 +474,12 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       if (code === 'P2002') {
         // Already mirrored — fetch the existing row.
         const existing = await this.prisma.booking.findFirst({
-          where: { salonId, provider: 'GOOGLE_CALENDAR', externalBookingId: created.id },
+          where: {
+            salonId,
+            deletedAt: null,
+            provider: 'GOOGLE_CALENDAR',
+            externalBookingId: created.id,
+          },
         });
         if (existing) localBookingId = existing.id;
       } else {
@@ -639,6 +690,289 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     return imported;
   }
 
+  // ── Watch channel (push notifications) ──────────────────────────
+
+  /**
+   * Register a Google Calendar watch channel so Google sends push
+   * notifications to our webhook endpoint whenever events change on
+   * the user's primary calendar. The channel ID and resource ID are
+   * persisted in BookingConnection.config for teardown and renewal.
+   *
+   * Channels expire after 7 days. A renewal cron job is required to
+   * call this method periodically for active connections whose channel
+   * is near expiry.
+   *
+   * TODO: Implement a scheduled task (e.g. NestJS @Cron or ImportJobRunner
+   * style polling) that iterates GOOGLE_CALENDAR connections where
+   * config.watchExpiration < now() + 1 day and re-registers the channel.
+   */
+  private async registerWatchChannel(salonId: string, accessToken: string): Promise<void> {
+    const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    // Same origin as the OAuth callback — in dev this is the ngrok static
+    // domain; in prod it's the public API host. Reuses FRONTEND_URL for
+    // consistency with Calendly's webhook registration pattern.
+    const webhookUrl = `${frontendUrl}/api/booking/webhooks/google`;
+
+    const channelId = randomUUID();
+    const expiration = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+
+    const watchRes = await fetch(`${GOOGLE_CALENDAR_API}/calendars/primary/events/watch`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        id: channelId,
+        type: 'web_hook',
+        address: webhookUrl,
+        expiration: expiration.toString(),
+      }),
+    });
+
+    if (!watchRes.ok) {
+      const body = await watchRes.text();
+      throw new Error(`Google Calendar events.watch returned ${watchRes.status}: ${body}`);
+    }
+
+    const watchData = (await watchRes.json()) as {
+      id: string;
+      resourceId: string;
+      expiration: string;
+    };
+
+    // Persist channel metadata in the connection's config JSON for
+    // later teardown (disconnect) and renewal (cron).
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: { salonId, provider: 'GOOGLE_CALENDAR' },
+    });
+    if (!connection) return;
+    const existingConfig = (connection.config as Record<string, unknown> | null) ?? {};
+    await this.prisma.bookingConnection.update({
+      where: { id: connection.id },
+      data: {
+        config: {
+          ...existingConfig,
+          watchChannelId: watchData.id,
+          watchResourceId: watchData.resourceId,
+          watchExpiration: parseInt(watchData.expiration, 10),
+        },
+      },
+    });
+
+    this.logger.log(
+      `Registered Google Calendar watch channel for salon ${salonId}: channelId=${watchData.id}, expires=${new Date(parseInt(watchData.expiration, 10)).toISOString()}`,
+    );
+  }
+
+  /**
+   * Handle a Google Calendar push notification. Called by the webhook
+   * receiver endpoint when Google delivers a channel notification with
+   * state='exists' (i.e. events have changed).
+   *
+   * Looks up the BookingConnection by the channel ID stored in config,
+   * fetches recently-updated events, and upserts them into the local
+   * Booking table. Cancelled events are marked as CANCELLED.
+   *
+   * WebhookLog audit trail follows the same pattern as Calendly.
+   */
+  async handlePushNotification(channelId: string, resourceId: string): Promise<void> {
+    // ── Audit log: record receipt ────────────────────────────────────
+    let webhookLogId: string | null = null;
+    try {
+      const log = await this.prisma.webhookLog.create({
+        data: {
+          provider: 'GOOGLE_CALENDAR',
+          event: 'push_notification',
+          externalBookingId: null,
+          salonId: null,
+          status: 'received',
+          payload: { channelId, resourceId } as unknown as Prisma.InputJsonValue,
+        },
+      });
+      webhookLogId = log.id;
+    } catch (logErr) {
+      this.logger.warn(`Failed to create Google webhook audit log: ${(logErr as Error).message}`);
+    }
+
+    // Find the connection that registered this channel. Prisma's JSON
+    // path filter lets us query inside the config column directly.
+    const connection = await this.prisma.bookingConnection.findFirst({
+      where: {
+        provider: 'GOOGLE_CALENDAR',
+        config: { path: ['watchChannelId'], equals: channelId },
+      },
+    });
+    if (!connection) {
+      this.logger.warn(
+        `Google push notification for unknown channelId ${channelId} — no matching BookingConnection`,
+      );
+      return;
+    }
+
+    // Back-fill salonId on the audit log now that we resolved it.
+    if (webhookLogId) {
+      try {
+        await this.prisma.webhookLog.update({
+          where: { id: webhookLogId },
+          data: { salonId: connection.salonId },
+        });
+      } catch (logErr) {
+        this.logger.warn(
+          `Failed to update Google webhook audit log salonId: ${(logErr as Error).message}`,
+        );
+      }
+    }
+
+    // Log a warning if the watch channel is near expiry (< 1 day remaining).
+    const cfg = (connection.config ?? {}) as { watchExpiration?: number };
+    if (cfg.watchExpiration) {
+      const remainingMs = cfg.watchExpiration - Date.now();
+      if (remainingMs < 24 * 60 * 60 * 1000) {
+        this.logger.warn(
+          `Google Calendar watch channel for salon ${connection.salonId} expires in ${Math.round(remainingMs / 3600_000)}h — renewal needed`,
+        );
+      }
+    }
+
+    try {
+      // Refresh token if needed, then fetch events updated in the last hour
+      // (safe overlap window — Google may batch notifications).
+      const fresh = await this.refreshIfExpiring(connection);
+      const encryptionKey = this.config.get('encryptionKey', { infer: true });
+      const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+      const calendarId = this.getCalendarId(fresh);
+
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const params = new URLSearchParams({
+        updatedMin: since,
+        singleEvents: 'true',
+        showDeleted: 'true', // include cancelled events so we can mark them
+        maxResults: '250',
+        orderBy: 'updated',
+      });
+      const url = `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`;
+      const eventsRes = await fetch(url, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      if (!eventsRes.ok) {
+        throw new Error(`Google events.list failed: ${await eventsRes.text()}`);
+      }
+      const data = (await eventsRes.json()) as GoogleEventsListResponse;
+
+      let synced = 0;
+      for (const event of data.items ?? []) {
+        // Skip all-day events (no dateTime, just date)
+        if (!event.start?.dateTime || !event.end?.dateTime) continue;
+
+        const startTime = new Date(event.start.dateTime);
+        const endTime = new Date(event.end.dateTime);
+        if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime())) continue;
+        const durationMinutes = Math.max(
+          1,
+          Math.round((endTime.getTime() - startTime.getTime()) / 60_000),
+        );
+        const summary = event.summary?.trim() || 'Untitled event';
+
+        try {
+          if (event.status === 'cancelled') {
+            // Mark existing booking as cancelled if we have it
+            const existing = await this.prisma.booking.findUnique({
+              where: {
+                external_booking_idempotency: {
+                  salonId: connection.salonId,
+                  provider: 'GOOGLE_CALENDAR',
+                  externalBookingId: event.id,
+                },
+              },
+            });
+            if (existing && existing.status !== BookingStatus.CANCELLED) {
+              await this.prisma.booking.update({
+                where: { id: existing.id },
+                data: { status: BookingStatus.CANCELLED },
+              });
+              this.logger.log(`Google push: cancelled booking ${existing.id} (event ${event.id})`);
+            }
+          } else {
+            // Upsert: create or update the event in the local Booking table
+            await this.prisma.booking.upsert({
+              where: {
+                external_booking_idempotency: {
+                  salonId: connection.salonId,
+                  provider: 'GOOGLE_CALENDAR',
+                  externalBookingId: event.id,
+                },
+              },
+              create: {
+                salonId: connection.salonId,
+                provider: 'GOOGLE_CALENDAR',
+                externalBookingId: event.id,
+                serviceName: summary,
+                durationMinutes,
+                startTime,
+                endTime,
+                status: BookingStatus.CONFIRMED,
+                createdVia: BookingCreatedVia.PROVIDER_SYNC,
+                notes: event.description ?? null,
+              },
+              update: {
+                serviceName: summary,
+                startTime,
+                endTime,
+                durationMinutes,
+                status: BookingStatus.CONFIRMED,
+                notes: event.description ?? null,
+              },
+            });
+          }
+          synced += 1;
+        } catch (err) {
+          this.logger.warn(`Google push sync skip ${event.id}: ${(err as Error).message}`);
+        }
+      }
+
+      this.logger.log(
+        `Google push notification processed for salon ${connection.salonId}: ${synced} events synced`,
+      );
+
+      // ── Audit log: mark processed ───────────────────────────────────
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: { status: 'processed' },
+          });
+        } catch (logErr) {
+          this.logger.warn(
+            `Failed to update Google webhook audit log to processed: ${(logErr as Error).message}`,
+          );
+        }
+      }
+    } catch (err) {
+      // ── Audit log: mark failed ──────────────────────────────────────
+      if (webhookLogId) {
+        try {
+          await this.prisma.webhookLog.update({
+            where: { id: webhookLogId },
+            data: {
+              status: 'failed',
+              error: (err as Error).message,
+            },
+          });
+        } catch (logErr) {
+          this.logger.warn(
+            `Failed to update Google webhook audit log to failed: ${(logErr as Error).message}`,
+          );
+        }
+      }
+      this.logger.error(
+        `Google push notification processing failed for salon ${connection.salonId}: ${(err as Error).message}`,
+      );
+      throw err;
+    }
+  }
+
   // ── Helpers ──────────────────────────────────────────────────────
 
   private buildState(salonId: string, encryptionKey: string): string {
@@ -751,7 +1085,9 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
 
   private async findBooking(salonId: string, ref: BookingRef) {
     if (ref.kind === 'internal') {
-      const booking = await this.prisma.booking.findFirst({ where: { id: ref.id, salonId } });
+      const booking = await this.prisma.booking.findFirst({
+        where: { id: ref.id, salonId, deletedAt: null },
+      });
       if (!booking) {
         throw new NotFoundException({
           errors: [{ code: ErrorCodes.BOOKING.BOOKING_FAILED, message: 'Booking not found' }],
@@ -760,7 +1096,12 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       return booking;
     }
     const booking = await this.prisma.booking.findFirst({
-      where: { salonId, provider: ref.provider, externalBookingId: ref.externalId },
+      where: {
+        salonId,
+        deletedAt: null,
+        provider: ref.provider,
+        externalBookingId: ref.externalId,
+      },
     });
     if (!booking) {
       throw new NotFoundException({
@@ -799,7 +1140,9 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       instagramId: params.customerInstagramId,
     });
     if (dedupeKey) {
-      const existing = await this.prisma.customer.findFirst({ where: { salonId, dedupeKey } });
+      const existing = await this.prisma.customer.findFirst({
+        where: { salonId, dedupeKey, deletedAt: null },
+      });
       if (existing) {
         await this.prisma.customer.update({
           where: { id: existing.id },

@@ -373,6 +373,7 @@ export class ConversationService {
           const booking = await this.prisma.booking.findFirst({
             where: {
               salonId,
+              deletedAt: null,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(startTime.getTime() - 60_000),
@@ -420,6 +421,7 @@ export class ConversationService {
           const booking = await this.prisma.booking.findFirst({
             where: {
               salonId,
+              deletedAt: null,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(currentStartTime.getTime() - 60_000),
@@ -465,6 +467,7 @@ export class ConversationService {
           const bookings = await this.prisma.booking.findMany({
             where: {
               salonId,
+              deletedAt: null,
               customer: { instagramId: externalUserId },
               status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
               startTime: { gt: new Date() },
@@ -820,6 +823,7 @@ export class ConversationService {
           const booking = await this.prisma.booking.findFirst({
             where: {
               salonId,
+              deletedAt: null,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(startTime.getTime() - 60_000),
@@ -867,6 +871,7 @@ export class ConversationService {
           const booking = await this.prisma.booking.findFirst({
             where: {
               salonId,
+              deletedAt: null,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(currentStartTime.getTime() - 60_000),
@@ -912,6 +917,7 @@ export class ConversationService {
           const bookings = await this.prisma.booking.findMany({
             where: {
               salonId,
+              deletedAt: null,
               customer: { instagramId: externalUserId },
               status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
               startTime: { gt: new Date() },
