@@ -399,29 +399,9 @@ export class BookingService {
       });
     }
 
-    // Rule 2: built-in needs business hours
-    if (provider === 'BUILT_IN') {
-      const salon = await this.prisma.salon.findUnique({
-        where: { id: salonId },
-        select: { businessHours: true },
-      });
-      if (!salon) {
-        throw new NotFoundException({
-          errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
-        });
-      }
-      if (!hasUsableBusinessHours(salon.businessHours)) {
-        throw new BadRequestException({
-          errors: [
-            {
-              code: ErrorCodes.BOOKING.MISSING_BUSINESS_HOURS,
-              message:
-                'Set your business hours before switching to the built-in scheduler — we need to know when you take appointments.',
-            },
-          ],
-        });
-      }
-    }
+    // Note: business hours for Built-in are configured in the onboarding
+    // Setup step (after provider selection). The AI tool layer handles
+    // missing hours gracefully (returns empty availability).
 
     // Rule 3: clean up stale connection for a DIFFERENT provider
     const currentSalon = await this.prisma.salon.findUnique({
@@ -496,6 +476,7 @@ export class BookingService {
  *   - empty object (created but no days defined)
  *   - every day `open: false` (defined but nothing bookable)
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function hasUsableBusinessHours(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value !== 'object') return false;

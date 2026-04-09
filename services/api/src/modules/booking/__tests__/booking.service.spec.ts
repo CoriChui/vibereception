@@ -455,15 +455,14 @@ describe('BookingService (integration)', () => {
       expect(stillDeactivated?.isActive).toBe(false);
     });
 
-    it('should reject switching to BUILT_IN without business hours', async () => {
+    it('should allow switching to BUILT_IN without business hours', async () => {
       const { salonId } = await createTestSalon({
         activeBookingProvider: 'CALENDLY',
         businessHours: {},
       });
 
-      await expect(bookingService.switchProvider(salonId, 'BUILT_IN')).rejects.toThrow(
-        BadRequestException,
-      );
+      const result = await bookingService.switchProvider(salonId, 'BUILT_IN');
+      expect(result.activeProvider).toBe('BUILT_IN');
     });
 
     it('should reject switching to an unregistered provider', async () => {
