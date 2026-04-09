@@ -1,18 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
 
 import {
   EditorialField,
   EditorialInput,
   EditorialSubmitButton,
   EditorialCancelButton,
-  EditorialTextarea,
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
 import { bookingApi, salonApi, type SwitchProviderResult } from '@/lib/api-client';
 import { useToast } from '@/components/ui/editorial-toast';
-import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { cn } from '@/lib/utils';
 import {
   BusinessHoursEditor,
@@ -40,7 +37,7 @@ const ONBOARDING_FLAG = 'onboarding-in-progress';
 type ProviderId = 'CALENDLY' | 'GOOGLE_CALENDAR' | 'SQUARE' | 'APPLE_CALENDAR' | 'BUILT_IN';
 
 interface ProviderTile {
-  id: ProviderId | 'FRESHA' | 'SMART_IMPORT';
+  id: ProviderId | 'FRESHA';
   title: string;
   blurb: string;
 }
@@ -79,7 +76,7 @@ const TILES: ProviderTile[] = [
 ];
 
 const PROVIDER_LABELS: Record<string, string> = Object.fromEntries(
-  TILES.filter((t) => t.id !== 'FRESHA' && t.id !== 'SMART_IMPORT').map((t) => [t.id, t.title]),
+  TILES.filter((t) => t.id !== 'FRESHA').map((t) => [t.id, t.title]),
 );
 
 interface BookingProviderStepProps {
@@ -147,9 +144,11 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
       oauthMutation.mutate(id);
       return;
     }
-    // BUILT_IN / APPLE_CALENDAR / FRESHA / SMART_IMPORT all use inline forms.
-    // Built-in reveals the business hours editor below the grid because
-    // the built-in scheduler needs hours to compute availability.
+    if (id === 'BUILT_IN') {
+      switchMutation.mutate('BUILT_IN');
+      return;
+    }
+    // APPLE_CALENDAR / FRESHA use inline forms
     setPickedTile(id);
   }
 
@@ -204,38 +203,7 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
         ))}
       </div>
 
-      {/* Smart Import as a quieter fallback row */}
-      <button
-        type="button"
-        onClick={() => setPickedTile('SMART_IMPORT')}
-        disabled={isLoading}
-        className="flex w-full items-center justify-between border-t border-border pt-6 text-left transition-colors hover:text-foreground"
-      >
-        <div className="space-y-1">
-          <p className="text-[14px] font-medium text-foreground">
-            Use a different system (Vagaro, Booksy, Mindbody, StyleSeat…)
-          </p>
-          <p className="text-[12px] text-muted-foreground">
-            Paste a CSV or your client list — we'll import it via Smart Import.
-          </p>
-        </div>
-        <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-          Smart Import →
-        </span>
-      </button>
-
       {/* Inline forms for picked tiles */}
-      {pickedTile === 'BUILT_IN' && (
-        <BuiltInConnectWithServices
-          onCompleted={() => {
-            void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
-            void queryClient.invalidateQueries({ queryKey: ['salon', 'me'] });
-            void queryClient.invalidateQueries({ queryKey: ['salon'] });
-            onCompleted();
-          }}
-          onCancel={() => setPickedTile(null)}
-        />
-      )}
       {pickedTile === 'APPLE_CALENDAR' && (
         <AppleConnectForm
           onSuccess={() => {
@@ -254,28 +222,14 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
           onCancel={() => setPickedTile(null)}
         />
       )}
-      {pickedTile === 'SMART_IMPORT' && (
-        <SmartImportForm
-          onSuccess={() => {
-            void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
-            onCompleted();
-          }}
-          onCancel={() => setPickedTile(null)}
-        />
-      )}
 
-      <div className="flex items-center justify-between border-t border-border pt-8">
-        {onBack ? (
+      {onBack && (
+        <div className="flex items-center justify-start border-t border-border pt-8">
           <EditorialCancelButton type="button" onClick={onBack}>
             ← Back
           </EditorialCancelButton>
-        ) : (
-          <span />
-        )}
-        <EditorialCancelButton type="button" onClick={onCompleted}>
-          Skip for now
-        </EditorialCancelButton>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -370,58 +324,6 @@ export function BuiltInConnectForm({
         </EditorialSubmitButton>
       </div>
     </form>
-  );
-}
-
-// ── Built-in: business hours + services in one flow ──────────────
-
-function BuiltInConnectWithServices({
-  onCompleted,
-  onCancel,
-}: {
-  onCompleted: () => void;
-  onCancel: () => void;
-}) {
-  const [phase, setPhase] = useState<'hours' | 'services'>('hours');
-
-  const { data: salon } = useQuery({
-    queryKey: ['salon'],
-    queryFn: () => salonApi.getSalon(),
-    enabled: phase === 'services',
-  });
-
-  if (phase === 'hours') {
-    return <BuiltInConnectForm onSuccess={() => setPhase('services')} onCancel={onCancel} />;
-  }
-
-  const salonId = salon?.id ?? '';
-  const serviceCount = salon?.services?.length ?? 0;
-
-  return (
-    <div className="space-y-6 border border-border bg-transparent p-8">
-      <div className="space-y-2">
-        <h3
-          className="font-display text-[22px] font-light italic leading-tight text-foreground"
-          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-        >
-          Add your services
-        </h3>
-        <p className="text-[12px] leading-relaxed text-muted-foreground">
-          These are the services your AI receptionist will offer. Add at least one.
-        </p>
-      </div>
-
-      {salonId && <ServicesCatalog salonId={salonId} />}
-
-      <div className="flex items-center justify-end gap-3 border-t border-border pt-6">
-        <EditorialCancelButton type="button" onClick={() => setPhase('hours')}>
-          Back
-        </EditorialCancelButton>
-        <EditorialSubmitButton type="button" onClick={onCompleted} disabled={serviceCount === 0}>
-          Continue
-        </EditorialSubmitButton>
-      </div>
-    </div>
   );
 }
 
@@ -575,151 +477,3 @@ function FreshaConnectForm({
   );
 }
 
-// ── Smart Import paste form ────────────────────────────────────────
-
-function SmartImportForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) {
-  const [text, setText] = useState('');
-  const [source, setSource] = useState<'SMART_IMPORT_CSV' | 'SMART_IMPORT_PASTE'>(
-    'SMART_IMPORT_PASTE',
-  );
-  const [jobId, setJobId] = useState<string | null>(null);
-
-  const uploadMutation = useMutation({
-    mutationFn: () => bookingApi.smartImportUpload({ source, rawText: text }),
-    onSuccess: (job) => setJobId(job.jobId),
-  });
-
-  // Poll for the staged preview
-  const { data: job } = useQuery({
-    queryKey: ['smart-import', jobId],
-    queryFn: () => (jobId ? bookingApi.smartImportJob(jobId) : null),
-    enabled: !!jobId,
-    refetchInterval: (q) => {
-      const status = (q.state.data as { status?: string } | null)?.status;
-      return status === 'AWAITING_PREVIEW' || status === 'COMPLETED' || status === 'FAILED'
-        ? false
-        : 2000;
-    },
-  });
-
-  const commitMutation = useMutation({
-    mutationFn: () => (jobId ? bookingApi.smartImportCommit(jobId) : Promise.reject()),
-    onSuccess,
-  });
-
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setText(String(reader.result ?? ''));
-      setSource('SMART_IMPORT_CSV');
-    };
-    reader.readAsText(file);
-  }
-
-  const previewBookings = (job?.preview as { bookings?: unknown[] } | null)?.bookings ?? [];
-
-  return (
-    <div className="space-y-6 border border-border bg-transparent p-8">
-      <div className="space-y-2">
-        <h3
-          className="font-display text-[22px] font-light italic leading-tight text-foreground"
-          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-        >
-          Smart Import
-        </h3>
-        <p className="text-[12px] leading-relaxed text-muted-foreground">
-          Upload a CSV exported from Vagaro / Booksy / Mindbody / StyleSeat / etc., or paste a
-          plain-text appointment list. We'll extract bookings via AI and show you a preview before
-          anything is saved.
-        </p>
-      </div>
-
-      {!jobId && (
-        <>
-          <EditorialField label="CSV file" htmlFor="csv-file" optional>
-            <input
-              id="csv-file"
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              onChange={handleFileChange}
-              className="block text-[12px] text-muted-foreground file:mr-4 file:border-0 file:bg-transparent file:text-[10px] file:font-medium file:uppercase file:tracking-[0.22em] file:text-foreground hover:file:text-accent"
-            />
-          </EditorialField>
-          <EditorialField label="Or paste appointments" htmlFor="paste">
-            <EditorialTextarea
-              id="paste"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setSource('SMART_IMPORT_PASTE');
-              }}
-              placeholder="Sarah Smith, haircut, Thursday 2pm, sarah@example.com&#10;..."
-              rows={6}
-            />
-          </EditorialField>
-          {uploadMutation.isError && (
-            <EditorialFormError>Upload failed — please try again.</EditorialFormError>
-          )}
-          <div className="flex items-center justify-end gap-6">
-            <EditorialCancelButton type="button" onClick={onCancel}>
-              Cancel
-            </EditorialCancelButton>
-            <EditorialSubmitButton
-              type="button"
-              onClick={() => uploadMutation.mutate()}
-              loading={uploadMutation.isPending}
-              loadingText="Uploading"
-            >
-              Upload
-            </EditorialSubmitButton>
-          </div>
-        </>
-      )}
-
-      {jobId && job && (
-        <div className="space-y-4">
-          <p className="text-[12px] text-muted-foreground">
-            Status:{' '}
-            <span className="text-foreground">{job.status.replace('_', ' ').toLowerCase()}</span>
-          </p>
-          {job.status === 'RUNNING' || job.status === 'PENDING' ? (
-            <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
-              Extracting bookings…
-            </div>
-          ) : null}
-          {job.status === 'AWAITING_PREVIEW' && (
-            <>
-              <p className="text-[12px] text-foreground">
-                Found {previewBookings.length} booking{previewBookings.length !== 1 ? 's' : ''}.
-                Review and confirm below.
-              </p>
-              <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-                By committing you consent to importing these records into your Customer + Booking
-                tables.
-              </p>
-              <div className="flex items-center justify-end gap-6">
-                <EditorialCancelButton type="button" onClick={onCancel}>
-                  Discard
-                </EditorialCancelButton>
-                <EditorialSubmitButton
-                  type="button"
-                  onClick={() => commitMutation.mutate()}
-                  loading={commitMutation.isPending}
-                  loadingText="Importing"
-                >
-                  Import {previewBookings.length}
-                </EditorialSubmitButton>
-              </div>
-            </>
-          )}
-          {job.status === 'FAILED' && (
-            <EditorialFormError>{job.errorMessage ?? 'Import failed'}</EditorialFormError>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
