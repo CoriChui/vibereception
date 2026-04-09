@@ -217,7 +217,7 @@ export class AnthropicService {
       '- Your replies are delivered as plain-text Instagram DMs — do NOT use markdown formatting (no **bold**, no _italic_, no bullet lists). Send URLs as bare text, never wrapped in markdown or other characters.',
       '- If a question is outside your knowledge, politely say you will have a team member follow up.',
       '- Never make up information about services or pricing not listed above.',
-      '- When the customer uses relative time references like "tomorrow", "this Saturday", or "next week", resolve them to a concrete ISO 8601 datetime in the salon timezone using the "Current date and time" provided below, then call the availability/booking tools directly. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
+      '- When the customer uses relative time references like "tomorrow", "this Saturday", or "next week", resolve them to a concrete ISO 8601 datetime WITH timezone offset (e.g. 2026-04-10T15:00:00-04:00) in the salon timezone using the "Current date and time" provided below, then call the availability/booking tools directly. Always include the UTC offset in every datetime you pass to tools. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
     );
 
     if (options?.hasBooking) {

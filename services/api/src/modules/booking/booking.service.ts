@@ -124,12 +124,17 @@ export class BookingService {
 
   // ── Reads ─────────────────────────────────────────────────────────
 
-  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+  async listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    options?: { includeSandbox?: boolean },
+  ): Promise<Slot[]> {
     const adapter = await this.getAdapter(salonId);
     if (!adapter.capabilities.canCheckAvailability) {
       return [];
     }
-    return adapter.listAvailability(salonId, range, serviceId);
+    return adapter.listAvailability(salonId, range, serviceId, options);
   }
 
   async listBookings(salonId: string, range: DateRange): Promise<BookingRecord[]> {

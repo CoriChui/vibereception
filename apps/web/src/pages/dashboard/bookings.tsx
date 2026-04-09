@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/editorial-sheet';
 import {
   bookingApi,
+  salonApi,
   type BookingCreatedVia,
   type BookingRecord,
   type BookingStatus,
@@ -63,6 +64,12 @@ export default function BookingsPage() {
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
   const [detail, setDetail] = useState<DetailView>(null);
 
+  const { data: salon } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+  });
+  const tz = salon?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const { startOfGrid, endOfGrid, days } = useMemo(() => buildMonthGrid(cursor), [cursor]);
 
   const { data, isLoading, isError } = useQuery({
@@ -72,11 +79,11 @@ export default function BookingsPage() {
 
   const bookings = data?.bookings ?? [];
 
-  // Group bookings by yyyy-mm-dd for fast cell lookup
+  // Group bookings by yyyy-mm-dd in the salon's timezone for fast cell lookup
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
     for (const b of bookings) {
-      const key = ymd(new Date(b.startTime));
+      const key = ymd(new Date(b.startTime), tz);
       const list = map.get(key) ?? [];
       list.push(b);
       map.set(key, list);
@@ -210,6 +217,7 @@ export default function BookingsPage() {
                       <BookingCell
                         key={b.id}
                         booking={b}
+                        tz={tz}
                         onClick={() => setDetail({ kind: 'single', booking: b })}
                       />
                     ))}
@@ -240,6 +248,7 @@ export default function BookingsPage() {
         {detail?.kind === 'single' && (
           <SingleBookingSheet
             booking={detail.booking}
+            tz={tz}
             onSelectRelated={(b) => setDetail({ kind: 'single', booking: b })}
           />
         )}
@@ -247,6 +256,7 @@ export default function BookingsPage() {
           <DayListSheet
             date={detail.date}
             bookings={detail.bookings}
+            tz={tz}
             onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
           />
         )}
@@ -257,8 +267,16 @@ export default function BookingsPage() {
 
 // ── Calendar cell ──────────────────────────────────────────────────
 
-function BookingCell({ booking, onClick }: { booking: BookingRecord; onClick: () => void }) {
-  const time = formatTimeShort(new Date(booking.startTime));
+function BookingCell({
+  booking,
+  onClick,
+  tz,
+}: {
+  booking: BookingRecord;
+  onClick: () => void;
+  tz?: string;
+}) {
+  const time = formatTimeShort(new Date(booking.startTime), tz);
   const isAiBooked = booking.createdVia === 'AI_BOT';
   return (
     <button
@@ -291,15 +309,17 @@ function BookingCell({ booking, onClick }: { booking: BookingRecord; onClick: ()
 
 function SingleBookingSheet({
   booking,
+  tz,
   onSelectRelated: _onSelectRelated,
 }: {
   booking: BookingRecord;
+  tz?: string;
   onSelectRelated: (b: BookingRecord) => void;
 }) {
   return (
     <EditorialSheetContent
       title={booking.serviceName}
-      subtitle={`${formatDateLong(new Date(booking.startTime))} · ${formatTimeShort(new Date(booking.startTime))}–${formatTimeShort(new Date(booking.endTime))}`}
+      subtitle={`${formatDateLong(new Date(booking.startTime), tz)} · ${formatTimeShort(new Date(booking.startTime), tz)}–${formatTimeShort(new Date(booking.endTime), tz)}`}
     >
       <EditorialSheetBody>
         {booking.isSandbox && (
@@ -351,22 +371,24 @@ function SingleBookingSheet({
 function DayListSheet({
   date,
   bookings,
+  tz,
   onSelectBooking,
 }: {
   date: Date;
   bookings: BookingRecord[];
+  tz?: string;
   onSelectBooking: (b: BookingRecord) => void;
 }) {
   return (
     <EditorialSheetContent
-      title={formatDateLong(date)}
+      title={formatDateLong(date, tz)}
       subtitle={`${bookings.length} booking${bookings.length !== 1 ? 's' : ''} on this day. Tap any row for the full details.`}
     >
       <EditorialSheetBody>
         <ul className="divide-y divide-border/60 border-y border-border/60">
           {bookings.map((b) => {
-            const time = formatTimeShort(new Date(b.startTime));
-            const endTime = formatTimeShort(new Date(b.endTime));
+            const time = formatTimeShort(new Date(b.startTime), tz);
+            const endTime = formatTimeShort(new Date(b.endTime), tz);
             const isAiBooked = b.createdVia === 'AI_BOT';
             return (
               <li key={b.id}>
@@ -478,7 +500,20 @@ function addMonths(d: Date, n: number): Date {
   return out;
 }
 
-function ymd(d: Date): string {
+function ymd(d: Date, tz?: string): string {
+  if (tz) {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
+        .formatToParts(d)
+        .map((p) => [p.type, p.value]),
+    );
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -500,14 +535,20 @@ function buildMonthGrid(cursor: Date) {
   return { startOfGrid, endOfGrid, days };
 }
 
-function formatTimeShort(d: Date): string {
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+function formatTimeShort(d: Date, tz?: string): string {
+  return d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    ...(tz && { timeZone: tz }),
+  });
 }
 
-function formatDateLong(d: Date): string {
+function formatDateLong(d: Date, tz?: string): string {
   return d.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
+    ...(tz && { timeZone: tz }),
     day: 'numeric',
     year: 'numeric',
   });

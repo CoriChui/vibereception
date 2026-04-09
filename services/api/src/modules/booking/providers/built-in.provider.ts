@@ -44,16 +44,6 @@ import type {
 
 type BusinessHours = Record<string, { open: boolean; start: string; end: string }>;
 
-const DAY_OF_WEEK_KEYS = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-] as const;
-
 @Injectable()
 export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
   private readonly logger = new Logger(BuiltInBookingProvider.name);
@@ -105,7 +95,12 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
 
   // ── Availability (computed from business hours − existing bookings) ──
 
-  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+  async listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    options?: { includeSandbox?: boolean },
+  ): Promise<Slot[]> {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
       select: { businessHours: true, timezone: true },
@@ -129,13 +124,13 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       if (service) slotMinutes = service.durationMinutes;
     }
 
-    // Pull every real (non-sandbox) booking in the range so we can exclude
-    // overlaps. Sandbox bookings don't block real slots — they're meant to
-    // test the AI in isolation.
+    // Pull bookings in the range to exclude overlaps. By default only real
+    // bookings block slots; when includeSandbox is true (Playground context),
+    // sandbox bookings also block so double-booking prevention is testable.
     const bookings = await this.prisma.booking.findMany({
       where: {
         salonId,
-        isSandbox: false,
+        ...(!options?.includeSandbox && { isSandbox: false }),
         status: { in: ['PENDING', 'CONFIRMED'] },
         startTime: { lt: range.end },
         endTime: { gt: range.start },
@@ -143,42 +138,86 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       select: { startTime: true, endTime: true },
     });
 
-    const slots: Slot[] = [];
-    const cursor = new Date(range.start);
-    cursor.setUTCMinutes(0, 0, 0);
+    // Business hours are in the salon's local timezone (e.g. "09:00"-"17:00"
+    // in America/New_York). We need to convert to UTC for slot computation.
+    // Use Intl.DateTimeFormat to get the timezone offset for each day.
+    const tz = salon.timezone;
+    const toLocalParts = (date: Date) => {
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        weekday: 'short',
+      });
+      const parts = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
+      return {
+        year: parseInt(parts.year, 10),
+        month: parseInt(parts.month, 10),
+        day: parseInt(parts.day, 10),
+        hour: parseInt(parts.hour === '24' ? '0' : parts.hour, 10),
+        minute: parseInt(parts.minute, 10),
+        weekday: parts.weekday,
+      };
+    };
 
-    while (cursor < range.end) {
-      const dayKey = DAY_OF_WEEK_KEYS[cursor.getUTCDay()];
+    // Build a UTC Date from a local date string + HH:MM in the salon's tz.
+    const localToUtc = (dateInTz: Date, timeStr: string): Date => {
+      const local = toLocalParts(dateInTz);
+      const [h, m] = timeStr.split(':').map((n) => parseInt(n, 10));
+      // Construct an ISO string in the salon's local context, then
+      // compute the offset to get UTC. We use a target approach:
+      // create a candidate UTC date, check what local time it maps to,
+      // then adjust by the difference.
+      const candidate = new Date(Date.UTC(local.year, local.month - 1, local.day, h, m, 0, 0));
+      const candidateLocal = toLocalParts(candidate);
+      const diffMs = (candidateLocal.hour * 60 + candidateLocal.minute - h * 60 - m) * 60_000;
+      return new Date(candidate.getTime() - diffMs);
+    };
+
+    const LOCAL_DAY_MAP: Record<string, string> = {
+      Sun: 'sunday',
+      Mon: 'monday',
+      Tue: 'tuesday',
+      Wed: 'wednesday',
+      Thu: 'thursday',
+      Fri: 'friday',
+      Sat: 'saturday',
+    };
+
+    const slots: Slot[] = [];
+    // Iterate day-by-day in the salon's local timezone
+    const cursor = new Date(range.start);
+
+    // Advance up to 14 days max to avoid infinite loops
+    for (let guard = 0; guard < 14 && cursor < range.end; guard++) {
+      const local = toLocalParts(cursor);
+      const dayKey = LOCAL_DAY_MAP[local.weekday];
       const day = businessHours[dayKey];
       if (day?.open) {
-        const [openHour, openMin] = day.start.split(':').map((n) => parseInt(n, 10));
-        const [closeHour, closeMin] = day.end.split(':').map((n) => parseInt(n, 10));
+        const dayStartUtc = localToUtc(cursor, day.start);
+        const dayEndUtc = localToUtc(cursor, day.end);
 
-        const dayStart = new Date(cursor);
-        dayStart.setUTCHours(openHour, openMin, 0, 0);
-        const dayEnd = new Date(cursor);
-        dayEnd.setUTCHours(closeHour, closeMin, 0, 0);
-
-        const slotCursor = new Date(dayStart);
-        while (slotCursor.getTime() + slotMinutes * 60_000 <= dayEnd.getTime()) {
+        const slotCursor = new Date(dayStartUtc);
+        while (slotCursor.getTime() + slotMinutes * 60_000 <= dayEndUtc.getTime()) {
           const slotStart = new Date(slotCursor);
           const slotEnd = new Date(slotCursor.getTime() + slotMinutes * 60_000);
 
-          // Skip slots outside the requested range
           if (slotEnd > range.start && slotStart < range.end) {
-            // Skip if overlaps any existing booking
             const overlaps = bookings.some((b) => b.startTime < slotEnd && b.endTime > slotStart);
             if (!overlaps) {
               slots.push({ start: slotStart, end: slotEnd });
             }
           }
-          slotCursor.setUTCMinutes(slotCursor.getUTCMinutes() + slotMinutes);
+          slotCursor.setTime(slotCursor.getTime() + slotMinutes * 60_000);
         }
       }
 
-      // Next day
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
-      cursor.setUTCHours(0, 0, 0, 0);
+      // Advance to next day (in salon timezone: add 24h and re-align)
+      cursor.setTime(cursor.getTime() + 24 * 60 * 60_000);
     }
 
     return slots;

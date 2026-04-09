@@ -239,6 +239,37 @@ export class ConversationService {
     let handoffTriggered = false;
     let handoffMessage: string | null = null;
 
+    // Parse a datetime string from the AI. If no timezone offset is present,
+    // interpret it in the salon's timezone (the AI is instructed to include
+    // offsets, but this is a safety net).
+    // Format a UTC Date as a local time string in the salon's timezone
+    // so the AI can read times directly without timezone math.
+    const formatForAi = (date: Date): string => {
+      return date.toLocaleString('sv-SE', { timeZone: salon.timezone }).replace(' ', 'T');
+    };
+
+    const parseToolDate = (raw: string): Date => {
+      // If the string has an offset (Z, +HH:MM, -HH:MM), parse directly
+      if (/[Zz]$/.test(raw) || /[+-]\d{2}:\d{2}$/.test(raw)) {
+        return new Date(raw);
+      }
+      // No offset — compute the offset from the salon's timezone for this date
+      const naive = new Date(raw + 'Z'); // treat as UTC temporarily
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: salon.timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+      const parts = Object.fromEntries(fmt.formatToParts(naive).map((p) => [p.type, p.value]));
+      const localH = parseInt(parts.hour === '24' ? '0' : parts.hour, 10);
+      const localM = parseInt(parts.minute, 10);
+      const naiveH = naive.getUTCHours();
+      const naiveM = naive.getUTCMinutes();
+      const offsetMs = (localH * 60 + localM - (naiveH * 60 + naiveM)) * 60_000;
+      return new Date(naive.getTime() - offsetMs);
+    };
+
     // 11. Build tool call handler — dispatches through BookingService
     //     regardless of which provider is active
     const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
@@ -259,14 +290,19 @@ export class ConversationService {
 
       if (name === 'check_availability') {
         try {
-          const slots = await this.bookingService.listAvailability(salonId, {
-            start: new Date(input.start_time as string),
-            end: new Date(input.end_time as string),
-          });
+          const slots = await this.bookingService.listAvailability(
+            salonId,
+            {
+              start: parseToolDate(input.start_time as string),
+              end: parseToolDate(input.end_time as string),
+            },
+            undefined,
+            { includeSandbox: isSandbox },
+          );
           return JSON.stringify({
             slots: slots.slice(0, 20).map((s) => ({
-              start: s.start.toISOString(),
-              end: s.end.toISOString(),
+              start: formatForAi(s.start),
+              end: formatForAi(s.end),
             })),
             count: slots.length,
           });
@@ -290,7 +326,7 @@ export class ConversationService {
             serviceId: service?.id,
             serviceName,
             durationMinutes: (input.duration_minutes as number) ?? service?.durationMinutes ?? 60,
-            startTime: new Date(input.start_time as string),
+            startTime: parseToolDate(input.start_time as string),
             customerName: input.customer_name as string | undefined,
             customerInstagramId: externalUserId,
             conversationId: conversation.id,
@@ -515,6 +551,30 @@ export class ConversationService {
     let handoffTriggered = false;
     let handoffMessage: string | null = null;
 
+    // Format a UTC Date as a local time string in the salon's timezone
+    // (e.g. "2026-04-10T09:00:00-04:00") so the AI can read it directly.
+    const formatForAi = (date: Date): string => {
+      return date.toLocaleString('sv-SE', { timeZone: salon.timezone }).replace(' ', 'T');
+    };
+
+    // Parse AI tool dates defensively (same as non-streaming handler)
+    const parseToolDate = (raw: string): Date => {
+      if (/[Zz]$/.test(raw) || /[+-]\d{2}:\d{2}$/.test(raw)) return new Date(raw);
+      const naive = new Date(raw + 'Z');
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: salon.timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+      const parts = Object.fromEntries(fmt.formatToParts(naive).map((p) => [p.type, p.value]));
+      const localH = parseInt(parts.hour === '24' ? '0' : parts.hour, 10);
+      const localM = parseInt(parts.minute, 10);
+      const offsetMs =
+        (localH * 60 + localM - (naive.getUTCHours() * 60 + naive.getUTCMinutes())) * 60_000;
+      return new Date(naive.getTime() - offsetMs);
+    };
+
     // 11. Build tool call handler — dispatches through BookingService
     const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
       // Notify caller before dispatching
@@ -537,14 +597,19 @@ export class ConversationService {
 
       if (name === 'check_availability') {
         try {
-          const slots = await this.bookingService.listAvailability(salonId, {
-            start: new Date(input.start_time as string),
-            end: new Date(input.end_time as string),
-          });
+          const slots = await this.bookingService.listAvailability(
+            salonId,
+            {
+              start: parseToolDate(input.start_time as string),
+              end: parseToolDate(input.end_time as string),
+            },
+            undefined,
+            { includeSandbox: isSandbox },
+          );
           return JSON.stringify({
             slots: slots.slice(0, 20).map((s) => ({
-              start: s.start.toISOString(),
-              end: s.end.toISOString(),
+              start: formatForAi(s.start),
+              end: formatForAi(s.end),
             })),
             count: slots.length,
           });
@@ -567,7 +632,7 @@ export class ConversationService {
             serviceId: service?.id,
             serviceName,
             durationMinutes: (input.duration_minutes as number) ?? service?.durationMinutes ?? 60,
-            startTime: new Date(input.start_time as string),
+            startTime: parseToolDate(input.start_time as string),
             customerName: input.customer_name as string | undefined,
             customerInstagramId: externalUserId,
             conversationId: conversation.id,

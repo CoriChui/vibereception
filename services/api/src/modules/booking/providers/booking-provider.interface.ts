@@ -61,7 +61,12 @@ export interface BookingProvider {
   // ── Reads ─────────────────────────────────────────────────────────
 
   /** Free time slots in the requested range. */
-  listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]>;
+  listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    options?: { includeSandbox?: boolean },
+  ): Promise<Slot[]>;
 
   /** Bookings in the requested range, normalized across providers. */
   listBookings(salonId: string, range: DateRange): Promise<BookingRecord[]>;
