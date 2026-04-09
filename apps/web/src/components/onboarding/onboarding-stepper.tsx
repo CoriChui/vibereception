@@ -8,14 +8,13 @@ import { cn } from '@/lib/utils';
  */
 
 export const ONBOARDING_STEPS = [
-  { label: 'Salon Profile' },
-  { label: 'Services' },
+  { label: 'Profile' },
   { label: 'Booking' },
-  { label: 'AI Tone' },
+  { label: 'Voice' },
   { label: 'Review' },
 ] as const;
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'] as const;
+const ROMAN = ['I', 'II', 'III', 'IV'] as const;
 
 type StepStatus = 'completed' | 'current' | 'upcoming';
 

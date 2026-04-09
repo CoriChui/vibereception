@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/editorial-sheet';
 import { bookingApi, salonApi, type SwitchProviderResult } from '@/lib/api-client';
 import { useToast } from '@/components/ui/editorial-toast';
+import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { cn } from '@/lib/utils';
 import {
   BusinessHoursEditor,
@@ -225,8 +226,8 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
 
       {/* Inline forms for picked tiles */}
       {pickedTile === 'BUILT_IN' && (
-        <BuiltInConnectForm
-          onSuccess={() => {
+        <BuiltInConnectWithServices
+          onCompleted={() => {
             void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
             void queryClient.invalidateQueries({ queryKey: ['salon', 'me'] });
             void queryClient.invalidateQueries({ queryKey: ['salon'] });
@@ -369,6 +370,58 @@ export function BuiltInConnectForm({
         </EditorialSubmitButton>
       </div>
     </form>
+  );
+}
+
+// ── Built-in: business hours + services in one flow ──────────────
+
+function BuiltInConnectWithServices({
+  onCompleted,
+  onCancel,
+}: {
+  onCompleted: () => void;
+  onCancel: () => void;
+}) {
+  const [phase, setPhase] = useState<'hours' | 'services'>('hours');
+
+  const { data: salon } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+    enabled: phase === 'services',
+  });
+
+  if (phase === 'hours') {
+    return <BuiltInConnectForm onSuccess={() => setPhase('services')} onCancel={onCancel} />;
+  }
+
+  const salonId = salon?.id ?? '';
+  const serviceCount = salon?.services?.length ?? 0;
+
+  return (
+    <div className="space-y-6 border border-border bg-transparent p-8">
+      <div className="space-y-2">
+        <h3
+          className="font-display text-[22px] font-light italic leading-tight text-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+        >
+          Add your services
+        </h3>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
+          These are the services your AI receptionist will offer. Add at least one.
+        </p>
+      </div>
+
+      {salonId && <ServicesCatalog salonId={salonId} />}
+
+      <div className="flex items-center justify-end gap-3 border-t border-border pt-6">
+        <EditorialCancelButton type="button" onClick={() => setPhase('hours')}>
+          Back
+        </EditorialCancelButton>
+        <EditorialSubmitButton type="button" onClick={onCompleted} disabled={serviceCount === 0}>
+          Continue
+        </EditorialSubmitButton>
+      </div>
+    </div>
   );
 }
 

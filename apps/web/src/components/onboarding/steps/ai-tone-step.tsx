@@ -49,14 +49,14 @@ export function AiToneStep({ onNext }: AiToneStepProps) {
           className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Set your tone
+          Set your voice
         </h2>
         <div className="h-px w-12 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          Shape the voice VibeReception will use when speaking on your behalf.
+          Shape how VibeReception sounds when speaking on your behalf.
         </p>
       </header>
 

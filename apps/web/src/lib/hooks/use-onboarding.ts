@@ -20,7 +20,7 @@ import {
  * hook only owns "which step" and "what's been completed".
  */
 
-export const ONBOARDING_TOTAL_STEPS = 5;
+export const ONBOARDING_TOTAL_STEPS = 4;
 
 const QUERY_KEY = ['onboarding', 'state'] as const;
 

@@ -5,7 +5,6 @@ import { Loader2 } from 'lucide-react';
 import { OnboardingLayout } from '@/components/onboarding/onboarding-layout';
 import { ONBOARDING_STEPS } from '@/components/onboarding/onboarding-stepper';
 import { SalonProfileStep } from '@/components/onboarding/steps/salon-profile-step';
-import { ServicesStep } from '@/components/onboarding/steps/services-step';
 import { BookingProviderStep } from '@/components/onboarding/steps/booking-provider-step';
 import { AiToneStep } from '@/components/onboarding/steps/ai-tone-step';
 import { ReviewActivateStep } from '@/components/onboarding/steps/review-activate-step';
@@ -14,22 +13,16 @@ import { salonApi, ApiClientError } from '@/lib/api-client';
 import { EditorialFormError, EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 
 /*
- * Onboarding flow step map (post-Instagram-step removal):
- *   0 — Salon Profile
- *   1 — Services
- *   2 — Booking
- *   3 — AI Tone
- *   4 — Review
- *
- * The Instagram step was removed entirely: sign-up in this app happens via
- * Instagram OAuth already, so the `InstagramConnection` row exists before
- * the user ever lands on /onboarding. Reconnect / disconnect / swap account
- * lives on Settings → Integrations instead.
+ * Onboarding flow step map:
+ *   0 — Profile
+ *   1 — Booking (includes services: import for external, manual for Built-in)
+ *   2 — Voice
+ *   3 — Review
  */
 
-const BOOKING_STEP = 2;
-const AI_TONE_STEP = 3;
-const REVIEW_STEP = 4;
+const BOOKING_STEP = 1;
+const VOICE_STEP = 2;
+const REVIEW_STEP = 3;
 
 export default function OnboardingPage() {
   // Forward-only flow: no backward navigation. If the user wants to tweak
@@ -113,9 +106,6 @@ export default function OnboardingPage() {
       case 0:
         return <SalonProfileStep onNext={advance} />;
 
-      case 1:
-        return <ServicesStep onNext={advance} />;
-
       case BOOKING_STEP:
         if (isSalonLoading) {
           return (
@@ -127,16 +117,15 @@ export default function OnboardingPage() {
         if (salonId) {
           return <BookingProviderStep onCompleted={advance} />;
         }
-        // Salon finished loading, no salon found.
         return (
           <EditorialFormError>
             {isSalonMissing404
-              ? 'Salon not found. Please complete step 1 first.'
+              ? 'Salon not found. Please complete the Profile step first.'
               : 'Could not load your salon — reload the page or try again in a moment.'}
           </EditorialFormError>
         );
 
-      case AI_TONE_STEP:
+      case VOICE_STEP:
         return <AiToneStep onNext={advance} />;
 
       case REVIEW_STEP:
