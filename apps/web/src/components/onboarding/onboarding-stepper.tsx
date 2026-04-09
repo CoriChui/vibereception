@@ -10,11 +10,12 @@ import { cn } from '@/lib/utils';
 export const ONBOARDING_STEPS = [
   { label: 'Profile' },
   { label: 'Booking' },
+  { label: 'Setup' },
   { label: 'Voice' },
   { label: 'Review' },
 ] as const;
 
-const ROMAN = ['I', 'II', 'III', 'IV'] as const;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'] as const;
 
 type StepStatus = 'completed' | 'current' | 'upcoming';
 
@@ -40,7 +41,7 @@ export function OnboardingStepper({
       {/* Hairline that runs behind all the markers */}
       <div aria-hidden="true" className="absolute left-0 right-0 top-[28px] h-px bg-border" />
 
-      <ol className="relative grid grid-cols-5 gap-x-2">
+      <ol className="relative flex justify-between">
         {ONBOARDING_STEPS.map((step, index) => {
           const status = getStepStatus(index, currentStep, completedSteps);
           // Dots are only interactive when a parent explicitly opts into

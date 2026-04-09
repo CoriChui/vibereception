@@ -8,6 +8,7 @@ import { SalonProfileStep } from '@/components/onboarding/steps/salon-profile-st
 import { BookingProviderStep } from '@/components/onboarding/steps/booking-provider-step';
 import { AiToneStep } from '@/components/onboarding/steps/ai-tone-step';
 import { ReviewActivateStep } from '@/components/onboarding/steps/review-activate-step';
+import { SetupStep } from '@/components/onboarding/steps/setup-step';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
 import { salonApi, ApiClientError } from '@/lib/api-client';
 import { EditorialFormError, EditorialSubmitButton } from '@/components/ui/editorial-sheet';
@@ -21,8 +22,9 @@ import { EditorialFormError, EditorialSubmitButton } from '@/components/ui/edito
  */
 
 const BOOKING_STEP = 1;
-const VOICE_STEP = 2;
-const REVIEW_STEP = 3;
+const SETUP_STEP = 2;
+const VOICE_STEP = 3;
+const REVIEW_STEP = 4;
 
 export default function OnboardingPage() {
   // Forward-only flow: no backward navigation. If the user wants to tweak
@@ -116,6 +118,25 @@ export default function OnboardingPage() {
         }
         if (salonId) {
           return <BookingProviderStep onCompleted={advance} />;
+        }
+        return (
+          <EditorialFormError>
+            {isSalonMissing404
+              ? 'Salon not found. Please complete the Profile step first.'
+              : 'Could not load your salon — reload the page or try again in a moment.'}
+          </EditorialFormError>
+        );
+
+      case SETUP_STEP:
+        if (isSalonLoading) {
+          return (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+            </div>
+          );
+        }
+        if (salonId) {
+          return <SetupStep salonId={salonId} onNext={advance} />;
         }
         return (
           <EditorialFormError>
