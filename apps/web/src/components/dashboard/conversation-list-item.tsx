@@ -5,9 +5,11 @@ import { StatusBadge } from './status-badge';
 
 interface ConversationListItemProps {
   conversation: Conversation;
+  /** Salon IANA timezone (e.g. "America/New_York"). Falls back to browser TZ when omitted. */
+  tz?: string;
 }
 
-function formatRelativeTime(dateStr: string): string {
+function formatRelativeTime(dateStr: string, tz?: string): string {
   const date = new Date(dateStr);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -20,7 +22,11 @@ function formatRelativeTime(dateStr: string): string {
   if (diffMin < 60) return `${diffMin}m ago`;
   if (diffHr < 24) return `${diffHr}h ago`;
   if (diffDay < 7) return `${diffDay}d ago`;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(tz && { timeZone: tz }),
+  });
 }
 
 function getLastMessagePreview(conversation: Conversation): string {
@@ -34,7 +40,7 @@ function getLastMessagePreview(conversation: Conversation): string {
   return prefix + last.content;
 }
 
-export function ConversationListItem({ conversation }: ConversationListItemProps) {
+export function ConversationListItem({ conversation, tz }: ConversationListItemProps) {
   const isHandoff = conversation.status === 'HANDOFF';
   const userName = conversation.externalUserName ?? conversation.externalUserId;
   const lastPreview = getLastMessagePreview(conversation);
@@ -57,7 +63,7 @@ export function ConversationListItem({ conversation }: ConversationListItemProps
         <div className="flex items-baseline justify-between gap-3">
           <span className="truncate text-[15px] font-medium text-foreground">{userName}</span>
           <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            {formatRelativeTime(conversation.updatedAt)}
+            {formatRelativeTime(conversation.updatedAt, tz)}
           </span>
         </div>
 

@@ -320,6 +320,7 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       slotMinutes,
       businessHours: (salon.businessHours ?? {}) as BusinessHoursMap,
       busyWindows,
+      timezone: salon.timezone,
     });
   }
 
@@ -372,8 +373,8 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
     const eventBody: Record<string, unknown> = {
       summary: params.serviceName,
       description: this.buildEventDescription(params),
-      start: { dateTime: params.startTime.toISOString(), timeZone: timezone },
-      end: { dateTime: endTime.toISOString(), timeZone: timezone },
+      start: { dateTime: toLocalIso(params.startTime, timezone), timeZone: timezone },
+      end: { dateTime: toLocalIso(endTime, timezone), timeZone: timezone },
     };
     if (params.customerEmail) {
       eventBody.attendees = [
@@ -518,8 +519,8 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          start: { dateTime: params.newStartTime.toISOString(), timeZone: timezone },
-          end: { dateTime: endTime.toISOString(), timeZone: timezone },
+          start: { dateTime: toLocalIso(params.newStartTime, timezone), timeZone: timezone },
+          end: { dateTime: toLocalIso(endTime, timezone), timeZone: timezone },
         }),
       },
     );
@@ -822,44 +823,73 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
   }
 }
 
-// ── Free/Busy → free-slot computation (shared with built-in math) ──
+// ── Free/Busy → free-slot computation (timezone-aware) ──────────────
 
 type BusinessHoursMap = Record<string, { open: boolean; start: string; end: string }>;
 
-const DAY_OF_WEEK_KEYS = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-] as const;
+const LOCAL_DAY_MAP: Record<string, string> = {
+  Sun: 'sunday',
+  Mon: 'monday',
+  Tue: 'tuesday',
+  Wed: 'wednesday',
+  Thu: 'thursday',
+  Fri: 'friday',
+  Sat: 'saturday',
+};
 
 function computeFreeSlots(input: {
   range: DateRange;
   slotMinutes: number;
   businessHours: BusinessHoursMap;
   busyWindows: Array<{ start: Date; end: Date }>;
+  timezone: string;
 }): Slot[] {
+  const tz = input.timezone;
+
+  const toLocalParts = (date: Date) => {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      weekday: 'short',
+    });
+    const parts = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
+    return {
+      year: parseInt(parts.year, 10),
+      month: parseInt(parts.month, 10),
+      day: parseInt(parts.day, 10),
+      hour: parseInt(parts.hour === '24' ? '0' : parts.hour, 10),
+      minute: parseInt(parts.minute, 10),
+      weekday: parts.weekday,
+    };
+  };
+
+  const localToUtc = (dateInTz: Date, timeStr: string): Date => {
+    const local = toLocalParts(dateInTz);
+    const [h, m] = timeStr.split(':').map((n) => parseInt(n, 10));
+    const candidate = new Date(Date.UTC(local.year, local.month - 1, local.day, h, m, 0, 0));
+    const candidateLocal = toLocalParts(candidate);
+    const diffMs = (candidateLocal.hour * 60 + candidateLocal.minute - h * 60 - m) * 60_000;
+    return new Date(candidate.getTime() - diffMs);
+  };
+
   const slots: Slot[] = [];
   const cursor = new Date(input.range.start);
-  cursor.setUTCMinutes(0, 0, 0);
 
-  while (cursor < input.range.end) {
-    const dayKey = DAY_OF_WEEK_KEYS[cursor.getUTCDay()];
+  for (let guard = 0; guard < 14 && cursor < input.range.end; guard++) {
+    const local = toLocalParts(cursor);
+    const dayKey = LOCAL_DAY_MAP[local.weekday];
     const day = input.businessHours[dayKey];
     if (day?.open) {
-      const [openHour, openMin] = day.start.split(':').map((n) => parseInt(n, 10));
-      const [closeHour, closeMin] = day.end.split(':').map((n) => parseInt(n, 10));
+      const dayStartUtc = localToUtc(cursor, day.start);
+      const dayEndUtc = localToUtc(cursor, day.end);
 
-      const dayStart = new Date(cursor);
-      dayStart.setUTCHours(openHour, openMin, 0, 0);
-      const dayEnd = new Date(cursor);
-      dayEnd.setUTCHours(closeHour, closeMin, 0, 0);
-
-      const slotCursor = new Date(dayStart);
-      while (slotCursor.getTime() + input.slotMinutes * 60_000 <= dayEnd.getTime()) {
+      const slotCursor = new Date(dayStartUtc);
+      while (slotCursor.getTime() + input.slotMinutes * 60_000 <= dayEndUtc.getTime()) {
         const slotStart = new Date(slotCursor);
         const slotEnd = new Date(slotCursor.getTime() + input.slotMinutes * 60_000);
         if (slotEnd > input.range.start && slotStart < input.range.end) {
@@ -868,13 +898,25 @@ function computeFreeSlots(input: {
             slots.push({ start: slotStart, end: slotEnd });
           }
         }
-        slotCursor.setUTCMinutes(slotCursor.getUTCMinutes() + input.slotMinutes);
+        slotCursor.setTime(slotCursor.getTime() + input.slotMinutes * 60_000);
       }
     }
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-    cursor.setUTCHours(0, 0, 0, 0);
+
+    // Advance to next day (in salon timezone: add 24h and re-align)
+    cursor.setTime(cursor.getTime() + 24 * 60 * 60_000);
   }
   return slots;
+}
+
+/**
+ * Convert a UTC Date to a local ISO-8601 datetime string WITHOUT an offset
+ * suffix (e.g. "2026-04-09T14:30:00"). Google Calendar API ignores the
+ * `timeZone` field when `dateTime` already contains a timezone indicator
+ * (Z or +HH:MM), so we must strip it to let the separate `timeZone`
+ * parameter take effect.
+ */
+function toLocalIso(d: Date, tz: string): string {
+  return d.toLocaleString('sv-SE', { timeZone: tz }).replace(' ', 'T');
 }
 
 /** Shared dedupe key — must stay byte-identical to built-in.provider.ts. */

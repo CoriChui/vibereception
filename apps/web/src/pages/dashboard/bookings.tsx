@@ -91,7 +91,11 @@ export default function BookingsPage() {
     return map;
   }, [bookings]);
 
-  const monthLabel = cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthLabel = cursor.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: tz,
+  });
   const description = `${bookings.length.toLocaleString()} booking${bookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
   const hasBookings = bookings.length > 0;
 

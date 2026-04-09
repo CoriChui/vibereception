@@ -245,7 +245,17 @@ export class ConversationService {
     // Format a UTC Date as a local time string in the salon's timezone
     // so the AI can read times directly without timezone math.
     const formatForAi = (date: Date): string => {
-      return date.toLocaleString('sv-SE', { timeZone: salon.timezone }).replace(' ', 'T');
+      const local = date.toLocaleString('sv-SE', { timeZone: salon.timezone }).replace(' ', 'T');
+      // Compute offset: difference between UTC and local representation
+      const utcMs = date.getTime();
+      const localDate = new Date(local + 'Z'); // parse local as if UTC
+      const offsetMs = utcMs - localDate.getTime();
+      const offsetMin = offsetMs / 60_000;
+      const sign = offsetMin <= 0 ? '+' : '-';
+      const absMin = Math.abs(offsetMin);
+      const oh = String(Math.floor(absMin / 60)).padStart(2, '0');
+      const om = String(absMin % 60).padStart(2, '0');
+      return `${local}${sign}${oh}:${om}`;
     };
 
     const parseToolDate = (raw: string): Date => {
@@ -554,7 +564,17 @@ export class ConversationService {
     // Format a UTC Date as a local time string in the salon's timezone
     // (e.g. "2026-04-10T09:00:00-04:00") so the AI can read it directly.
     const formatForAi = (date: Date): string => {
-      return date.toLocaleString('sv-SE', { timeZone: salon.timezone }).replace(' ', 'T');
+      const local = date.toLocaleString('sv-SE', { timeZone: salon.timezone }).replace(' ', 'T');
+      // Compute offset: difference between UTC and local representation
+      const utcMs = date.getTime();
+      const localDate = new Date(local + 'Z'); // parse local as if UTC
+      const offsetMs = utcMs - localDate.getTime();
+      const offsetMin = offsetMs / 60_000;
+      const sign = offsetMin <= 0 ? '+' : '-';
+      const absMin = Math.abs(offsetMin);
+      const oh = String(Math.floor(absMin / 60)).padStart(2, '0');
+      const om = String(absMin % 60).padStart(2, '0');
+      return `${local}${sign}${oh}:${om}`;
     };
 
     // Parse AI tool dates defensively (same as non-streaming handler)

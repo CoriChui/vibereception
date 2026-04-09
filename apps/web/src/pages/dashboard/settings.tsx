@@ -23,11 +23,12 @@ function getDaysRemaining(dateStr: string | null): number {
   return Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24)));
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, tz?: string): string {
   return new Date(dateStr).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    ...(tz && { timeZone: tz }),
   });
 }
 
@@ -221,7 +222,7 @@ export default function SettingsPage() {
           >
             Switch booking providers, re-import historical data, and review past Smart Imports.
           </p>
-          <BookingProviderPanel />
+          <BookingProviderPanel tz={salon?.timezone} />
         </TabsContent>
 
         {/* ── Voice ── */}
@@ -292,7 +293,7 @@ export default function SettingsPage() {
                         {' '}
                         — on{' '}
                         <span className="font-medium text-foreground">
-                          {formatDate(subscription.trialEnd)}
+                          {formatDate(subscription.trialEnd, salon?.timezone)}
                         </span>
                       </>
                     )}
@@ -314,7 +315,7 @@ export default function SettingsPage() {
                         <>
                           , renews on{' '}
                           <span className="font-medium text-foreground">
-                            {formatDate(subscription.currentPeriodEnd)}
+                            {formatDate(subscription.currentPeriodEnd, salon?.timezone)}
                           </span>
                         </>
                       )}

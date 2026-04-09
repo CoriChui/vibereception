@@ -209,7 +209,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
   async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
-      select: { businessHours: true },
+      select: { businessHours: true, timezone: true },
     });
     if (!salon) return [];
 
@@ -238,6 +238,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       slotMinutes,
       businessHours: (salon.businessHours ?? {}) as BusinessHoursMap,
       busyWindows: bookings.map((b) => ({ start: b.startTime, end: b.endTime })),
+      timezone: salon.timezone,
     });
   }
 
@@ -482,44 +483,73 @@ const PROPFIND_PRINCIPAL_BODY = `<?xml version="1.0" encoding="utf-8"?>
   </prop>
 </propfind>`;
 
-// ── Free-slot computation (shared with built-in / google / square) ──
+// ── Free-slot computation (timezone-aware) ──────────────────────────
 
 type BusinessHoursMap = Record<string, { open: boolean; start: string; end: string }>;
 
-const DAY_OF_WEEK_KEYS = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-] as const;
+const LOCAL_DAY_MAP: Record<string, string> = {
+  Sun: 'sunday',
+  Mon: 'monday',
+  Tue: 'tuesday',
+  Wed: 'wednesday',
+  Thu: 'thursday',
+  Fri: 'friday',
+  Sat: 'saturday',
+};
 
 function computeFreeSlots(input: {
   range: DateRange;
   slotMinutes: number;
   businessHours: BusinessHoursMap;
   busyWindows: Array<{ start: Date; end: Date }>;
+  timezone: string;
 }): Slot[] {
+  const tz = input.timezone;
+
+  const toLocalParts = (date: Date) => {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      weekday: 'short',
+    });
+    const parts = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
+    return {
+      year: parseInt(parts.year, 10),
+      month: parseInt(parts.month, 10),
+      day: parseInt(parts.day, 10),
+      hour: parseInt(parts.hour === '24' ? '0' : parts.hour, 10),
+      minute: parseInt(parts.minute, 10),
+      weekday: parts.weekday,
+    };
+  };
+
+  const localToUtc = (dateInTz: Date, timeStr: string): Date => {
+    const local = toLocalParts(dateInTz);
+    const [h, m] = timeStr.split(':').map((n) => parseInt(n, 10));
+    const candidate = new Date(Date.UTC(local.year, local.month - 1, local.day, h, m, 0, 0));
+    const candidateLocal = toLocalParts(candidate);
+    const diffMs = (candidateLocal.hour * 60 + candidateLocal.minute - h * 60 - m) * 60_000;
+    return new Date(candidate.getTime() - diffMs);
+  };
+
   const slots: Slot[] = [];
   const cursor = new Date(input.range.start);
-  cursor.setUTCMinutes(0, 0, 0);
 
-  while (cursor < input.range.end) {
-    const dayKey = DAY_OF_WEEK_KEYS[cursor.getUTCDay()];
+  for (let guard = 0; guard < 14 && cursor < input.range.end; guard++) {
+    const local = toLocalParts(cursor);
+    const dayKey = LOCAL_DAY_MAP[local.weekday];
     const day = input.businessHours[dayKey];
     if (day?.open) {
-      const [openHour, openMin] = day.start.split(':').map((n) => parseInt(n, 10));
-      const [closeHour, closeMin] = day.end.split(':').map((n) => parseInt(n, 10));
+      const dayStartUtc = localToUtc(cursor, day.start);
+      const dayEndUtc = localToUtc(cursor, day.end);
 
-      const dayStart = new Date(cursor);
-      dayStart.setUTCHours(openHour, openMin, 0, 0);
-      const dayEnd = new Date(cursor);
-      dayEnd.setUTCHours(closeHour, closeMin, 0, 0);
-
-      const slotCursor = new Date(dayStart);
-      while (slotCursor.getTime() + input.slotMinutes * 60_000 <= dayEnd.getTime()) {
+      const slotCursor = new Date(dayStartUtc);
+      while (slotCursor.getTime() + input.slotMinutes * 60_000 <= dayEndUtc.getTime()) {
         const slotStart = new Date(slotCursor);
         const slotEnd = new Date(slotCursor.getTime() + input.slotMinutes * 60_000);
         if (slotEnd > input.range.start && slotStart < input.range.end) {
@@ -528,11 +558,12 @@ function computeFreeSlots(input: {
             slots.push({ start: slotStart, end: slotEnd });
           }
         }
-        slotCursor.setUTCMinutes(slotCursor.getUTCMinutes() + input.slotMinutes);
+        slotCursor.setTime(slotCursor.getTime() + input.slotMinutes * 60_000);
       }
     }
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-    cursor.setUTCHours(0, 0, 0, 0);
+
+    // Advance to next day (in salon timezone: add 24h and re-align)
+    cursor.setTime(cursor.getTime() + 24 * 60 * 60_000);
   }
   return slots;
 }

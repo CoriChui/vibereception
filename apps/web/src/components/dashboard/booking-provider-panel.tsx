@@ -51,7 +51,7 @@ const PROVIDER_SUMMARIES: Record<string, string> = {
 
 type PanelView = 'summary' | 'switch' | 'disconnect';
 
-export function BookingProviderPanel() {
+export function BookingProviderPanel({ tz }: { tz?: string }) {
   const queryClient = useQueryClient();
   const [view, setView] = useState<PanelView>('summary');
 
@@ -177,6 +177,7 @@ export function BookingProviderPanel() {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
+                  ...(tz && { timeZone: tz }),
                 })}
               </DetailCell>
             )}

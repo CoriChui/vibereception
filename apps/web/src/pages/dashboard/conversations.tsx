@@ -127,7 +127,11 @@ export default function ConversationsPage() {
 
         {!isLoading &&
           conversations.map((conversation) => (
-            <ConversationListItem key={conversation.id} conversation={conversation} />
+            <ConversationListItem
+              key={conversation.id}
+              conversation={conversation}
+              tz={salon?.timezone}
+            />
           ))}
 
         {/* Pagination */}
