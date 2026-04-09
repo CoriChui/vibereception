@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -10,6 +10,7 @@ import { SalonProfileForm } from '@/components/salon/salon-profile-form';
 import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { AiToneForm } from '@/components/salon/ai-tone-form';
 import { BookingProviderPanel } from '@/components/dashboard/booking-provider-panel';
+import { SmartImportForm } from '@/components/salon/smart-import-form';
 import { salonApi, billingApi } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import type { SalonProfileFormValues } from '@/components/salon/salon-profile-form';
@@ -46,6 +47,7 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const toastFired = useRef(false);
+  const [smartImportOpen, setSmartImportOpen] = useState(false);
 
   // Show toast when returning from OAuth callback
   useEffect(() => {
@@ -223,6 +225,37 @@ export default function SettingsPage() {
             Switch booking providers, re-import historical data, and review past Smart Imports.
           </p>
           <BookingProviderPanel tz={salon?.timezone} />
+
+          {/* Smart Import — data migration tool */}
+          <div className="space-y-4 border-t border-border pt-10">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[14px] font-medium text-foreground">Import historical data</p>
+                <p className="text-[12px] text-muted-foreground">
+                  Import bookings and customers from a CSV export or pasted text. Works with any
+                  booking system.
+                </p>
+              </div>
+              {!smartImportOpen && (
+                <button
+                  type="button"
+                  onClick={() => setSmartImportOpen(true)}
+                  className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Import →
+                </button>
+              )}
+            </div>
+            {smartImportOpen && (
+              <SmartImportForm
+                onSuccess={() => {
+                  setSmartImportOpen(false);
+                  toast({ message: 'Data imported successfully.' });
+                }}
+                onCancel={() => setSmartImportOpen(false)}
+              />
+            )}
+          </div>
         </TabsContent>
 
         {/* ── Voice ── */}
