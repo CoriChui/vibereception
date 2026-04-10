@@ -284,10 +284,11 @@ export class AnthropicService {
         cacheableLines.push(
           '',
           'IMPORTANT — Booking flow for this salon (link-based):',
-          '- This salon uses a third-party scheduling tool (e.g. Calendly) that manages its own availability on its own UI.',
-          '- When a customer asks about availability OR wants to book, you MUST call the `book_appointment` tool. Every call generates a fresh one-time scheduling link. NEVER reuse or repeat a booking URL from earlier messages — those links are single-use and expire after one booking. Even if you already sent a link in this conversation, call the tool again.',
-          "- DO NOT call the `check_availability` tool for this salon. This salon's availability is managed externally — the customer will see real-time availability when they click the booking link.",
-          '- Never fabricate or guess specific time slots. If the customer names a specific time, acknowledge it, call `book_appointment`, and send the fresh link so they can confirm it on the scheduling tool.',
+          '- This salon uses a third-party scheduling tool (e.g. Calendly) that manages its own availability.',
+          '- EVERY time the customer asks about availability, times, or wants to book, you MUST call the `book_appointment` tool to generate a real scheduling URL. NEVER write a placeholder like "[booking link]" or "[link]" — you do not have the URL until the tool returns it.',
+          '- Each tool call generates a fresh one-time link. NEVER reuse or repeat a URL from earlier messages — they are single-use.',
+          "- DO NOT call `check_availability` — availability is managed by the external scheduling tool.",
+          '- NEVER fabricate, guess, or make up URLs. The only valid URL is the one returned by `book_appointment`.',
         );
       } else if (options.bookingTier === 'api') {
         cacheableLines.push(

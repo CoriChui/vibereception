@@ -21,6 +21,7 @@ import { BookingProviderRegistry } from './booking-provider.registry.js';
 import type {
   BookingCapabilities,
   BookingRecord,
+  BookingRef,
   BookingResult,
   CreateBookingParams,
   DateRange,
@@ -134,7 +135,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     canCheckAvailability: true,
     canCreateBooking: false, // Calendly doesn't let third parties create bookings
     canGenerateLink: true,
-    canCancel: false,
+    canCancel: true,
     canReschedule: false,
     supportsServices: true, // Event types act as services
     supportsStaff: false,
@@ -303,6 +304,61 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       where: { id: salonId },
       data: { activeBookingProvider: 'BUILT_IN' },
     });
+  }
+
+  async cancelBooking(salonId: string, ref: BookingRef): Promise<void> {
+    // Look up the booking to get the external Calendly event UUID
+    if (ref.kind !== 'internal') {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.BOOKING.NOT_FOUND, message: 'Booking not found' }],
+      });
+    }
+    const booking = await this.prisma.booking.findFirst({
+      where: { id: ref.id, salonId, deletedAt: null, provider: 'CALENDLY' },
+      select: { id: true, externalBookingId: true, status: true },
+    });
+    if (!booking || !booking.externalBookingId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.BOOKING.NOT_FOUND, message: 'Calendly booking not found' }],
+      });
+    }
+
+    // Cancel on Calendly's side via their API
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+
+    const eventUri = `https://api.calendly.com/scheduled_events/${booking.externalBookingId}`;
+    const cancelRes = await fetch(`${eventUri}/cancellation`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ reason: 'Cancelled by salon via VibeReception' }),
+    });
+
+    if (!cancelRes.ok) {
+      const body = await cancelRes.text();
+      this.logger.error(`Calendly cancel failed (${cancelRes.status}): ${body}`);
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: 'Could not cancel on Calendly. It may have already been cancelled.',
+          },
+        ],
+      });
+    }
+
+    // Update local DB
+    await this.prisma.booking.update({
+      where: { id: booking.id },
+      data: { status: 'CANCELLED' },
+    });
+
+    this.logger.log(`Cancelled Calendly booking ${booking.id} (event ${booking.externalBookingId})`);
   }
 
   async refreshTokenIfNeeded(salonId: string): Promise<void> {
@@ -933,16 +989,26 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         // invitee.created — upsert a CONFIRMED booking row. If we already
         // have it from the historical import the upsert is a no-op aside
         // from updating the times (which may have been rescheduled).
-        // Customer linkage: optionally attach by email if we can resolve
-        // one. We deliberately don't create a Customer row here to keep
-        // this path simple; the AI booking path owns Customer creation.
+        // Customer linkage: find or create by email from the invitee payload.
         let customerId: string | null = null;
         if (inviteePayload.email) {
-          const customer = await this.prisma.customer.findFirst({
+          const existing = await this.prisma.customer.findFirst({
             where: { salonId: connection.salonId, email: inviteePayload.email, deletedAt: null },
             select: { id: true },
           });
-          customerId = customer?.id ?? null;
+          if (existing) {
+            customerId = existing.id;
+          } else {
+            const created = await this.prisma.customer.create({
+              data: {
+                salonId: connection.salonId,
+                name: inviteePayload.name ?? null,
+                email: inviteePayload.email,
+                lastSeenAt: new Date(),
+              },
+            });
+            customerId = created.id;
+          }
         }
 
         // Check if this booking was likely originated from a Playground session

@@ -460,9 +460,12 @@ function SingleBookingSheet({
   // not the salon's current active provider. A Calendly booking stays
   // read-only even if the salon later switched to Built-in.
   const isActive = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
+  // All active bookings can be cancelled (backend validates per-provider).
+  // Reschedule and status changes only for locally-owned bookings.
   const isOwnedLocally = !booking.provider || booking.provider === 'BUILT_IN';
-  const canModify = isActive && isOwnedLocally;
-  const canMarkStatus = canModify;
+  const canCancel = isActive;
+  const canReschedule = isActive && isOwnedLocally;
+  const canMarkStatus = isActive && isOwnedLocally;
 
   return (
     <EditorialSheetContent
@@ -484,7 +487,7 @@ function SingleBookingSheet({
         )}
 
         {/* Actions menu — top-right, only for modifiable bookings */}
-        {canModify && !showReschedule && (
+        {canCancel && !showReschedule && (
           <div className="flex justify-end">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -497,9 +500,11 @@ function SingleBookingSheet({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setShowReschedule(true)}>
-                  Reschedule
-                </DropdownMenuItem>
+                {canReschedule && (
+                  <DropdownMenuItem onClick={() => setShowReschedule(true)}>
+                    Reschedule
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   onClick={() => cancelMutation.mutate()}
                   disabled={cancelMutation.isPending}
@@ -529,7 +534,7 @@ function SingleBookingSheet({
         )}
 
         {/* Inline reschedule form — replaces the actions menu when active */}
-        {canModify && showReschedule && (
+        {canReschedule && showReschedule && (
           <RescheduleForm
             onConfirm={(iso) => rescheduleMutation.mutate(iso)}
             onCancel={() => setShowReschedule(false)}
@@ -566,7 +571,7 @@ function SingleBookingSheet({
         </div>
 
         {/* External provider: read-only notice */}
-        {!canModify && isActive && booking.provider && (
+        {!canCancel && isActive && booking.provider && (
           <div className="border-t border-border pt-6">
             <p className="text-[11px] italic text-muted-foreground/60">
               Manage this booking in {formatProvider(booking.provider)} — changes sync back
@@ -909,14 +914,17 @@ const DATE_PRESET_LABELS: Record<DatePreset, string> = {
   all: 'All',
 };
 
-/** Convert a date preset to ISO from/to strings relative to the salon tz. */
+/** Convert a date preset to ISO from/to strings relative to the salon tz.
+ *  Ranges are symmetric: "7d" means 7 days in the past AND 7 days ahead,
+ *  so both recent history and upcoming bookings are visible. */
 function datePresetToRange(preset: DatePreset, tz: string): { from?: string; to?: string } {
   if (preset === 'all') return {};
   const now = DateTime.now().setZone(tz);
   const daysMap: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90 };
+  const days = daysMap[preset];
   return {
-    from: now.minus({ days: daysMap[preset] }).toISO()!,
-    to: now.plus({ days: 1 }).toISO()!,
+    from: now.minus({ days }).toISO()!,
+    to: now.plus({ days }).toISO()!,
   };
 }
 
@@ -1248,23 +1256,17 @@ function HistoryList({
       )}
 
       {/* Show sandbox toggle */}
-      <div className="flex items-center gap-3 border-t border-border/40 pt-6">
+      <div className="border-t border-border/40 pt-6">
         <button
           type="button"
           onClick={() => setParam('sandbox', showSandbox ? null : '1')}
           className={cn(
-            'relative h-5 w-9 rounded-full transition-colors',
-            showSandbox ? 'bg-accent' : 'bg-border',
+            'text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
+            showSandbox ? 'text-accent' : 'text-muted-foreground/50 hover:text-muted-foreground',
           )}
         >
-          <span
-            className={cn(
-              'absolute top-0.5 h-4 w-4 rounded-full bg-background shadow-sm transition-transform',
-              showSandbox ? 'translate-x-4' : 'translate-x-0.5',
-            )}
-          />
+          {showSandbox ? '✕ Hide playground bookings' : 'Show playground bookings'}
         </button>
-        <span className="text-[11px] text-muted-foreground">Show playground bookings</span>
       </div>
     </div>
   );
