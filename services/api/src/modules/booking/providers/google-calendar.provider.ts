@@ -643,6 +643,9 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       const data = (await res.json()) as GoogleEventsListResponse;
       for (const event of data.items ?? []) {
         if (event.status === 'cancelled') continue;
+        // Skip events with "Canceled:" prefix (Calendly adds this when it cancels
+        // a Google Calendar event — the Google event status stays 'confirmed')
+        if (event.summary?.startsWith('Canceled:')) continue;
         if (!event.start.dateTime || !event.end.dateTime) continue; // skip all-day
         const startTime = new Date(event.start.dateTime);
         const endTime = new Date(event.end.dateTime);

@@ -87,8 +87,10 @@ const STATUS_DOT_CLASSES: Record<BookingStatus, string> = {
   NO_SHOW: 'bg-amber-500/70',
 };
 
-/** Resolve display status: past confirmed bookings are implicitly "completed". */
+/** Resolve display status: past confirmed bookings are implicitly "completed".
+ *  Also catches "Canceled:" titled events from Google Calendar / Calendly sync. */
 function displayStatus(booking: BookingRecord): BookingStatus {
+  if (booking.serviceName.startsWith('Canceled:')) return 'CANCELLED';
   if (booking.status === 'CONFIRMED' && new Date(booking.endTime) < new Date()) {
     return 'COMPLETED';
   }
@@ -145,8 +147,12 @@ export default function BookingsPage() {
   // grid and aren't actionable. They're still accessible in the day
   // detail sheet.
   const activeBookings = useMemo(
-    () =>
-      bookings.filter((b) => (b.status === 'CONFIRMED' || b.status === 'PENDING') && !b.isSandbox),
+    () => {
+      const active = ['CONFIRMED', 'PENDING'];
+      return bookings.filter(
+        (b) => active.includes(displayStatus(b)) && !b.isSandbox,
+      );
+    },
     [bookings],
   );
 
