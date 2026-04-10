@@ -277,20 +277,24 @@ describe('BookingService (integration)', () => {
     mockBuiltIn = createMockProvider({ id: 'BUILT_IN' });
     mockCalendly = createMockProvider({
       id: 'CALENDLY',
-      tier: 'link',
+      tier: 'api',
       capabilities: {
-        canCheckAvailability: false,
-        canCreateBooking: false,
+        canCheckAvailability: true,
+        canCreateBooking: true,
         canGenerateLink: true,
-        canCancel: false,
+        canCancel: true,
         canReschedule: false,
-        supportsServices: false,
+        supportsServices: true,
         supportsStaff: false,
         supportsWebhooks: true,
       },
       createBookingOrLink: jest.fn().mockResolvedValue({
-        type: 'link',
-        url: 'https://calendly.com/test/schedule',
+        type: 'booking',
+        bookingId: 'test-booking-id',
+        confirmedAt: new Date(),
+        serviceName: 'Test Service',
+        startTime: new Date(),
+        endTime: new Date(),
       } satisfies BookingResult),
     });
 
@@ -876,9 +880,9 @@ describe('BookingService (integration)', () => {
       const caps = await bookingService.getCapabilities(salonId);
 
       expect(caps.provider).toBe('CALENDLY');
-      expect(caps.tier).toBe('link');
+      expect(caps.tier).toBe('api');
       expect(caps.canGenerateLink).toBe(true);
-      expect(caps.canCreateBooking).toBe(false);
+      expect(caps.canCreateBooking).toBe(true);
     });
   });
 

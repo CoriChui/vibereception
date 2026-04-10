@@ -29,16 +29,23 @@ import type {
   ProviderTier,
   Slot,
 } from '../types.js';
+import { buildDedupeKey } from '../utils/dedupe.js';
 
 /*
- * CalendlyBookingProvider — link-tier adapter.
+ * CalendlyBookingProvider — api-tier adapter with link fallback.
  *
- * Calendly does not expose a "create booking" API for third-party apps.
- * Instead we create a single-use scheduling link via /scheduling_links and
- * hand it off to the customer in the DM. The customer clicks through and
- * books on Calendly's own UI; Calendly notifies the salon via its normal
- * confirmation email flow. A webhook subscription (future work) syncs the
- * confirmed event back into our Booking table.
+ * Primary path: direct booking via Calendly's Scheduling API
+ * (POST /event_type/{uuid}/invitees). Requires a paid Calendly plan and
+ * invitee name + email. The AI confirms the booking instantly.
+ *
+ * Fallback path: when direct booking fails (free plan → 403, missing
+ * customer info, or any non-retryable error), we generate a single-use
+ * scheduling link via /scheduling_links and hand it off to the customer
+ * in the DM. The customer clicks through and books on Calendly's own UI.
+ *
+ * Webhook sync: when a direct booking succeeds, Calendly also fires an
+ * invitee.created webhook. The webhook handler detects the existing
+ * booking row (by externalBookingId) and upserts — effectively a no-op.
  */
 
 interface CalendlyTokenResponse {
@@ -71,6 +78,23 @@ interface CalendlyScheduledEventsResponse {
 interface CalendlySchedulingLinkResponse {
   resource: {
     booking_url: string;
+  };
+}
+
+interface CalendlyDirectBookingResponse {
+  resource: {
+    uri: string; // .../scheduled_events/{event_uuid}/invitees/{invitee_uuid}
+    email: string;
+    name: string;
+    scheduled_event: {
+      uri: string; // .../scheduled_events/{event_uuid}
+      start_time: string;
+      end_time: string;
+      name: string;
+      status: string;
+    };
+    reschedule_url?: string;
+    cancel_url?: string;
   };
 }
 
@@ -130,11 +154,11 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
 
   readonly id: BookingProviderEnum = 'CALENDLY';
   readonly displayName = 'Calendly';
-  readonly tier: ProviderTier = 'link';
+  readonly tier: ProviderTier = 'api';
   readonly capabilities: BookingCapabilities = {
     canCheckAvailability: true,
-    canCreateBooking: false, // Calendly doesn't let third parties create bookings
-    canGenerateLink: true,
+    canCreateBooking: true, // Direct booking via POST /event_type/{uuid}/invitees (paid plan)
+    canGenerateLink: true, // Link fallback for free plans or missing customer info
     canCancel: true,
     canReschedule: false,
     supportsServices: true, // Event types act as services
@@ -633,7 +657,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     }));
   }
 
-  // ── Writes (link-tier hand-off) ──────────────────────────────────
+  // ── Writes (api-tier with link fallback) ─────────────────────────
 
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
     const connection = await this.requireConnection(salonId);
@@ -702,6 +726,180 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       eventTypeUri = matching.uri;
     }
 
+    // ── Direct booking attempt ────────────────────────────────────────
+    // Try the Scheduling API first. Requires paid plan + invitee name+email.
+    // Sandbox gets fallback values; real bookings without email fall through
+    // to the link flow.
+    const inviteeName = params.customerName ?? (params.isSandbox ? 'Playground Tester' : undefined);
+    const inviteeEmail =
+      params.customerEmail ?? (params.isSandbox ? 'playground@vibereception.com' : undefined);
+
+    if (inviteeName && inviteeEmail) {
+      const directResult = await this.attemptDirectBooking(salonId, {
+        eventTypeUri,
+        accessToken,
+        startTime: params.startTime,
+        durationMinutes: params.durationMinutes,
+        inviteeName,
+        inviteeEmail,
+        params,
+      });
+      if (directResult) return directResult;
+      // directResult is null → fall through to link flow
+    }
+
+    // ── Link fallback ─────────────────────────────────────────────────
+    return this.generateSchedulingLink(eventTypeUri, accessToken);
+  }
+
+  /**
+   * Attempt a direct booking via Calendly's Scheduling API:
+   * POST /event_type/{uuid}/invitees
+   *
+   * Returns a BookingResult on success, or null if the caller should
+   * fall back to the scheduling link flow (403 = free plan, network
+   * errors, or other non-retryable failures).
+   */
+  private async attemptDirectBooking(
+    salonId: string,
+    opts: {
+      eventTypeUri: string;
+      accessToken: string;
+      startTime: Date;
+      durationMinutes: number;
+      inviteeName: string;
+      inviteeEmail: string;
+      params: CreateBookingParams;
+    },
+  ): Promise<BookingResult | null> {
+    // Extract the event type UUID from the URI
+    // e.g. https://api.calendly.com/event_types/ff35e5bb-... → ff35e5bb-...
+    const eventTypeUuid = opts.eventTypeUri.split('/').pop();
+    if (!eventTypeUuid) {
+      this.logger.warn(`Could not extract UUID from event type URI: ${opts.eventTypeUri}`);
+      return null;
+    }
+
+    // Build request body
+    const body: Record<string, unknown> = {
+      start_time: opts.startTime.toISOString(),
+      invitee: {
+        name: opts.inviteeName,
+        email: opts.inviteeEmail,
+      },
+    };
+
+    // Add salon address as physical location if available
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { address: true },
+    });
+    if (salon?.address) {
+      body.location = { type: 'physical', location: salon.address };
+    }
+
+    try {
+      const res = await fetch(`https://api.calendly.com/event_type/${eventTypeUuid}/invitees`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${opts.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (res.status === 403) {
+        // Free plan — fall back to link flow
+        this.logger.log(
+          `Calendly direct booking returned 403 for salon ${salonId} — free plan, falling back to link`,
+        );
+        return null;
+      }
+
+      if (!res.ok) {
+        const errBody = await res.text();
+        this.logger.warn(
+          `Calendly direct booking failed (${res.status}) for salon ${salonId}: ${errBody}`,
+        );
+        return null;
+      }
+
+      const data = (await res.json()) as CalendlyDirectBookingResponse;
+      const scheduledEvent = data.resource.scheduled_event;
+      const externalBookingId = scheduledEvent.uri.split('/').pop() ?? scheduledEvent.uri;
+      const startTime = new Date(scheduledEvent.start_time);
+      const endTime = new Date(scheduledEvent.end_time);
+      const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / 60_000);
+
+      // Upsert the customer record
+      const customer = await this.upsertCustomer(salonId, opts.params);
+
+      // Create the local booking row. When the webhook arrives later, the
+      // upsert on external_booking_idempotency will be a no-op update.
+      const booking = await this.prisma.booking.upsert({
+        where: {
+          external_booking_idempotency: {
+            salonId,
+            provider: 'CALENDLY',
+            externalBookingId,
+          },
+        },
+        create: {
+          salonId,
+          provider: 'CALENDLY',
+          externalBookingId,
+          customerId: customer?.id ?? null,
+          serviceName: scheduledEvent.name,
+          durationMinutes,
+          startTime,
+          endTime,
+          status: 'CONFIRMED',
+          createdVia: 'AI_BOT',
+          conversationId: opts.params.conversationId ?? null,
+          isSandbox: opts.params.isSandbox ?? false,
+          notes: opts.params.notes ?? null,
+          rescheduleUrl: data.resource.reschedule_url ?? null,
+          cancelUrl: data.resource.cancel_url ?? null,
+        },
+        update: {
+          serviceName: scheduledEvent.name,
+          startTime,
+          endTime,
+          status: 'CONFIRMED',
+          ...(customer ? { customerId: customer.id } : {}),
+          rescheduleUrl: data.resource.reschedule_url ?? undefined,
+          cancelUrl: data.resource.cancel_url ?? undefined,
+        },
+      });
+
+      this.logger.log(
+        `Calendly direct booking succeeded for salon ${salonId}: event ${externalBookingId}`,
+      );
+
+      return {
+        type: 'booking',
+        bookingId: booking.id,
+        externalBookingId,
+        confirmedAt: new Date(),
+        serviceName: scheduledEvent.name,
+        startTime,
+        endTime,
+      };
+    } catch (err) {
+      this.logger.error(
+        `Calendly direct booking error for salon ${salonId}: ${(err as Error).message}`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Generate a single-use Calendly scheduling link (fallback path).
+   */
+  private async generateSchedulingLink(
+    eventTypeUri: string,
+    accessToken: string,
+  ): Promise<BookingResult> {
     const linkRes = await fetch('https://api.calendly.com/scheduling_links', {
       method: 'POST',
       headers: {
@@ -723,6 +921,60 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
     }
     const linkData = (await linkRes.json()) as CalendlySchedulingLinkResponse;
     return { type: 'link', url: linkData.resource.booking_url };
+  }
+
+  /**
+   * Deduplicate customers on (salonId, fuzzy key).
+   * Returns null if we have no identifying info at all.
+   */
+  private async upsertCustomer(
+    salonId: string,
+    params: CreateBookingParams,
+  ): Promise<{ id: string } | null> {
+    if (
+      !params.customerName &&
+      !params.customerPhone &&
+      !params.customerEmail &&
+      !params.customerInstagramId
+    ) {
+      return null;
+    }
+
+    const dedupeKey = buildDedupeKey({
+      name: params.customerName,
+      phone: params.customerPhone,
+      email: params.customerEmail,
+      instagramId: params.customerInstagramId,
+    });
+
+    if (dedupeKey) {
+      const existing = await this.prisma.customer.findFirst({
+        where: { salonId, dedupeKey, deletedAt: null, isSandbox: params.isSandbox ?? false },
+      });
+      if (existing) {
+        await this.prisma.customer.update({
+          where: { id: existing.id },
+          data: { lastSeenAt: new Date() },
+        });
+        return { id: existing.id };
+      }
+    }
+
+    const created = await this.prisma.customer.create({
+      data: {
+        salonId,
+        name: params.customerName ?? null,
+        phone: params.customerPhone ?? null,
+        email: params.customerEmail ?? null,
+        instagramId: params.customerInstagramId ?? null,
+        provider: 'CALENDLY',
+        dedupeKey,
+        isSandbox: params.isSandbox ?? false,
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      },
+    });
+    return { id: created.id };
   }
 
   // ── Helpers ──────────────────────────────────────────────────────

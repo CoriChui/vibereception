@@ -99,9 +99,14 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
           type: 'string',
           description: 'Customer name if known',
         },
+        customer_email: {
+          type: 'string',
+          description:
+            'Customer email address if provided. Required for direct booking on some systems — ask the customer for it before booking.',
+        },
         customer_contact: {
           type: 'string',
-          description: 'Customer phone, email, or Instagram handle if known',
+          description: 'Customer phone or Instagram handle if known',
         },
         notes: {
           type: 'string',
@@ -285,7 +290,7 @@ export class AnthropicService {
           '',
           'IMPORTANT — Booking flow for this salon (link-based):',
           '- This salon uses a third-party scheduling tool (e.g. Calendly) that manages its own availability.',
-          '- When the customer asks about available times, call `check_availability` first — it returns real-time slots from the scheduling tool. Present the available times to the customer.',
+          '- When the customer asks about available times, ALWAYS call `check_availability` immediately — do NOT ask which service first. The tool works without a service name and returns real-time slots from the scheduling tool. Present the available times to the customer.',
           '- When the customer picks a time and wants to book, call `book_appointment` to generate a scheduling URL. NEVER write a placeholder like "[booking link]" or "[link]" — you do not have the URL until the tool returns it.',
           '- Each tool call generates a fresh one-time link. NEVER reuse or repeat a URL from earlier messages — they are single-use.',
           '- NEVER fabricate, guess, or make up URLs. The only valid URL is the one returned by `book_appointment`.',
@@ -293,7 +298,11 @@ export class AnthropicService {
       } else if (options.bookingTier === 'api') {
         cacheableLines.push(
           '',
-          'You can check availability and directly book appointments using the available tools. When a customer wants to book, first call check_availability to confirm the requested time is free, then call book_appointment with the service name, duration, time, and any customer details you have. The booking will be confirmed immediately.',
+          'IMPORTANT — Booking flow for this salon (direct booking):',
+          '- When the customer asks about available times, ALWAYS call `check_availability` immediately.',
+          '- When the customer wants to book and provides their name and email, call `book_appointment` — the booking will be confirmed directly.',
+          '- If the customer has NOT provided their name or email, ask for both before calling `book_appointment`. You need the customer_name and customer_email fields for direct booking.',
+          '- If direct booking fails (e.g., the salon uses a free plan), the system will automatically generate a scheduling link instead — present that link to the customer.',
         );
       } else {
         cacheableLines.push(
