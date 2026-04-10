@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { read, utils } from 'xlsx';
 
 import {
   EditorialField,
@@ -13,15 +14,15 @@ import { bookingApi } from '@/lib/api-client';
 
 /*
  * SmartImportForm — AI-powered data migration from unsupported booking
- * systems. Supports CSV upload or pasted text. Lives in Settings → Booking
- * tab as a standalone data migration tool.
+ * systems. Supports CSV, Excel (.xlsx/.xls), and plain text files, plus
+ * pasted text. Lives in Settings → Booking tab.
  *
- * Flow:
- *   1. User pastes text or uploads CSV
- *   2. Backend sends to Claude Haiku for extraction
- *   3. Preview shows extracted booking count
- *   4. User confirms → records written to customers + bookings tables
+ * Excel files are parsed client-side via SheetJS — the first sheet is
+ * converted to CSV before sending to the backend. This keeps the backend
+ * unchanged (it only deals with raw text).
  */
+
+const ACCEPTED_EXTENSIONS = '.csv,.xlsx,.xls,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
 
 interface SmartImportFormProps {
   onSuccess: () => void;
@@ -31,6 +32,7 @@ interface SmartImportFormProps {
 export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
+  const [fileName, setFileName] = useState<string | null>(null);
   const [source, setSource] = useState<'SMART_IMPORT_CSV' | 'SMART_IMPORT_PASTE'>(
     'SMART_IMPORT_PASTE',
   );
@@ -41,7 +43,6 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
     onSuccess: (job) => setJobId(job.jobId),
   });
 
-  // Poll for the staged preview
   const { data: job } = useQuery({
     queryKey: ['smart-import', jobId],
     queryFn: () => (jobId ? bookingApi.smartImportJob(jobId) : null),
@@ -66,12 +67,30 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setText(String(reader.result ?? ''));
-      setSource('SMART_IMPORT_CSV');
-    };
-    reader.readAsText(file);
+
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    setFileName(file.name);
+
+    if (ext === 'xlsx' || ext === 'xls') {
+      // Parse Excel → CSV on the client
+      const reader = new FileReader();
+      reader.onload = () => {
+        const workbook = read(reader.result, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const csv = utils.sheet_to_csv(firstSheet);
+        setText(csv);
+        setSource('SMART_IMPORT_CSV');
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      // CSV or plain text — read as text
+      const reader = new FileReader();
+      reader.onload = () => {
+        setText(String(reader.result ?? ''));
+        setSource('SMART_IMPORT_CSV');
+      };
+      reader.readAsText(file);
+    }
   }
 
   const previewBookings = (job?.preview as { bookings?: unknown[] } | null)?.bookings ?? [];
@@ -80,14 +99,17 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
     <div className="space-y-6">
       {!jobId && (
         <>
-          <EditorialField label="CSV file" htmlFor="csv-file" optional>
+          <EditorialField label="Upload file" htmlFor="import-file" optional>
             <input
-              id="csv-file"
+              id="import-file"
               type="file"
-              accept=".csv,text/csv,text/plain"
+              accept={ACCEPTED_EXTENSIONS}
               onChange={handleFileChange}
               className="block text-[12px] text-muted-foreground file:mr-4 file:border-0 file:bg-transparent file:text-[10px] file:font-medium file:uppercase file:tracking-[0.22em] file:text-foreground hover:file:text-accent"
             />
+            <p className="mt-1 text-[10px] text-muted-foreground/60">
+              CSV, Excel (.xlsx, .xls), or plain text
+            </p>
           </EditorialField>
           <EditorialField label="Or paste appointments" htmlFor="paste">
             <EditorialTextarea
@@ -95,6 +117,7 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
+                setFileName(null);
                 setSource('SMART_IMPORT_PASTE');
               }}
               placeholder="Sarah Smith, haircut, Thursday 2pm, sarah@example.com&#10;..."
@@ -115,7 +138,7 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
               loadingText="Uploading"
               disabled={!text.trim()}
             >
-              Upload
+              Upload{fileName ? ` "${fileName}"` : ''}
             </EditorialSubmitButton>
           </div>
         </>

@@ -194,7 +194,7 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
           >
             <div className="flex w-full items-start justify-between gap-4">
               <span className="text-[14px] font-medium text-foreground">{tile.title}</span>
-              {status?.activeProvider === tile.id && (
+              {onBack && status?.activeProvider === tile.id && (
                 <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
               )}
             </div>

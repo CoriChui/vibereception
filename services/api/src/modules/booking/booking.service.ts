@@ -218,8 +218,14 @@ export class BookingService {
     return this.registry.resolve(ref.provider);
   }
 
-  async cancelBooking(salonId: string, ref: BookingRef): Promise<void> {
-    await this.assertActiveSubscription(salonId);
+  async cancelBooking(
+    salonId: string,
+    ref: BookingRef,
+    opts?: { skipSubscriptionCheck?: boolean },
+  ): Promise<void> {
+    if (!opts?.skipSubscriptionCheck) {
+      await this.assertActiveSubscription(salonId);
+    }
 
     // Terminal-status guard: only PENDING / CONFIRMED bookings can be cancelled.
     if (ref.kind === 'internal') {
@@ -244,8 +250,11 @@ export class BookingService {
     salonId: string,
     ref: BookingRef,
     params: RescheduleParams,
+    opts?: { skipSubscriptionCheck?: boolean },
   ): Promise<void> {
-    await this.assertActiveSubscription(salonId);
+    if (!opts?.skipSubscriptionCheck) {
+      await this.assertActiveSubscription(salonId);
+    }
 
     // Terminal-status guard: only PENDING / CONFIRMED bookings can be rescheduled.
     if (ref.kind === 'internal') {

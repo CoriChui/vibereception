@@ -19,12 +19,15 @@ import { salonApi, bookingApi } from '@/lib/api-client';
  * SetupStep — onboarding step 2 (after Booking).
  *
  * Adapts to the active provider:
- *   - Built-in: business hours editor + services catalog
- *   - External: services catalog only (with import button for Calendly/Square)
+ *   - Built-in: two phases — business hours first, then services
+ *   - External: services only (with import button for Calendly/Square)
+ *
+ * Split into phases for mobile (95% of usage). The hours editor alone
+ * fills a mobile viewport; showing services below would mean endless scroll.
  *
  * Gates:
  *   - Must have >= 1 active service to advance
- *   - Built-in also requires usable business hours
+ *   - Built-in also requires usable business hours (enforced in phase 1)
  */
 
 interface SetupStepProps {
@@ -33,22 +36,51 @@ interface SetupStepProps {
 }
 
 export function SetupStep({ salonId, onNext }: SetupStepProps) {
-  const queryClient = useQueryClient();
-  const [showMinWarning, setShowMinWarning] = useState(false);
-  const [hours, setHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
-
-  const { data: salon, isLoading: salonLoading } = useQuery({
-    queryKey: ['salon'],
-    queryFn: () => salonApi.getSalon(),
-  });
-
   const { data: status, isLoading: statusLoading } = useQuery({
     queryKey: ['booking-status'],
     queryFn: () => bookingApi.getStatus(),
   });
 
   const isBuiltIn = status?.activeProvider === 'BUILT_IN';
-  const services = salon?.services ?? [];
+
+  if (statusLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+      </div>
+    );
+  }
+
+  if (isBuiltIn) {
+    return <BuiltInSetup salonId={salonId} onNext={onNext} />;
+  }
+
+  return <ServicesSetup salonId={salonId} onNext={onNext} />;
+}
+
+// ── Built-in: phased setup (hours → services) ──────────────────────
+
+function BuiltInSetup({ salonId, onNext }: { salonId: string; onNext: () => void }) {
+  const [phase, setPhase] = useState<'hours' | 'services'>('hours');
+
+  if (phase === 'hours') {
+    return <HoursPhase salonId={salonId} onNext={() => setPhase('services')} />;
+  }
+
+  return <ServicesSetup salonId={salonId} onNext={onNext} />;
+}
+
+// ── Phase 1: Business hours ─────────────────────────────────────────
+
+function HoursPhase({ salonId, onNext }: { salonId: string; onNext: () => void }) {
+  const queryClient = useQueryClient();
+  const [hours, setHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
+  const [showWarning, setShowWarning] = useState(false);
+
+  const { data: salon } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+  });
 
   // Prefill hours from the salon row if already set
   useEffect(() => {
@@ -58,10 +90,11 @@ export function SetupStep({ salonId, onNext }: SetupStepProps) {
     }
   }, [salon?.businessHours]);
 
-  const hoursMutation = useMutation({
+  const mutation = useMutation({
     mutationFn: () => salonApi.updateSalon(salonId, { businessHours: hours }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['salon'] });
+      onNext();
     },
   });
 
@@ -70,25 +103,74 @@ export function SetupStep({ salonId, onNext }: SetupStepProps) {
   }
 
   function handleContinue() {
-    if (services.length === 0) {
-      setShowMinWarning(true);
+    if (!hasUsableHours()) {
+      setShowWarning(true);
       return;
     }
-    if (isBuiltIn && !hasUsableHours()) {
-      setShowMinWarning(true);
-      return;
-    }
-    setShowMinWarning(false);
-
-    if (isBuiltIn) {
-      // Save hours before advancing
-      hoursMutation.mutate(undefined, { onSuccess: () => onNext() });
-    } else {
-      onNext();
-    }
+    setShowWarning(false);
+    mutation.mutate();
   }
 
-  const isLoading = salonLoading || statusLoading;
+  return (
+    <div className="space-y-10">
+      <header className="space-y-3">
+        <h2
+          className="font-display text-[28px] font-light leading-tight tracking-[-0.02em] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          Set your working hours
+        </h2>
+        <div className="h-px w-8 bg-accent" />
+        <p
+          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          Your receptionist will only offer appointments inside these hours.
+        </p>
+      </header>
+
+      <EditorialField label="Weekly hours">
+        <BusinessHoursEditor value={hours} onChange={setHours} />
+      </EditorialField>
+
+      {showWarning && (
+        <EditorialFormError>Set at least one open day before continuing.</EditorialFormError>
+      )}
+
+      <div className="flex items-center justify-end border-t border-border pt-8">
+        <EditorialSubmitButton
+          type="button"
+          onClick={handleContinue}
+          loading={mutation.isPending}
+          loadingText="Saving"
+        >
+          Continue
+        </EditorialSubmitButton>
+      </div>
+    </div>
+  );
+}
+
+// ── Phase 2 (Built-in) / Only phase (external): Services ───────────
+
+function ServicesSetup({ salonId, onNext }: { salonId: string; onNext: () => void }) {
+  const [showWarning, setShowWarning] = useState(false);
+
+  const { data: salon, isLoading } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+  });
+
+  const services = salon?.services ?? [];
+
+  function handleContinue() {
+    if (services.length === 0) {
+      setShowWarning(true);
+      return;
+    }
+    setShowWarning(false);
+    onNext();
+  }
 
   if (isLoading) {
     return (
@@ -105,56 +187,27 @@ export function SetupStep({ salonId, onNext }: SetupStepProps) {
           className="font-display text-[28px] font-light leading-tight tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          {isBuiltIn ? 'Hours & services' : 'Add your services'}
+          Add your services
         </h2>
         <div className="h-px w-8 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          {isBuiltIn
-            ? 'Set your working hours and add the services your receptionist will offer.'
-            : 'Add the services your receptionist will offer on your behalf.'}
+          The services your receptionist will offer on your behalf.
         </p>
       </header>
 
-      {/* Business hours — Built-in only */}
-      {isBuiltIn && (
-        <div className="space-y-4">
-          <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            Working hours
-          </p>
-          <EditorialField label="Weekly hours">
-            <BusinessHoursEditor value={hours} onChange={setHours} />
-          </EditorialField>
-        </div>
-      )}
+      <ServicesCatalog salonId={salonId} />
 
-      {/* Services catalog — all providers */}
-      <div className="space-y-4">
-        {isBuiltIn && (
-          <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            Services
-          </p>
-        )}
-        <ServicesCatalog salonId={salonId} />
-      </div>
-
-      {showMinWarning && (
+      {showWarning && (
         <EditorialFormError>
-          {isBuiltIn && !hasUsableHours()
-            ? 'Set at least one open day and add at least one service before continuing.'
-            : 'Please add at least one service before continuing.'}
+          Please add at least one service before continuing.
         </EditorialFormError>
       )}
 
       <div className="flex items-center justify-end border-t border-border pt-8">
-        <EditorialSubmitButton
-          type="button"
-          onClick={handleContinue}
-          loading={hoursMutation.isPending}
-          loadingText="Saving"
-        >
+        <EditorialSubmitButton type="button" onClick={handleContinue}>
           Continue
         </EditorialSubmitButton>
       </div>

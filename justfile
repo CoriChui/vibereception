@@ -1,6 +1,6 @@
 # Receptionist development commands
 
-# Start everything (Docker services + migrations + ngrok + Stripe webhook listener + dev servers)
+# Start everything (Docker services + migrations + tunnel + Stripe webhook listener + dev servers)
 dev:
     #!/usr/bin/env bash
     set -e
@@ -19,19 +19,19 @@ dev:
     done
     echo "Applying Prisma migrations..."
     pnpm --filter @receptionist/api exec prisma migrate deploy
-    ngrok http --domain=uncupped-unmagnetised-ervin.ngrok-free.dev 4731 > /tmp/receptionist-ngrok.log 2>&1 &
-    NGROK_PID=$!
+    cloudflared tunnel run vibereception > /tmp/receptionist-tunnel.log 2>&1 &
+    TUNNEL_PID=$!
     stripe listen --forward-to localhost:4730/api/billing/webhook > /tmp/receptionist-stripe.log 2>&1 &
     STRIPE_PID=$!
-    trap "kill $NGROK_PID $STRIPE_PID 2>/dev/null || true" EXIT
-    echo "ngrok started (pid $NGROK_PID) → https://uncupped-unmagnetised-ervin.ngrok-free.dev"
+    trap "kill $TUNNEL_PID $STRIPE_PID 2>/dev/null || true" EXIT
+    echo "cloudflare tunnel started (pid $TUNNEL_PID) → https://dev.kaonstudio.uk"
     echo "stripe webhook listener started (pid $STRIPE_PID) → forwarding to /api/billing/webhook"
-    echo "  (logs: /tmp/receptionist-ngrok.log, /tmp/receptionist-stripe.log)"
+    echo "  (logs: /tmp/receptionist-tunnel.log, /tmp/receptionist-stripe.log)"
     pnpm dev
 
-# Start ngrok with static domain (for Instagram + Calendly webhooks)
-ngrok:
-    ngrok http --domain=uncupped-unmagnetised-ervin.ngrok-free.dev 4731
+# Start Cloudflare Tunnel (for Instagram + Calendly + Google + Square webhooks)
+tunnel:
+    cloudflared tunnel run vibereception
 
 # Start only Docker services (PostgreSQL + Playwright sidecar)
 up:
@@ -107,9 +107,9 @@ clean:
     rm -rf apps/*/dist services/*/dist packages/*/dist
     find . -name ".turbo" -type d -not -path "*/node_modules/*" -prune -exec rm -rf {} +
 
-# Tail ngrok and stripe logs (when running via `just dev`)
+# Tail tunnel and stripe logs (when running via `just dev`)
 logs:
-    tail -f /tmp/receptionist-ngrok.log /tmp/receptionist-stripe.log
+    tail -f /tmp/receptionist-tunnel.log /tmp/receptionist-stripe.log
 
 # Stripe webhook listener (run in separate terminal)
 stripe:

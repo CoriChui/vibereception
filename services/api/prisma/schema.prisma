@@ -372,7 +372,9 @@ model Booking {
   service            SalonService?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   conversation       Conversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
-  @@unique([salonId, startTime, serviceName], name: "double_booking_guard")
+  // double_booking_guard: partial unique index created via raw SQL migration
+  // Only applies to active bookings (status IN ('PENDING','CONFIRMED') AND deleted_at IS NULL)
+  // See migration: add_partial_double_booking_guard
   @@unique([salonId, provider, externalBookingId], name: "external_booking_idempotency")
   @@index([salonId, startTime])
   @@index([salonId, status])

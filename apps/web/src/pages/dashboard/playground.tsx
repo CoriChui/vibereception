@@ -89,7 +89,8 @@ export default function PlaygroundPage() {
     return () => clearInterval(id);
   }, [streamingText !== null]);
 
-  const hasConversation = messages.length > 0 || streamingText !== null;
+  const hasConversation =
+    messages.length > 0 || streamingText !== null || (historyData?.messages?.length ?? 0) > 0;
 
   const visibleMessages = useMemo(
     () =>
