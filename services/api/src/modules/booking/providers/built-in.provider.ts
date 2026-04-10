@@ -11,6 +11,7 @@ import {
   type BookingProvider as BookingProviderEnum,
 } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
+import { DateTime } from 'luxon';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { BookingProvider } from './booking-provider.interface.js';
 import { BookingProviderRegistry } from './booking-provider.registry.js';
@@ -267,6 +268,44 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
     const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
 
+    // ── Business-hours validation ──────────────────────────────────
+    // Ensure the requested start time falls within the salon's open hours
+    // for that day. Without this, a direct book_appointment call could
+    // create bookings outside business hours.
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { businessHours: true, timezone: true },
+    });
+    if (salon) {
+      const businessHours = (salon.businessHours ?? {}) as BusinessHours;
+      const tz = salon.timezone;
+      const startLocal = DateTime.fromJSDate(params.startTime, { zone: tz });
+      const endLocal = DateTime.fromJSDate(endTime, { zone: tz });
+      const dayKey = (startLocal.weekdayLong ?? '').toLowerCase(); // "monday", "tuesday", etc.
+      const day = businessHours[dayKey];
+
+      if (!day?.open) {
+        return {
+          type: 'handoff',
+          reason: `The salon is closed on ${startLocal.weekdayLong ?? 'that day'}. Please choose a day when the salon is open.`,
+        };
+      }
+
+      const [openH, openM] = day.start.split(':').map((n) => parseInt(n, 10));
+      const [closeH, closeM] = day.end.split(':').map((n) => parseInt(n, 10));
+      const openMinutes = openH * 60 + openM;
+      const closeMinutes = closeH * 60 + closeM;
+      const startMinutes = startLocal.hour * 60 + startLocal.minute;
+      const endMinutes = endLocal.hour * 60 + endLocal.minute;
+
+      if (startMinutes < openMinutes || endMinutes > closeMinutes) {
+        return {
+          type: 'handoff',
+          reason: `That time falls outside business hours (${day.start}–${day.end} ${tz}). Please choose a time within business hours.`,
+        };
+      }
+    }
+
     // Upsert the customer record so we deduplicate across repeated bookings.
     // Sandbox bookings create sandbox customers so they stay out of the real
     // customers list too.
@@ -332,29 +371,39 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     const booking = await this.findBooking(salonId, ref);
     const durationMinutes = params.newDurationMinutes ?? booking.durationMinutes;
     const endTime = new Date(params.newStartTime.getTime() + durationMinutes * 60_000);
-    try {
-      await this.prisma.booking.update({
-        where: { id: booking.id },
-        data: {
-          startTime: params.newStartTime,
-          endTime,
-          durationMinutes,
-        },
+
+    // Conflict detection: check for overlapping bookings (excluding the one being rescheduled)
+    const conflict = await this.prisma.booking.findFirst({
+      where: {
+        salonId,
+        deletedAt: null,
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        id: { not: booking.id },
+        isSandbox: booking.isSandbox,
+        startTime: { lt: endTime },
+        endTime: { gt: params.newStartTime },
+      },
+      select: { serviceName: true, startTime: true },
+    });
+    if (conflict) {
+      throw new ConflictException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.DOUBLE_BOOKING,
+            message: `Conflicts with ${conflict.serviceName} at ${conflict.startTime.toISOString()}`,
+          },
+        ],
       });
-    } catch (err) {
-      const code = (err as { code?: string }).code;
-      if (code === 'P2002') {
-        throw new ConflictException({
-          errors: [
-            {
-              code: ErrorCodes.BOOKING.DOUBLE_BOOKING,
-              message: 'That slot is already booked',
-            },
-          ],
-        });
-      }
-      throw err;
     }
+
+    await this.prisma.booking.update({
+      where: { id: booking.id },
+      data: {
+        startTime: params.newStartTime,
+        endTime,
+        durationMinutes,
+      },
+    });
   }
 
   // ── Helpers ──────────────────────────────────────────────────────
