@@ -360,6 +360,10 @@ model Booking {
   createdVia         BookingCreatedVia @default(AI_BOT) @map("created_via")
   notes              String?           @map("notes")
   conversationId     String?           @map("conversation_id")
+  // Provider-managed URLs for self-serve rescheduling / cancellation
+  // (Calendly invitee.created webhook populates these).
+  rescheduleUrl      String?           @map("reschedule_url")
+  cancelUrl          String?           @map("cancel_url")
   // Sandbox bookings are created by the Playground — excluded from the
   // real calendar view + overview stats by default.
   isSandbox          Boolean           @default(false) @map("is_sandbox")

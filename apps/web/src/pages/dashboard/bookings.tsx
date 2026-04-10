@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ExternalLink,
   Loader2,
   MoreHorizontal,
   Plus,
@@ -461,11 +462,15 @@ function SingleBookingSheet({
   // read-only even if the salon later switched to Built-in.
   const isActive = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
   // All active bookings can be cancelled (backend validates per-provider).
-  // Reschedule and status changes only for locally-owned bookings.
   const isOwnedLocally = !booking.provider || booking.provider === 'BUILT_IN';
   const canCancel = isActive;
+  // Built-in bookings reschedule inline; Calendly bookings reschedule via external URL.
   const canReschedule = isActive && isOwnedLocally;
-  const canMarkStatus = isActive && isOwnedLocally;
+  // Status changes (completed / no-show) work for all providers — backend
+  // handles per-provider API calls (e.g. Calendly no-show).
+  const canMarkStatus = isActive;
+  const hasCalendlyRescheduleUrl =
+    isActive && booking.provider === 'CALENDLY' && booking.rescheduleUrl;
 
   return (
     <EditorialSheetContent
@@ -503,6 +508,14 @@ function SingleBookingSheet({
                 {canReschedule && (
                   <DropdownMenuItem onClick={() => setShowReschedule(true)}>
                     Reschedule
+                  </DropdownMenuItem>
+                )}
+                {hasCalendlyRescheduleUrl && (
+                  <DropdownMenuItem asChild>
+                    <a href={booking.rescheduleUrl!} target="_blank" rel="noopener noreferrer">
+                      Reschedule on Calendly
+                      <ExternalLink className="ml-auto h-3.5 w-3.5 opacity-50" strokeWidth={1.5} />
+                    </a>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -570,8 +583,23 @@ function SingleBookingSheet({
           {booking.notes && <DetailRow label="Notes" value={booking.notes} multiline />}
         </div>
 
-        {/* External provider: read-only notice */}
-        {!canCancel && isActive && booking.provider && (
+        {/* External provider: Calendly action links */}
+        {booking.provider === 'CALENDLY' && isActive && booking.rescheduleUrl && (
+          <div className="border-t border-border pt-6 space-y-3">
+            <a
+              href={booking.rescheduleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 text-[11px] text-accent hover:underline"
+            >
+              <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
+              Reschedule on Calendly
+            </a>
+          </div>
+        )}
+
+        {/* External provider: read-only notice (non-Calendly or no action URLs) */}
+        {!canCancel && isActive && booking.provider && booking.provider !== 'CALENDLY' && (
           <div className="border-t border-border pt-6">
             <p className="text-[11px] italic text-muted-foreground/60">
               Manage this booking in {formatProvider(booking.provider)} — changes sync back

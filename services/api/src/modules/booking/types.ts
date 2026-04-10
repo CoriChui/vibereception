@@ -131,6 +131,10 @@ export type BookingRecord = {
   /** How the row landed in the Booking table (AI-driven, manual entry,
    *  synced from provider webhook, or bulk-imported at connect time). */
   createdVia: 'AI_BOT' | 'MANUAL' | 'PROVIDER_SYNC' | 'IMPORTED';
+  /** Provider-managed self-serve reschedule URL (Calendly). */
+  rescheduleUrl: string | null;
+  /** Provider-managed self-serve cancel URL (Calendly). */
+  cancelUrl: string | null;
 };
 
 /** Identifies a specific booking by either internal id or external id. */

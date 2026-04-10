@@ -421,6 +421,10 @@ export interface BookingRecord {
   /** How this row landed in the Booking table. Used for the tiny AI-dot
    *  indicator next to AI-booked appointments on the calendar. */
   createdVia: BookingCreatedVia;
+  /** Provider-managed self-serve reschedule URL (Calendly). */
+  rescheduleUrl: string | null;
+  /** Provider-managed self-serve cancel URL (Calendly). */
+  cancelUrl: string | null;
 }
 
 export interface ImportableService {

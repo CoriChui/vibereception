@@ -358,7 +358,95 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       data: { status: 'CANCELLED' },
     });
 
-    this.logger.log(`Cancelled Calendly booking ${booking.id} (event ${booking.externalBookingId})`);
+    this.logger.log(
+      `Cancelled Calendly booking ${booking.id} (event ${booking.externalBookingId})`,
+    );
+  }
+
+  /**
+   * Mark a booking as no-show on Calendly's side via `POST /invitee_no_shows`.
+   *
+   * Calendly requires the invitee URI (not the event UUID). We fetch the
+   * invitee list from `GET /scheduled_events/{uuid}/invitees` and use the
+   * first (and typically only) invitee.
+   */
+  async markNoShow(salonId: string, bookingId: string): Promise<void> {
+    const booking = await this.prisma.booking.findFirst({
+      where: { id: bookingId, salonId, deletedAt: null, provider: 'CALENDLY' },
+      select: { id: true, externalBookingId: true, status: true },
+    });
+    if (!booking || !booking.externalBookingId) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.BOOKING.NOT_FOUND, message: 'Calendly booking not found' }],
+      });
+    }
+
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+
+    // Fetch the invitee list for this event to get the invitee URI
+    const inviteesRes = await fetch(
+      `https://api.calendly.com/scheduled_events/${booking.externalBookingId}/invitees`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!inviteesRes.ok) {
+      const body = await inviteesRes.text();
+      this.logger.error(`Calendly invitees fetch failed (${inviteesRes.status}): ${body}`);
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: 'Could not fetch invitee details from Calendly',
+          },
+        ],
+      });
+    }
+    const inviteesData = (await inviteesRes.json()) as {
+      collection: Array<{ uri: string; status: string }>;
+    };
+    const activeInvitee = inviteesData.collection.find((i) => i.status === 'active');
+    if (!activeInvitee) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: 'No active invitee found for this Calendly event',
+          },
+        ],
+      });
+    }
+
+    // Mark as no-show on Calendly
+    const noShowRes = await fetch('https://api.calendly.com/invitee_no_shows', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ invitee: activeInvitee.uri }),
+    });
+    if (!noShowRes.ok) {
+      const body = await noShowRes.text();
+      this.logger.error(`Calendly no-show mark failed (${noShowRes.status}): ${body}`);
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: 'Could not mark no-show on Calendly',
+          },
+        ],
+      });
+    }
+
+    // Update local DB
+    await this.prisma.booking.update({
+      where: { id: booking.id },
+      data: { status: 'NO_SHOW' },
+    });
+
+    this.logger.log(`Marked Calendly booking ${booking.id} as no-show`);
   }
 
   async refreshTokenIfNeeded(salonId: string): Promise<void> {
@@ -369,23 +457,103 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
   // ── Reads ─────────────────────────────────────────────────────────
 
   /**
-   * Calendly is a link-tier provider: availability introspection happens on
-   * Calendly's own scheduling UI when the customer clicks the booking link
-   * we hand them. We deliberately do NOT attempt to compute free slots here
-   * — the AI's system prompt for link-tier providers explicitly forbids
-   * calling `check_availability` and routes the customer straight to
-   * `book_appointment` (which returns a scheduling link). Returning an
-   * empty list is the correct behavior: it tells any caller that still
-   * hits this method "no independent availability data is available for
-   * this provider; defer to the scheduling link flow."
+   * Real-time availability via Calendly's `GET /event_type_available_times`.
    *
-   * An earlier implementation returned Calendly's /user_busy_times payload
-   * here with a TODO to later invert it into free slots. That half-measure
-   * caused the AI to hallucinate false conflicts (empty busy = "fully
-   * booked" in the AI's reading) and has been removed.
+   * Returns concrete start/end slots from the Calendly API. The endpoint
+   * only supports 7-day windows, so ranges > 7 days are chunked into
+   * multiple requests.
+   *
+   * If `serviceId` is provided, we look up the SalonService row to get
+   * the Calendly event type URI. Otherwise we fall back to the first
+   * active Calendly service for the salon.
    */
-  listAvailability(_salonId: string, _range: DateRange, _serviceId?: string): Promise<Slot[]> {
-    return Promise.resolve([]);
+  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+    const connection = await this.requireConnection(salonId);
+    const fresh = await this.refreshIfExpiring(connection);
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(fresh.encryptedAccessToken, encryptionKey);
+
+    // Resolve the event type URI (needed for the available_times endpoint)
+    let eventTypeUri: string | null = null;
+    let eventTypeDuration: number | null = null;
+
+    if (serviceId) {
+      const service = await this.prisma.salonService.findFirst({
+        where: { id: serviceId, salonId, provider: 'CALENDLY' },
+        select: { externalServiceId: true, durationMinutes: true },
+      });
+      if (service?.externalServiceId) {
+        eventTypeUri = service.externalServiceId;
+        eventTypeDuration = service.durationMinutes;
+      }
+    }
+
+    if (!eventTypeUri) {
+      // Fall back to the first active Calendly service for the salon
+      const fallback = await this.prisma.salonService.findFirst({
+        where: { salonId, provider: 'CALENDLY', isActive: true },
+        select: { externalServiceId: true, durationMinutes: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (fallback?.externalServiceId) {
+        eventTypeUri = fallback.externalServiceId;
+        eventTypeDuration = fallback.durationMinutes;
+      }
+    }
+
+    if (!eventTypeUri) {
+      this.logger.warn(`No Calendly event type found for salon ${salonId} — returning empty slots`);
+      return [];
+    }
+
+    // Default duration to 30 min if we couldn't resolve it
+    const durationMs = (eventTypeDuration ?? 30) * 60_000;
+
+    // Chunk the range into 7-day windows (Calendly max)
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+    const slots: Slot[] = [];
+    let windowStart = range.start.getTime();
+    const rangeEnd = range.end.getTime();
+
+    while (windowStart < rangeEnd) {
+      const windowEnd = Math.min(windowStart + SEVEN_DAYS_MS, rangeEnd);
+      const url = new URL('https://api.calendly.com/event_type_available_times');
+      url.searchParams.set('event_type', eventTypeUri);
+      url.searchParams.set('start_time', new Date(windowStart).toISOString());
+      url.searchParams.set('end_time', new Date(windowEnd).toISOString());
+
+      try {
+        const res = await fetch(url.toString(), {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!res.ok) {
+          this.logger.warn(
+            `Calendly /event_type_available_times failed (${res.status}): ${await res.text()}`,
+          );
+          break;
+        }
+        const data = (await res.json()) as {
+          collection: Array<{
+            status: string;
+            start_time: string;
+            invitees_remaining: number;
+          }>;
+        };
+        for (const item of data.collection) {
+          if (item.status !== 'available') continue;
+          const start = new Date(item.start_time);
+          const end = new Date(start.getTime() + durationMs);
+          slots.push({ start, end });
+        }
+      } catch (err) {
+        this.logger.error(`Calendly available_times fetch error: ${(err as Error).message}`);
+        break;
+      }
+
+      windowStart = windowEnd;
+    }
+
+    return slots;
   }
 
   /**
@@ -460,6 +628,8 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       isSandbox: b.isSandbox,
       provider: b.provider,
       createdVia: b.createdVia,
+      rescheduleUrl: b.rescheduleUrl,
+      cancelUrl: b.cancelUrl,
     }));
   }
 
@@ -1050,6 +1220,8 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
             customerId,
             isSandbox,
             notes: inviteePayload.name ? `Booked by ${inviteePayload.name}` : null,
+            rescheduleUrl: inviteePayload.reschedule_url ?? null,
+            cancelUrl: inviteePayload.cancel_url ?? null,
           },
           update: {
             serviceName: scheduledEvent.name,
@@ -1058,6 +1230,10 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
             status: 'CONFIRMED',
             // Only update customerId if we now have one and didn't before.
             ...(customerId ? { customerId } : {}),
+            // Refresh provider-managed URLs on every invitee.created (they
+            // change when the invitee reschedules through Calendly).
+            rescheduleUrl: inviteePayload.reschedule_url ?? undefined,
+            cancelUrl: inviteePayload.cancel_url ?? undefined,
           },
         });
         this.logger.log(

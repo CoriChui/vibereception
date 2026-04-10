@@ -285,9 +285,9 @@ export class AnthropicService {
           '',
           'IMPORTANT — Booking flow for this salon (link-based):',
           '- This salon uses a third-party scheduling tool (e.g. Calendly) that manages its own availability.',
-          '- EVERY time the customer asks about availability, times, or wants to book, you MUST call the `book_appointment` tool to generate a real scheduling URL. NEVER write a placeholder like "[booking link]" or "[link]" — you do not have the URL until the tool returns it.',
+          '- When the customer asks about available times, call `check_availability` first — it returns real-time slots from the scheduling tool. Present the available times to the customer.',
+          '- When the customer picks a time and wants to book, call `book_appointment` to generate a scheduling URL. NEVER write a placeholder like "[booking link]" or "[link]" — you do not have the URL until the tool returns it.',
           '- Each tool call generates a fresh one-time link. NEVER reuse or repeat a URL from earlier messages — they are single-use.',
-          "- DO NOT call `check_availability` — availability is managed by the external scheduling tool.",
           '- NEVER fabricate, guess, or make up URLs. The only valid URL is the one returned by `book_appointment`.',
         );
       } else if (options.bookingTier === 'api') {

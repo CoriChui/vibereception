@@ -282,6 +282,8 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       isSandbox: b.isSandbox,
       provider: b.provider,
       createdVia: b.createdVia,
+      rescheduleUrl: b.rescheduleUrl,
+      cancelUrl: b.cancelUrl,
     }));
   }
 

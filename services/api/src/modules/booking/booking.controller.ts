@@ -446,6 +446,22 @@ export class BookingController {
         ],
       });
     }
+
+    // For Calendly bookings marked as NO_SHOW, also notify Calendly's API.
+    // This is best-effort: if the API call fails we still update locally.
+    if (body.status === 'NO_SHOW' && booking.provider === 'CALENDLY') {
+      try {
+        await this.calendlyProvider.markNoShow(salon.id, bookingId);
+        // markNoShow already updates the local DB — return early.
+        return ApiResponseDto.ok({ status: body.status });
+      } catch (err) {
+        this.logger.warn(
+          `Calendly no-show API failed for booking ${bookingId}, updating locally: ${(err as Error).message}`,
+        );
+        // Fall through to local-only update
+      }
+    }
+
     await this.prisma.booking.update({
       where: { id: bookingId },
       data: { status: body.status },
