@@ -3,11 +3,15 @@ import type { Message } from '@receptionist/shared';
 
 interface MessageBubbleProps {
   message: Message;
+  tz?: string;
 }
 
-function formatTime(dateStr: string): string {
-  const date = new Date(dateStr);
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+function formatTime(dateStr: string, tz?: string): string {
+  return new Date(dateStr).toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(tz && { timeZone: tz }),
+  });
 }
 
 function getMetadataSentBy(metadata: unknown): string | undefined {
@@ -22,7 +26,7 @@ function getMetadataSentBy(metadata: unknown): string | undefined {
   return undefined;
 }
 
-export function MessageBubble({ message }: MessageBubbleProps) {
+export function MessageBubble({ message, tz }: MessageBubbleProps) {
   const { role, content, createdAt, metadata } = message;
 
   if (role === 'SYSTEM') {
@@ -50,7 +54,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
       >
         {content}
       </div>
-      <span className="px-1 text-[10px] text-muted-foreground">{formatTime(createdAt)}</span>
+      <span className="px-1 text-[10px] text-muted-foreground">{formatTime(createdAt, tz)}</span>
     </div>
   );
 }

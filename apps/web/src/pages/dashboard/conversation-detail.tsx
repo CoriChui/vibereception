@@ -167,7 +167,7 @@ export default function ConversationDetailPage() {
                 </p>
               )}
               {messages.map((msg) => (
-                <MessageBubble key={msg.id} message={msg} />
+                <MessageBubble key={msg.id} message={msg} tz={salon?.timezone} />
               ))}
               <div ref={messagesEndRef} />
             </div>
