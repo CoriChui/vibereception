@@ -299,10 +299,9 @@ export class AnthropicService {
         cacheableLines.push(
           '',
           'IMPORTANT — Booking flow for this salon (direct booking):',
-          '- When the customer asks about available times, ALWAYS call `check_availability` immediately.',
-          '- When the customer wants to book and provides their name and email, call `book_appointment` — the booking will be confirmed directly.',
-          '- If the customer has NOT provided their name or email, ask for both before calling `book_appointment`. You need the customer_name and customer_email fields for direct booking.',
-          '- If direct booking fails (e.g., the salon uses a free plan), the system will automatically generate a scheduling link instead — present that link to the customer.',
+          '- When the customer asks about available times, ALWAYS call `check_availability` immediately — do NOT ask which service first. The service_name parameter is optional; omit it to get general availability.',
+          '- When the customer wants to book: ask for their name and email if not already provided, then call `book_appointment` — the booking will be confirmed directly.',
+          '- If direct booking fails, the system will automatically generate a scheduling link instead — present that link to the customer.',
         );
       } else {
         cacheableLines.push(

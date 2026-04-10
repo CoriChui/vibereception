@@ -82,19 +82,29 @@ interface CalendlySchedulingLinkResponse {
 }
 
 interface CalendlyDirectBookingResponse {
-  resource: {
-    uri: string; // .../scheduled_events/{event_uuid}/invitees/{invitee_uuid}
+  // The response may come as { resource: { ... } } or { event: { ... } }
+  // depending on the API version. Handle both.
+  resource?: {
+    uri: string;
     email: string;
     name: string;
-    scheduled_event: {
-      uri: string; // .../scheduled_events/{event_uuid}
+    scheduled_event?: {
+      uri: string;
       start_time: string;
       end_time: string;
       name: string;
       status: string;
     };
+    event?: string; // URI to the event
     reschedule_url?: string;
     cancel_url?: string;
+  };
+  event?: {
+    uri: string;
+    start_time: string;
+    end_time: string;
+    name: string;
+    status: string;
   };
 }
 
@@ -772,34 +782,33 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       params: CreateBookingParams;
     },
   ): Promise<BookingResult | null> {
-    // Extract the event type UUID from the URI
-    // e.g. https://api.calendly.com/event_types/ff35e5bb-... → ff35e5bb-...
-    const eventTypeUuid = opts.eventTypeUri.split('/').pop();
-    if (!eventTypeUuid) {
-      this.logger.warn(`Could not extract UUID from event type URI: ${opts.eventTypeUri}`);
-      return null;
-    }
-
-    // Build request body
+    // Build request body per Calendly Scheduling API docs:
+    // POST https://api.calendly.com/invitees
+    // event_type takes the full URI, not just the UUID
     const body: Record<string, unknown> = {
+      event_type: opts.eventTypeUri,
       start_time: opts.startTime.toISOString(),
       invitee: {
         name: opts.inviteeName,
         email: opts.inviteeEmail,
+        timezone: 'America/New_York', // TODO: use salon timezone
       },
     };
 
     // Add salon address as physical location if available
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
-      select: { address: true },
+      select: { address: true, timezone: true },
     });
+    if (salon?.timezone) {
+      (body.invitee as Record<string, unknown>).timezone = salon.timezone;
+    }
     if (salon?.address) {
-      body.location = { type: 'physical', location: salon.address };
+      body.location = { kind: 'physical', location: salon.address };
     }
 
     try {
-      const res = await fetch(`https://api.calendly.com/event_type/${eventTypeUuid}/invitees`, {
+      const res = await fetch('https://api.calendly.com/invitees', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${opts.accessToken}`,
@@ -824,12 +833,25 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         return null;
       }
 
-      const data = (await res.json()) as CalendlyDirectBookingResponse;
-      const scheduledEvent = data.resource.scheduled_event;
-      const externalBookingId = scheduledEvent.uri.split('/').pop() ?? scheduledEvent.uri;
-      const startTime = new Date(scheduledEvent.start_time);
-      const endTime = new Date(scheduledEvent.end_time);
-      const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / 60_000);
+      const rawData = (await res.json()) as Record<string, unknown>;
+
+      // The Scheduling API returns { resource: { event: "uri", email, name, reschedule_url, cancel_url, ... } }
+      // The event field is a URI string, not a nested object. We extract the event UUID from it.
+      const resource = (rawData.resource ?? rawData) as Record<string, unknown>;
+      const eventUriStr = (resource.event as string) ?? (resource.uri as string) ?? '';
+      const externalBookingId = eventUriStr.split('/scheduled_events/').pop()?.split('/')[0] ?? '';
+
+      if (!externalBookingId) {
+        this.logger.warn(`Calendly direct booking: could not extract event ID from response for salon ${salonId}`);
+        return null;
+      }
+
+      // We don't get start/end times in the response — use what we sent
+      const startTime = opts.startTime;
+      const endTime = new Date(startTime.getTime() + opts.durationMinutes * 60_000);
+      const durationMinutes = opts.durationMinutes;
+      const rescheduleUrl = (resource.reschedule_url as string) ?? null;
+      const cancelUrl = (resource.cancel_url as string) ?? null;
 
       // Upsert the customer record
       const customer = await this.upsertCustomer(salonId, opts.params);
@@ -849,7 +871,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
           provider: 'CALENDLY',
           externalBookingId,
           customerId: customer?.id ?? null,
-          serviceName: scheduledEvent.name,
+          serviceName: opts.params.serviceName,
           durationMinutes,
           startTime,
           endTime,
@@ -858,17 +880,17 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
           conversationId: opts.params.conversationId ?? null,
           isSandbox: opts.params.isSandbox ?? false,
           notes: opts.params.notes ?? null,
-          rescheduleUrl: data.resource.reschedule_url ?? null,
-          cancelUrl: data.resource.cancel_url ?? null,
+          rescheduleUrl,
+          cancelUrl,
         },
         update: {
-          serviceName: scheduledEvent.name,
+          serviceName: opts.params.serviceName,
           startTime,
           endTime,
           status: 'CONFIRMED',
           ...(customer ? { customerId: customer.id } : {}),
-          rescheduleUrl: data.resource.reschedule_url ?? undefined,
-          cancelUrl: data.resource.cancel_url ?? undefined,
+          ...(rescheduleUrl ? { rescheduleUrl } : {}),
+          ...(cancelUrl ? { cancelUrl } : {}),
         },
       });
 
@@ -881,7 +903,7 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
         bookingId: booking.id,
         externalBookingId,
         confirmedAt: new Date(),
-        serviceName: scheduledEvent.name,
+        serviceName: opts.params.serviceName,
         startTime,
         endTime,
       };
