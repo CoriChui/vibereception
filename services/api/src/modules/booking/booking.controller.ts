@@ -6,6 +6,7 @@ import {
   HttpCode,
   Logger,
   BadRequestException,
+  ConflictException,
   NotFoundException,
   Param,
   Patch,
@@ -274,15 +275,31 @@ export class BookingController {
     },
   ) {
     const salon = await this.getSalonForUser(user.id);
-    const result = await this.bookingService.createBookingOrLink(salon.id, {
-      serviceName: body.serviceName,
-      startTime: new Date(body.startTime),
-      durationMinutes: body.durationMinutes,
-      customerName: body.customerName,
-      customerPhone: body.customerPhone,
-      customerEmail: body.customerEmail,
-      notes: body.notes,
-    });
+    const result = await this.bookingService.createBookingOrLink(
+      salon.id,
+      {
+        serviceName: body.serviceName,
+        startTime: new Date(body.startTime),
+        durationMinutes: body.durationMinutes,
+        customerName: body.customerName,
+        customerPhone: body.customerPhone,
+        customerEmail: body.customerEmail,
+        notes: body.notes,
+      },
+      { skipSubscriptionCheck: true },
+    );
+    // For dashboard-created bookings, convert handoff results (conflicts,
+    // outside business hours) into proper HTTP errors.
+    if (result.type === 'handoff') {
+      throw new ConflictException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.DOUBLE_BOOKING,
+            message: result.reason,
+          },
+        ],
+      });
+    }
     return ApiResponseDto.ok(result);
   }
 

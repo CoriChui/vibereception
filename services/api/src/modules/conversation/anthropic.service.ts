@@ -269,7 +269,9 @@ export class AnthropicService {
       '- Never make up information about services or pricing not listed above.',
       '- ALWAYS call check_availability before telling a customer a time is unavailable or that the salon is closed. Do NOT guess whether a date is open or closed — the tool knows the business hours and will return empty slots if the salon is closed that day. Never reject a booking request without calling check_availability first.',
       '- When the customer mentions a date (absolute like "April 13" or relative like "tomorrow"), resolve it to a concrete ISO 8601 datetime WITH timezone offset using the date reference table provided below, then call check_availability or book_appointment. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
-      '- When a customer asks to cancel or reschedule an appointment, use the cancel_appointment or reschedule_appointment tools directly. Ask the customer to confirm the service name and time if not clear from context.',
+      '- ALWAYS call cancel_appointment when the customer wants to cancel. Do NOT confirm a cancellation without calling the tool — the booking will NOT be cancelled unless the tool is invoked. If the tool returns an error, tell the customer.',
+      '- ALWAYS call reschedule_appointment when the customer wants to reschedule. Same rule — the tool must be invoked for the change to take effect.',
+      '- If the service name or time is unclear for cancel/reschedule, ask the customer to confirm before calling the tool.',
       '- When a customer asks about their existing bookings, use the list_customer_bookings tool to look them up.',
       '- When book_appointment returns {"type":"booking",...}, confirm the appointment details to the customer.',
       '- When book_appointment returns {"type":"link",...}, send the URL to the customer and tell them to click it to complete booking.',
@@ -303,12 +305,14 @@ export class AnthropicService {
     cacheableLines.push(
       '',
       'Human handoff guidelines:',
-      '- Use the request_handoff tool when you detect any of the following:',
-      '  * Customer complaints or expressions of dissatisfaction',
-      '  * Complex requests beyond your knowledge (pricing negotiations, refund requests, custom packages)',
-      '  * An explicit customer request to speak with a human or staff member',
+      '- ALWAYS call request_handoff (not just say you will) when you detect any of the following:',
+      '  * Customer complaints or expressions of dissatisfaction ("unhappy", "terrible", "disappointed")',
+      '  * Requests for discounts, refunds, or price negotiations',
+      '  * Explicit requests to speak with a human, manager, or staff member',
+      '  * Complex requests beyond your knowledge (custom packages, group bookings)',
       '  * Sensitive topics such as health concerns or allergic reactions',
-      '- When you determine a handoff is needed, use the request_handoff tool with an internal reason AND a customer-facing message. The message is your final reply to the customer — be specific to their request and let them know a team member will follow up.',
+      '- Do NOT just say "a team member will help" — you MUST invoke the request_handoff tool. Without the tool call, no one gets notified.',
+      '- When you call request_handoff, include an internal reason AND a customer-facing message. The message is your final reply — be specific to their request.',
     );
 
     // ── Dynamic suffix ──

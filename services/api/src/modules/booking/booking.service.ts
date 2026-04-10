@@ -153,13 +153,14 @@ export class BookingService {
    *
    * The result type tells the AI conversation engine what to say next.
    */
-  async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
-    // Sandbox bookings (from the Playground feature) bypass the subscription
-    // gate. The Playground is for exercising the AI/tool pipeline regardless
-    // of billing state — salon owners testing their AI during onboarding or
-    // demos shouldn't be blocked by "requires active subscription" mid-flow.
-    // Real (non-sandbox) bookings still enforce the gate per REQ-030.
-    if (!params.isSandbox) {
+  async createBookingOrLink(
+    salonId: string,
+    params: CreateBookingParams,
+    opts?: { skipSubscriptionCheck?: boolean },
+  ): Promise<BookingResult> {
+    // Subscription gate: bypassed for sandbox (Playground) and owner-initiated
+    // dashboard bookings. Only AI-driven real bookings enforce the gate.
+    if (!params.isSandbox && !opts?.skipSubscriptionCheck) {
       await this.assertActiveSubscription(salonId);
     }
 

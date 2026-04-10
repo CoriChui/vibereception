@@ -96,7 +96,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {createPortal(
         <div
           aria-live="polite"
-          className="pointer-events-none fixed bottom-6 right-6 z-50 flex flex-col-reverse gap-3"
+          className="pointer-events-none fixed top-6 right-6 z-[60] flex flex-col gap-3"
         >
           {toasts.map((t) => (
             <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />

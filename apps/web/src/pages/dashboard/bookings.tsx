@@ -34,6 +34,7 @@ import {
   currentMonth,
   addMonths as addMonthsUtil,
   formatMonth,
+  todayStr,
   isToday as isTodayUtil,
   isPast as isPastUtil,
   monthOf,
@@ -117,19 +118,28 @@ export default function BookingsPage() {
   const bookings = data?.bookings ?? [];
 
   // Group bookings by yyyy-mm-dd in the salon's timezone for fast cell lookup
+  // Only show active bookings on the calendar grid. Terminal statuses
+  // (cancelled, completed, no-show) are historical — they clutter the
+  // grid and aren't actionable. They're still accessible in the day
+  // detail sheet.
+  const activeBookings = useMemo(
+    () => bookings.filter((b) => (b.status === 'CONFIRMED' || b.status === 'PENDING') && !b.isSandbox),
+    [bookings],
+  );
+
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
-    for (const b of bookings) {
+    for (const b of activeBookings) {
       const key = dateOfBooking(b.startTime, tz);
       const list = map.get(key) ?? [];
       list.push(b);
       map.set(key, list);
     }
     return map;
-  }, [bookings, tz]);
+  }, [activeBookings, tz]);
 
   const monthLabel = formatMonth(curYear, curMonth);
-  const description = `${bookings.length.toLocaleString()} booking${bookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
+  const description = `${activeBookings.length.toLocaleString()} active booking${activeBookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
   const hasBookings = bookings.length > 0;
 
   return (
@@ -327,11 +337,13 @@ export default function BookingsPage() {
 
       {/* New booking slide-out */}
       <EditorialSheet open={newBookingOpen} onOpenChange={setNewBookingOpen}>
-        <NewBookingSheet
-          prefillDate={newBookingDate}
-          tz={tz}
-          onCreated={() => setNewBookingOpen(false)}
-        />
+        {newBookingOpen && (
+          <NewBookingSheet
+            prefillDate={newBookingDate}
+            tz={tz}
+            onCreated={() => setNewBookingOpen(false)}
+          />
+        )}
       </EditorialSheet>
     </div>
   );
@@ -349,7 +361,6 @@ function BookingCell({
   tz: string;
 }) {
   const time = fmtTime(booking.startTime, tz);
-  const isAiBooked = booking.createdVia === 'AI_BOT';
   return (
     <button
       type="button"
@@ -359,25 +370,12 @@ function BookingCell({
       }}
       className={cn(
         'group flex w-full items-baseline gap-1.5 truncate text-left text-[10px] transition-colors hover:text-accent',
-        booking.status === 'CANCELLED' && 'line-through text-muted-foreground/40',
-        booking.status !== 'CANCELLED' && booking.isSandbox && 'italic text-muted-foreground/70',
-        booking.status !== 'CANCELLED' && !booking.isSandbox && 'text-foreground',
+        booking.isSandbox ? 'italic text-muted-foreground/60' : 'text-foreground',
       )}
-      title={
-        booking.isSandbox
-          ? `[Sandbox] ${booking.serviceName} at ${time}`
-          : `${booking.serviceName} at ${time}`
-      }
+      title={`${booking.serviceName} · ${time}`}
     >
-      {isAiBooked && !booking.isSandbox && (
-        <span
-          aria-hidden="true"
-          className="inline-block h-[4px] w-[4px] shrink-0 rounded-full bg-accent"
-          title="Booked by AI"
-        />
-      )}
-      <span className="truncate font-medium">{booking.serviceName}</span>
-      <span className="shrink-0 text-muted-foreground tabular-nums">{time}</span>
+      <span className="truncate">{booking.serviceName}</span>
+      <span className="shrink-0 tabular-nums opacity-50">{time}</span>
     </button>
   );
 }
@@ -650,19 +648,28 @@ function NewBookingSheet({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // prefillDate is a YYYY-MM-DD string (from calendar click) or empty
   const [serviceName, setServiceName] = useState('');
-  const [startDate, setStartDate] = useState(prefillDate ?? '');
-  const [startTime, setStartTime] = useState('09:00');
+  const [selectedDate, setSelectedDate] = useState(prefillDate ?? '');
+  const [selectedTime, setSelectedTime] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [customerName, setCustomerName] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Calendar state
+  const [[calYear, calMonth], setCalCursor] = useState(() =>
+    prefillDate
+      ? [parseInt(prefillDate.slice(0, 4), 10), parseInt(prefillDate.slice(5, 7), 10)] as [number, number]
+      : currentMonth(tz),
+  );
+  const calGrid = useMemo(() => buildMonthGrid(calYear, calMonth), [calYear, calMonth]);
+  const today = todayStr(tz);
+  const timeSlots = useMemo(() => generateTimeSlots(), []);
 
   const createMutation = useMutation({
     mutationFn: () =>
       bookingApi.createBooking({
         serviceName,
-        startTime: toUTCISO(startDate, startTime, tz),
+        startTime: toUTCISO(selectedDate, selectedTime, tz),
         durationMinutes,
         ...(customerName.trim() && { customerName: customerName.trim() }),
         ...(notes.trim() && { notes: notes.trim() }),
@@ -672,45 +679,114 @@ function NewBookingSheet({
       toast({ message: 'Booking created.' });
       onCreated();
     },
+    onError: (err) => {
+      const msg =
+        err instanceof Error ? err.message : 'Could not create booking';
+      toast({ message: msg });
+    },
   });
 
-  const canSubmit = serviceName.trim() !== '' && startDate !== '' && startTime !== '';
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (canSubmit) createMutation.mutate();
-  };
+  const canSubmit = serviceName.trim() !== '' && selectedDate !== '' && selectedTime !== '';
 
   return (
     <EditorialSheetContent title="New booking" subtitle="Create a manual booking entry.">
       <EditorialSheetBody>
-        <form onSubmit={handleSubmit} className="space-y-8">
+        <div className="space-y-8">
           <EditorialField label="Service name">
             <EditorialInput
               placeholder="e.g. Balayage, Gel manicure"
               value={serviceName}
               onChange={(e) => setServiceName(e.target.value)}
-              required
             />
           </EditorialField>
 
-          <EditorialField label="Date">
-            <EditorialInput
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              required
-            />
-          </EditorialField>
+          {/* Date — inline calendar */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                {selectedDate ? 'Date' : 'Pick a date'}
+              </p>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setCalCursor(([y, m]) => addMonthsUtil(y, m, -1))}
+                  className="p-1 text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </button>
+                <span className="min-w-[120px] text-center text-[11px] tabular-nums text-muted-foreground">
+                  {formatMonth(calYear, calMonth)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCalCursor(([y, m]) => addMonthsUtil(y, m, 1))}
+                  className="p-1 text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-7 text-center text-[10px] uppercase tracking-wider text-muted-foreground/50">
+              {WEEKDAY_LABELS_US.map((d) => (
+                <span key={d} className="py-1">{d}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {calGrid.days.map((dayStr) => {
+                const inMonth = monthOf(dayStr) === calGrid.month;
+                const past = isPastUtil(dayStr, tz);
+                const isSelected = dayStr === selectedDate;
+                const isToday = dayStr === today;
+                return (
+                  <button
+                    key={dayStr}
+                    type="button"
+                    disabled={past || !inMonth}
+                    onClick={() => setSelectedDate(dayStr)}
+                    className={cn(
+                      'py-2 text-[12px] tabular-nums transition-colors',
+                      !inMonth && 'invisible',
+                      past && 'text-muted-foreground/20 cursor-not-allowed',
+                      !past && !isSelected && 'text-muted-foreground hover:text-foreground',
+                      isSelected && 'bg-accent/10 text-accent font-medium',
+                      isToday && !isSelected && 'text-accent',
+                    )}
+                  >
+                    {parseInt(dayStr.slice(8), 10)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          <EditorialField label="Time">
-            <EditorialInput
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              required
-            />
-          </EditorialField>
+          {/* Time — slot grid */}
+          {selectedDate && (
+            <div className="space-y-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                {selectedTime ? 'Time' : 'Pick a time'}
+              </p>
+              <div className="grid grid-cols-4 gap-px bg-border">
+                {timeSlots.map((slot) => {
+                  const isSelected = slot.value === selectedTime;
+                  return (
+                    <button
+                      key={slot.value}
+                      type="button"
+                      onClick={() => setSelectedTime(slot.value)}
+                      className={cn(
+                        'bg-background px-2 py-2.5 text-[11px] tabular-nums transition-colors',
+                        isSelected
+                          ? 'bg-accent/10 text-accent font-medium'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-accent/[0.03]',
+                      )}
+                    >
+                      {slot.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <EditorialField label="Duration (minutes)">
             <EditorialInput
@@ -739,24 +815,19 @@ function NewBookingSheet({
             />
           </EditorialField>
 
-          <div className="flex items-center gap-4 pt-2">
-            <EditorialSubmitButton
-              type="submit"
-              loading={createMutation.isPending}
-              loadingText="Creating"
-              disabled={!canSubmit}
-            >
-              Create booking
-            </EditorialSubmitButton>
-            <EditorialCancelButton
-              type="button"
-              onClick={onCreated}
-              disabled={createMutation.isPending}
-            >
-              Cancel
-            </EditorialCancelButton>
-          </div>
-        </form>
+          {canSubmit && (
+            <div className="flex justify-end pt-4">
+              <EditorialSubmitButton
+                type="button"
+                onClick={() => createMutation.mutate()}
+                loading={createMutation.isPending}
+                loadingText="Creating"
+              >
+                Book {formatDateShort(selectedDate)} at {timeSlots.find((s) => s.value === selectedTime)?.label}
+              </EditorialSubmitButton>
+            </div>
+          )}
+        </div>
       </EditorialSheetBody>
     </EditorialSheetContent>
   );
