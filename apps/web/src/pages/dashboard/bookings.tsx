@@ -87,6 +87,17 @@ const STATUS_DOT_CLASSES: Record<BookingStatus, string> = {
   NO_SHOW: 'bg-amber-500/70',
 };
 
+/** Resolve display status: past confirmed bookings are implicitly "completed". */
+function displayStatus(booking: BookingRecord): BookingStatus {
+  if (
+    booking.status === 'CONFIRMED' &&
+    new Date(booking.endTime) < new Date()
+  ) {
+    return 'COMPLETED';
+  }
+  return booking.status;
+}
+
 const CREATED_VIA_LABELS: Record<BookingCreatedVia, string> = {
   AI_BOT: 'Booked by AI',
   MANUAL: 'Entered manually',
@@ -468,7 +479,6 @@ function SingleBookingSheet({
   const canReschedule = isActive && isOwnedLocally;
   // Status changes (completed / no-show) work for all providers — backend
   // handles per-provider API calls (e.g. Calendly no-show).
-  const canMarkStatus = isActive;
   const hasCalendlyRescheduleUrl =
     isActive && booking.provider === 'CALENDLY' && booking.rescheduleUrl;
 
@@ -524,15 +534,9 @@ function SingleBookingSheet({
                 >
                   Cancel booking
                 </DropdownMenuItem>
-                {canMarkStatus && (
+                {new Date(booking.startTime) < new Date() && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => statusMutation.mutate('COMPLETED')}
-                      disabled={statusMutation.isPending}
-                    >
-                      Mark completed
-                    </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => statusMutation.mutate('NO_SHOW')}
                       disabled={statusMutation.isPending}
@@ -564,9 +568,9 @@ function SingleBookingSheet({
             value={
               <span className="flex items-center gap-2.5">
                 <span
-                  className={cn('h-[7px] w-[7px] rounded-full', STATUS_DOT_CLASSES[booking.status])}
+                  className={cn('h-[7px] w-[7px] rounded-full', STATUS_DOT_CLASSES[displayStatus(booking)])}
                 />
-                {STATUS_LABELS[booking.status]}
+                {STATUS_LABELS[displayStatus(booking)]}
               </span>
             }
           />
@@ -676,10 +680,10 @@ function DayListSheet({
                         <span
                           className={cn(
                             'h-[6px] w-[6px] rounded-full',
-                            STATUS_DOT_CLASSES[b.status],
+                            STATUS_DOT_CLASSES[displayStatus(b)],
                           )}
                         />
-                        {STATUS_LABELS[b.status]}
+                        {STATUS_LABELS[displayStatus(b)]}
                       </span>
                     </div>
                   </div>
@@ -1343,9 +1347,9 @@ function HistoryRows({
               {/* Status — right side */}
               <span className="flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                 <span
-                  className={cn('h-[6px] w-[6px] rounded-full', STATUS_DOT_CLASSES[b.status])}
+                  className={cn('h-[6px] w-[6px] rounded-full', STATUS_DOT_CLASSES[displayStatus(b)])}
                 />
-                {STATUS_LABELS[b.status]}
+                {STATUS_LABELS[displayStatus(b)]}
               </span>
               <ChevronRight
                 className="h-4 w-4 shrink-0 text-muted-foreground/30"

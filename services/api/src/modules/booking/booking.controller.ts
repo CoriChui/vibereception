@@ -420,11 +420,11 @@ export class BookingController {
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update booking status (completed, no-show)' })
+  @ApiOperation({ summary: 'Mark booking as no-show' })
   async updateBookingStatus(
     @CurrentUser() user: User,
     @Param('id') bookingId: string,
-    @Body() body: { status: 'COMPLETED' | 'NO_SHOW' },
+    @Body() body: { status: 'NO_SHOW' },
   ) {
     const salon = await this.getSalonForUser(user.id);
     // Verify booking belongs to salon
@@ -442,6 +442,18 @@ export class BookingController {
           {
             code: ErrorCodes.BOOKING.CANCEL_FAILED,
             message: `Cannot update a ${booking.status.toLowerCase()} booking`,
+          },
+        ],
+      });
+    }
+
+    // No-show can only be marked after the appointment start time
+    if (body.status === 'NO_SHOW' && booking.startTime > new Date()) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.CANCEL_FAILED,
+            message: 'Cannot mark as no-show before the appointment starts',
           },
         ],
       });
