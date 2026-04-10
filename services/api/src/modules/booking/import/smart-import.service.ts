@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
+import { DateTime } from 'luxon';
 import {
   BookingCreatedVia,
   BookingStatus,
@@ -161,6 +162,12 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
       });
     }
 
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: params.salonId },
+      select: { timezone: true },
+    });
+    const salonTimezone = salon?.timezone ?? 'UTC';
+
     let customersCreated = 0;
     let bookingsCreated = 0;
     let bookingsSkipped = 0;
@@ -178,7 +185,13 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
           continue;
         }
 
-        const start = new Date(record.startTime);
+        const rawStart = record.startTime;
+        let start: Date;
+        if (/[Zz]$/.test(rawStart) || /[+-]\d{2}:\d{2}$/.test(rawStart)) {
+          start = new Date(rawStart);
+        } else {
+          start = DateTime.fromISO(rawStart, { zone: salonTimezone }).toJSDate();
+        }
         if (Number.isNaN(start.getTime())) {
           bookingsSkipped += 1;
           continue;
