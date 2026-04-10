@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
@@ -10,15 +10,16 @@ export default defineConfig({
       '@receptionist/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
     },
   },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: [],
+  },
   server: {
     port: 4731,
     allowedHosts: true,
-    // HMR over ngrok: client connects via WSS to the public domain
-    hmr: {
-      protocol: 'wss',
-      host: 'uncupped-unmagnetised-ervin.ngrok-free.dev',
-      clientPort: 443,
-    },
+    // HMR connects directly to localhost (tunnel is for webhooks only)
+    hmr: true,
     proxy: {
       '/api': {
         target: 'http://localhost:4730',

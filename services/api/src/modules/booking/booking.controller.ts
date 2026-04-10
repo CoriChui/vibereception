@@ -306,7 +306,11 @@ export class BookingController {
   @ApiOperation({ summary: 'Cancel a booking' })
   async cancelBooking(@CurrentUser() user: User, @Param('id') bookingId: string) {
     const salon = await this.getSalonForUser(user.id);
-    await this.bookingService.cancelBooking(salon.id, { kind: 'internal', id: bookingId });
+    await this.bookingService.cancelBooking(
+      salon.id,
+      { kind: 'internal', id: bookingId },
+      { skipSubscriptionCheck: true },
+    );
     return ApiResponseDto.ok({ cancelled: true });
   }
 
@@ -324,6 +328,7 @@ export class BookingController {
       salon.id,
       { kind: 'internal', id: bookingId },
       { newStartTime: new Date(body.newStartTime), newDurationMinutes: body.newDurationMinutes },
+      { skipSubscriptionCheck: true },
     );
     return ApiResponseDto.ok({ rescheduled: true });
   }

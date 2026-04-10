@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Loader2, Plus, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, MoreHorizontal, Plus, Sparkles } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
 import {
@@ -21,6 +21,13 @@ import {
   type BookingRecord,
   type BookingStatus,
 } from '@/lib/api-client';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 /*
@@ -105,10 +112,11 @@ export default function BookingsPage() {
     return map;
   }, [bookings]);
 
-  const monthLabel = cursor.toLocaleDateString('en-US', {
+  const mainMidMonth = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), 15));
+  const monthLabel = mainMidMonth.toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
-    timeZone: tz,
+    timeZone: 'UTC',
   });
   const description = `${bookings.length.toLocaleString()} booking${bookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
   const hasBookings = bookings.length > 0;
@@ -215,9 +223,10 @@ export default function BookingsPage() {
           </div>
           <div className="grid grid-cols-7">
             {days.map((day) => {
-              const inMonth = day.getMonth() === cursor.getMonth();
-              const isToday = ymd(day) === ymd(new Date());
-              const list = bookingsByDay.get(ymd(day)) ?? [];
+              const dayStr = ymd(day, tz);
+              const inMonth = dayStr.slice(0, 7) === ymd(cursor, tz).slice(0, 7);
+              const isToday = dayStr === ymd(new Date(), tz);
+              const list = bookingsByDay.get(dayStr) ?? [];
               const visibleBookings = list.slice(0, 3);
               const hiddenCount = list.length - visibleBookings.length;
               return (
@@ -231,7 +240,7 @@ export default function BookingsPage() {
                   onClick={() => {
                     if (!isBuiltIn || !inMonth) return;
                     // Pre-fill the date at 9am salon time for the create form
-                    const dateStr = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}T09:00`;
+                    const dateStr = `${dayStr}T09:00`;
                     setNewBookingDate(dateStr);
                     setNewBookingOpen(true);
                   }}
@@ -265,7 +274,10 @@ export default function BookingsPage() {
                     {hiddenCount > 0 && (
                       <button
                         type="button"
-                        onClick={() => setDetail({ kind: 'day', date: day, bookings: list })}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDetail({ kind: 'day', date: day, bookings: list });
+                        }}
                         className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
                       >
                         + {hiddenCount} more
@@ -329,10 +341,15 @@ function BookingCell({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       className={cn(
         'group flex w-full items-baseline gap-1.5 truncate text-left text-[10px] transition-colors hover:text-accent',
-        booking.isSandbox ? 'italic text-muted-foreground/70' : 'text-foreground',
+        booking.status === 'CANCELLED' && 'line-through text-muted-foreground/40',
+        booking.status !== 'CANCELLED' && booking.isSandbox && 'italic text-muted-foreground/70',
+        booking.status !== 'CANCELLED' && !booking.isSandbox && 'text-foreground',
       )}
       title={
         booking.isSandbox
@@ -358,7 +375,7 @@ function BookingCell({
 function SingleBookingSheet({
   booking,
   tz,
-  isBuiltIn,
+  isBuiltIn: _isBuiltIn,
   onSelectRelated: _onSelectRelated,
   onCancelled,
 }: {
@@ -371,7 +388,6 @@ function SingleBookingSheet({
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showReschedule, setShowReschedule] = useState(false);
-  const [newTime, setNewTime] = useState('');
 
   const invalidateAndClose = (message: string) => {
     void queryClient.invalidateQueries({ queryKey: ['bookings'] });
@@ -400,11 +416,13 @@ function SingleBookingSheet({
       ),
   });
 
-  // Built-in bookings: full management (cancel, reschedule, mark status)
-  // External provider bookings: read-only (owner manages in their calendar)
+  // The booking's own provider determines what actions are available —
+  // not the salon's current active provider. A Calendly booking stays
+  // read-only even if the salon later switched to Built-in.
   const isActive = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
-  const canModify = isActive && isBuiltIn && !booking.provider;
-  const canMarkStatus = isActive && isBuiltIn && !booking.provider;
+  const isOwnedLocally = !booking.provider || booking.provider === 'BUILT_IN';
+  const canModify = isActive && isOwnedLocally;
+  const canMarkStatus = canModify;
 
   return (
     <EditorialSheetContent
@@ -423,6 +441,61 @@ function SingleBookingSheet({
               records.
             </p>
           </div>
+        )}
+
+        {/* Actions menu — top-right, only for modifiable bookings */}
+        {canModify && !showReschedule && (
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-accent/[0.06] hover:text-foreground"
+                  aria-label="Booking actions"
+                >
+                  <MoreHorizontal className="h-5 w-5" strokeWidth={1.25} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setShowReschedule(true)}>
+                  Reschedule
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => cancelMutation.mutate()}
+                  disabled={cancelMutation.isPending}
+                >
+                  Cancel booking
+                </DropdownMenuItem>
+                {canMarkStatus && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => statusMutation.mutate('COMPLETED')}
+                      disabled={statusMutation.isPending}
+                    >
+                      Mark completed
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => statusMutation.mutate('NO_SHOW')}
+                      disabled={statusMutation.isPending}
+                    >
+                      Mark no-show
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
+
+        {/* Inline reschedule form — replaces the actions menu when active */}
+        {canModify && showReschedule && (
+          <RescheduleForm
+            onConfirm={(iso) => rescheduleMutation.mutate(iso)}
+            onCancel={() => setShowReschedule(false)}
+            isPending={rescheduleMutation.isPending}
+            tz={tz}
+          />
         )}
 
         <div className="space-y-6">
@@ -459,77 +532,6 @@ function SingleBookingSheet({
               Manage this booking in {formatProvider(booking.provider)} — changes sync back
               automatically.
             </p>
-          </div>
-        )}
-
-        {/* Built-in: full management */}
-        {canModify && (
-          <div className="space-y-4 border-t border-border pt-6">
-            {showReschedule ? (
-              <div className="space-y-3">
-                <label className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                  New date &amp; time
-                </label>
-                <input
-                  type="datetime-local"
-                  value={newTime}
-                  onChange={(e) => setNewTime(e.target.value)}
-                  className="w-full border-b border-border bg-transparent py-2 text-[14px] text-foreground focus:border-accent focus:outline-none"
-                />
-                <div className="flex items-center gap-3 pt-2">
-                  <EditorialSubmitButton
-                    type="button"
-                    onClick={() => {
-                      if (newTime) rescheduleMutation.mutate(new Date(newTime).toISOString());
-                    }}
-                    loading={rescheduleMutation.isPending}
-                    loadingText="Saving"
-                    disabled={!newTime}
-                  >
-                    Confirm
-                  </EditorialSubmitButton>
-                  <EditorialCancelButton
-                    type="button"
-                    onClick={() => setShowReschedule(false)}
-                    disabled={rescheduleMutation.isPending}
-                  >
-                    Back
-                  </EditorialCancelButton>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <EditorialCancelButton type="button" onClick={() => setShowReschedule(true)}>
-                  Reschedule
-                </EditorialCancelButton>
-                <EditorialCancelButton
-                  type="button"
-                  onClick={() => cancelMutation.mutate()}
-                  disabled={cancelMutation.isPending}
-                >
-                  {cancelMutation.isPending ? 'Cancelling...' : 'Cancel'}
-                </EditorialCancelButton>
-                {canMarkStatus && (
-                  <>
-                    <EditorialSubmitButton
-                      type="button"
-                      onClick={() => statusMutation.mutate('COMPLETED')}
-                      loading={statusMutation.isPending}
-                      loadingText="Saving"
-                    >
-                      Mark completed
-                    </EditorialSubmitButton>
-                    <EditorialCancelButton
-                      type="button"
-                      onClick={() => statusMutation.mutate('NO_SHOW')}
-                      disabled={statusMutation.isPending}
-                    >
-                      No-show
-                    </EditorialCancelButton>
-                  </>
-                )}
-              </div>
-            )}
           </div>
         )}
       </EditorialSheetBody>
@@ -758,6 +760,174 @@ function DetailRow({
   );
 }
 
+// ── Reschedule form (inline calendar + time grid) ─────────────────
+
+function RescheduleForm({
+  onConfirm,
+  onCancel,
+  isPending,
+  tz,
+}: {
+  onConfirm: (iso: string) => void;
+  onCancel: () => void;
+  isPending: boolean;
+  tz?: string;
+}) {
+  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedTime, setSelectedTime] = useState('');
+  const [calCursor, setCalCursor] = useState(() => startOfMonth(new Date()));
+
+  const { days: calDays } = useMemo(() => buildMonthGrid(calCursor), [calCursor]);
+  const todayStr = ymd(new Date(), tz);
+  const cursorMonth = ymd(calCursor, tz).slice(0, 7); // "YYYY-MM"
+
+  // Time slots 8am–8pm in 30-min increments
+  const timeSlots = useMemo(() => {
+    const slots: { value: string; label: string }[] = [];
+    for (let h = 8; h <= 20; h++) {
+      for (const m of [0, 30]) {
+        if (h === 20 && m === 30) continue;
+        const hh = String(h).padStart(2, '0');
+        const mm = String(m).padStart(2, '0');
+        const value = `${hh}:${mm}`;
+        const label = new Date(`2000-01-01T${value}`).toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        slots.push({ value, label });
+      }
+    }
+    return slots;
+  }, []);
+
+  const calMidMonth = new Date(Date.UTC(calCursor.getUTCFullYear(), calCursor.getUTCMonth(), 15));
+  const calMonthLabel = calMidMonth.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+  return (
+    <div className="space-y-6 border border-border p-6">
+      <div className="flex items-center justify-between">
+        <p
+          className="font-display text-[18px] font-light italic leading-tight text-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+        >
+          Reschedule
+        </p>
+        <EditorialCancelButton type="button" onClick={onCancel} disabled={isPending}>
+          Back
+        </EditorialCancelButton>
+      </div>
+
+      {/* Phase 1: Date — mini calendar */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            {selectedDate ? 'Date' : 'Pick a date'}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setCalCursor((c) => addMonths(c, -1))}
+              className="p-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
+            </button>
+            <span className="min-w-[120px] text-center text-[11px] tabular-nums text-muted-foreground">
+              {calMonthLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCalCursor((c) => addMonths(c, 1))}
+              className="p-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 text-center text-[10px] uppercase tracking-wider text-muted-foreground/50">
+          {WEEKDAY_LABELS.map((d) => (
+            <span key={d} className="py-1">
+              {d}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7">
+          {calDays.map((day) => {
+            const dayStr = ymd(day, tz);
+            const inMonth = dayStr.slice(0, 7) === cursorMonth;
+            const isPast = dayStr < todayStr;
+            const isSelected = dayStr === selectedDate;
+            const isToday = dayStr === todayStr;
+            return (
+              <button
+                key={day.toISOString()}
+                type="button"
+                disabled={isPast || !inMonth}
+                onClick={() => setSelectedDate(dayStr)}
+                className={cn(
+                  'py-2 text-[12px] tabular-nums transition-colors',
+                  !inMonth && 'invisible',
+                  isPast && 'text-muted-foreground/20 cursor-not-allowed',
+                  !isPast && !isSelected && 'text-muted-foreground hover:text-foreground',
+                  isSelected && 'bg-accent/10 text-accent font-medium',
+                  isToday && !isSelected && 'text-accent',
+                )}
+              >
+                {day.getDate()}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Phase 2: Time — slot grid (only after date is picked) */}
+      {selectedDate && (
+        <div className="space-y-3">
+          <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            {selectedTime ? 'Time' : 'Pick a time'}
+          </p>
+          <div className="grid grid-cols-4 gap-px bg-border">
+            {timeSlots.map((slot) => {
+              const isSelected = slot.value === selectedTime;
+              return (
+                <button
+                  key={slot.value}
+                  type="button"
+                  onClick={() => setSelectedTime(slot.value)}
+                  className={cn(
+                    'bg-background px-2 py-2.5 text-[11px] tabular-nums transition-colors',
+                    isSelected
+                      ? 'bg-accent/10 text-accent font-medium'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/[0.03]',
+                  )}
+                >
+                  {slot.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Confirm */}
+      {selectedDate && selectedTime && (
+        <EditorialSubmitButton
+          type="button"
+          onClick={() => onConfirm(toSalonIso(selectedDate, selectedTime, tz))}
+          loading={isPending}
+          loadingText="Saving"
+        >
+          Move to {formatDateLabel(selectedDate)} at{' '}
+          {timeSlots.find((s) => s.value === selectedTime)?.label}
+        </EditorialSubmitButton>
+      )}
+    </div>
+  );
+}
+
 // ── Helpers ────────────────────────────────────────────────────────
 
 function formatProvider(provider: string): string {
@@ -771,17 +941,15 @@ function formatProvider(provider: string): string {
   return map[provider] ?? provider;
 }
 
+// All calendar math uses UTC to avoid local-timezone drift when the
+// browser's timezone differs from the salon's timezone.
+
 function startOfMonth(d: Date): Date {
-  const out = new Date(d);
-  out.setDate(1);
-  out.setHours(0, 0, 0, 0);
-  return out;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 }
 
 function addMonths(d: Date, n: number): Date {
-  const out = new Date(d);
-  out.setMonth(out.getMonth() + n);
-  return out;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1));
 }
 
 function ymd(d: Date, tz?: string): string {
@@ -798,24 +966,23 @@ function ymd(d: Date, tz?: string): string {
     );
     return `${parts.year}-${parts.month}-${parts.day}`;
   }
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
 
 function buildMonthGrid(cursor: Date) {
   const first = startOfMonth(cursor);
-  const startOfGrid = new Date(first);
-  startOfGrid.setDate(first.getDate() - first.getDay()); // back to Sunday
+  const dow = first.getUTCDay(); // 0=Sun
+  const startOfGrid = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate() - dow),
+  );
   const days: Date[] = [];
   for (let i = 0; i < 42; i += 1) {
-    const d = new Date(startOfGrid);
-    d.setDate(startOfGrid.getDate() + i);
-    days.push(d);
+    days.push(new Date(startOfGrid.getTime() + i * 86_400_000));
   }
-  const endOfGrid = new Date(days[days.length - 1]);
-  endOfGrid.setHours(23, 59, 59, 999);
+  const endOfGrid = new Date(days[days.length - 1].getTime() + 86_400_000 - 1);
   return { startOfGrid, endOfGrid, days };
 }
 
@@ -836,4 +1003,55 @@ function formatDateLong(d: Date, tz?: string): string {
     day: 'numeric',
     year: 'numeric',
   });
+}
+
+/** Format a YYYY-MM-DD string as "Mon, Apr 13" without any Date parsing TZ issues. */
+function formatDateLabel(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  // Use UTC constructor to avoid any local TZ shift
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/**
+ * Build an ISO string that represents a date+time in the salon's timezone.
+ * We can't use `new Date('2026-04-13T14:00')` because that parses as the
+ * browser's local timezone. Instead, we compute the UTC offset for the
+ * target timezone and construct the correct UTC instant.
+ */
+function toSalonIso(date: string, time: string, tz?: string): string {
+  if (!tz) {
+    // No timezone info — fall back to local (best effort)
+    return new Date(`${date}T${time}`).toISOString();
+  }
+  // Create a reference date at the target date+time to get the TZ offset.
+  // Intl.DateTimeFormat with timeZoneName gives us the offset in the
+  // target timezone, but that's cumbersome to parse. Instead, we use the
+  // difference between the UTC interpretation and the TZ interpretation.
+  // Get the UTC offset for the target timezone at the target date.
+  // Strategy: format the target date in UTC and in the target TZ, then
+  // compare the difference.
+  const refUtc = new Date(`${date}T${time}:00Z`);
+  // Format refUtc in the target TZ → gives us wall-clock in that TZ
+  const wallParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(refUtc);
+  const get = (type: string) => wallParts.find((p) => p.type === type)?.value ?? '0';
+  const wallStr = `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}Z`;
+  const wallAsUtc = new Date(wallStr);
+  // offset = wall clock - UTC. So actual UTC = target wall clock - offset
+  const offsetMs = wallAsUtc.getTime() - refUtc.getTime();
+  return new Date(refUtc.getTime() - offsetMs).toISOString();
 }
