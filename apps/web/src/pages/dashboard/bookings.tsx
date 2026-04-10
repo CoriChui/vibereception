@@ -29,6 +29,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import {
+  buildMonthGrid,
+  currentMonth,
+  addMonths as addMonthsUtil,
+  formatMonth,
+  isToday as isTodayUtil,
+  isPast as isPastUtil,
+  monthOf,
+  formatTime as fmtTime,
+  formatDateLong as fmtDateLong,
+  formatDateShort,
+  generateTimeSlots,
+  toUTCISO,
+  dateOfBooking,
+  WEEKDAY_LABELS_US,
+} from '@/lib/date-utils';
 
 /*
  * Bookings calendar page — basic month view per HANDOFF.md pragmatic
@@ -36,8 +52,6 @@ import { cn } from '@/lib/utils';
  * booking slides out a detail panel (EditorialSheet). Clicking "+ X more"
  * on a dense day opens a day list variant of the same sheet.
  */
-
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
   PENDING: 'Pending',
@@ -70,11 +84,13 @@ const CREATED_VIA_LABELS: Record<BookingCreatedVia, string> = {
 // closes the sheet.
 type DetailView =
   | { kind: 'single'; booking: BookingRecord }
-  | { kind: 'day'; date: Date; bookings: BookingRecord[] }
+  | { kind: 'day'; dateStr: string; bookings: BookingRecord[] }
   | null;
 
 export default function BookingsPage() {
-  const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
+  const [[curYear, curMonth], setCursor] = useState(() =>
+    currentMonth(Intl.DateTimeFormat().resolvedOptions().timeZone),
+  );
   const [detail, setDetail] = useState<DetailView>(null);
   const [newBookingOpen, setNewBookingOpen] = useState(false);
   const [newBookingDate, setNewBookingDate] = useState('');
@@ -91,11 +107,11 @@ export default function BookingsPage() {
   });
   const isBuiltIn = bookingStatus?.activeProvider === 'BUILT_IN';
 
-  const { startOfGrid, endOfGrid, days } = useMemo(() => buildMonthGrid(cursor), [cursor]);
+  const grid = useMemo(() => buildMonthGrid(curYear, curMonth), [curYear, curMonth]);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['bookings', cursor.toISOString()],
-    queryFn: () => bookingApi.listBookings(startOfGrid, endOfGrid),
+    queryKey: ['bookings', curYear, curMonth],
+    queryFn: () => bookingApi.listBookings(grid.gridStart, grid.gridEnd),
   });
 
   const bookings = data?.bookings ?? [];
@@ -104,20 +120,15 @@ export default function BookingsPage() {
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
     for (const b of bookings) {
-      const key = ymd(new Date(b.startTime), tz);
+      const key = dateOfBooking(b.startTime, tz);
       const list = map.get(key) ?? [];
       list.push(b);
       map.set(key, list);
     }
     return map;
-  }, [bookings]);
+  }, [bookings, tz]);
 
-  const mainMidMonth = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), 15));
-  const monthLabel = mainMidMonth.toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  const monthLabel = formatMonth(curYear, curMonth);
   const description = `${bookings.length.toLocaleString()} booking${bookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
   const hasBookings = bookings.length > 0;
 
@@ -130,7 +141,7 @@ export default function BookingsPage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setCursor((c) => addMonths(c, -1))}
+            onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
             aria-label="Previous month"
           >
@@ -138,7 +149,7 @@ export default function BookingsPage() {
           </button>
           <button
             type="button"
-            onClick={() => setCursor((c) => addMonths(c, 1))}
+            onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
             aria-label="Next month"
           >
@@ -154,7 +165,7 @@ export default function BookingsPage() {
         <div className="flex items-center gap-4">
           <button
             type="button"
-            onClick={() => setCursor(startOfMonth(new Date()))}
+            onClick={() => setCursor(currentMonth(tz))}
             className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
           >
             Today
@@ -212,7 +223,7 @@ export default function BookingsPage() {
       {!isLoading && !isError && hasBookings && (
         <div>
           <div className="grid grid-cols-7 border-b border-border">
-            {WEEKDAY_LABELS.map((label) => (
+            {WEEKDAY_LABELS_US.map((label) => (
               <div
                 key={label}
                 className="py-3 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
@@ -222,16 +233,15 @@ export default function BookingsPage() {
             ))}
           </div>
           <div className="grid grid-cols-7">
-            {days.map((day) => {
-              const dayStr = ymd(day, tz);
-              const inMonth = dayStr.slice(0, 7) === ymd(cursor, tz).slice(0, 7);
-              const isToday = dayStr === ymd(new Date(), tz);
+            {grid.days.map((dayStr) => {
+              const inMonth = monthOf(dayStr) === grid.month;
+              const today = isTodayUtil(dayStr, tz);
               const list = bookingsByDay.get(dayStr) ?? [];
               const visibleBookings = list.slice(0, 3);
               const hiddenCount = list.length - visibleBookings.length;
               return (
                 <div
-                  key={day.toISOString()}
+                  key={dayStr}
                   className={cn(
                     'min-h-[120px] border-b border-r border-border p-2 transition-colors',
                     inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
@@ -239,9 +249,7 @@ export default function BookingsPage() {
                   )}
                   onClick={() => {
                     if (!isBuiltIn || !inMonth) return;
-                    // Pre-fill the date at 9am salon time for the create form
-                    const dateStr = `${dayStr}T09:00`;
-                    setNewBookingDate(dateStr);
+                    setNewBookingDate(dayStr);
                     setNewBookingOpen(true);
                   }}
                 >
@@ -249,16 +257,16 @@ export default function BookingsPage() {
                     <span
                       className={cn(
                         'text-[11px] tabular-nums',
-                        isToday
+                        today
                           ? 'font-semibold text-accent'
                           : inMonth
                             ? 'text-foreground'
                             : 'text-muted-foreground/40',
                       )}
                     >
-                      {day.getDate()}
+                      {parseInt(dayStr.slice(8), 10)}
                     </span>
-                    {isToday && (
+                    {today && (
                       <span className="h-[6px] w-[6px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
                     )}
                   </div>
@@ -276,7 +284,7 @@ export default function BookingsPage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setDetail({ kind: 'day', date: day, bookings: list });
+                          setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
                         }}
                         className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
                       >
@@ -309,7 +317,7 @@ export default function BookingsPage() {
         )}
         {detail?.kind === 'day' && (
           <DayListSheet
-            date={detail.date}
+            dateStr={detail.dateStr}
             bookings={detail.bookings}
             tz={tz}
             onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
@@ -319,7 +327,11 @@ export default function BookingsPage() {
 
       {/* New booking slide-out */}
       <EditorialSheet open={newBookingOpen} onOpenChange={setNewBookingOpen}>
-        <NewBookingSheet prefillDate={newBookingDate} onCreated={() => setNewBookingOpen(false)} />
+        <NewBookingSheet
+          prefillDate={newBookingDate}
+          tz={tz}
+          onCreated={() => setNewBookingOpen(false)}
+        />
       </EditorialSheet>
     </div>
   );
@@ -334,9 +346,9 @@ function BookingCell({
 }: {
   booking: BookingRecord;
   onClick: () => void;
-  tz?: string;
+  tz: string;
 }) {
-  const time = formatTimeShort(new Date(booking.startTime), tz);
+  const time = fmtTime(booking.startTime, tz);
   const isAiBooked = booking.createdVia === 'AI_BOT';
   return (
     <button
@@ -380,7 +392,7 @@ function SingleBookingSheet({
   onCancelled,
 }: {
   booking: BookingRecord;
-  tz?: string;
+  tz: string;
   isBuiltIn?: boolean;
   onSelectRelated: (b: BookingRecord) => void;
   onCancelled?: () => void;
@@ -427,7 +439,7 @@ function SingleBookingSheet({
   return (
     <EditorialSheetContent
       title={booking.serviceName}
-      subtitle={`${formatDateLong(new Date(booking.startTime), tz)} · ${formatTimeShort(new Date(booking.startTime), tz)}–${formatTimeShort(new Date(booking.endTime), tz)}`}
+      subtitle={`${fmtDateLong(booking.startTime, tz)} · ${fmtTime(booking.startTime, tz)}–${fmtTime(booking.endTime, tz)}`}
     >
       <EditorialSheetBody>
         {booking.isSandbox && (
@@ -542,26 +554,26 @@ function SingleBookingSheet({
 // ── Sheet variant: day list (all bookings for a clicked day) ───────
 
 function DayListSheet({
-  date,
+  dateStr,
   bookings,
   tz,
   onSelectBooking,
 }: {
-  date: Date;
+  dateStr: string;
   bookings: BookingRecord[];
-  tz?: string;
+  tz: string;
   onSelectBooking: (b: BookingRecord) => void;
 }) {
   return (
     <EditorialSheetContent
-      title={formatDateLong(date, tz)}
+      title={formatDateShort(dateStr)}
       subtitle={`${bookings.length} booking${bookings.length !== 1 ? 's' : ''} on this day. Tap any row for the full details.`}
     >
       <EditorialSheetBody>
         <ul className="divide-y divide-border/60 border-y border-border/60">
           {bookings.map((b) => {
-            const time = formatTimeShort(new Date(b.startTime), tz);
-            const endTime = formatTimeShort(new Date(b.endTime), tz);
+            const time = fmtTime(b.startTime, tz);
+            const endTime = fmtTime(b.endTime, tz);
             const isAiBooked = b.createdVia === 'AI_BOT';
             return (
               <li key={b.id}>
@@ -628,16 +640,20 @@ function DayListSheet({
 
 function NewBookingSheet({
   prefillDate,
+  tz,
   onCreated,
 }: {
   prefillDate?: string;
+  tz: string;
   onCreated: () => void;
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // prefillDate is a YYYY-MM-DD string (from calendar click) or empty
   const [serviceName, setServiceName] = useState('');
-  const [startTime, setStartTime] = useState(prefillDate ?? '');
+  const [startDate, setStartDate] = useState(prefillDate ?? '');
+  const [startTime, setStartTime] = useState('09:00');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [customerName, setCustomerName] = useState('');
   const [notes, setNotes] = useState('');
@@ -646,7 +662,7 @@ function NewBookingSheet({
     mutationFn: () =>
       bookingApi.createBooking({
         serviceName,
-        startTime: new Date(startTime).toISOString(),
+        startTime: toUTCISO(startDate, startTime, tz),
         durationMinutes,
         ...(customerName.trim() && { customerName: customerName.trim() }),
         ...(notes.trim() && { notes: notes.trim() }),
@@ -658,7 +674,7 @@ function NewBookingSheet({
     },
   });
 
-  const canSubmit = serviceName.trim() !== '' && startTime !== '';
+  const canSubmit = serviceName.trim() !== '' && startDate !== '' && startTime !== '';
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -678,9 +694,18 @@ function NewBookingSheet({
             />
           </EditorialField>
 
-          <EditorialField label="Date & time">
+          <EditorialField label="Date">
             <EditorialInput
-              type="datetime-local"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              required
+            />
+          </EditorialField>
+
+          <EditorialField label="Time">
+            <EditorialInput
+              type="time"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
               required
@@ -771,41 +796,17 @@ function RescheduleForm({
   onConfirm: (iso: string) => void;
   onCancel: () => void;
   isPending: boolean;
-  tz?: string;
+  tz: string;
 }) {
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedTime, setSelectedTime] = useState('');
-  const [calCursor, setCalCursor] = useState(() => startOfMonth(new Date()));
+  const [[calYear, calMonth], setCalCursor] = useState(() => currentMonth(tz));
 
-  const { days: calDays } = useMemo(() => buildMonthGrid(calCursor), [calCursor]);
-  const todayStr = ymd(new Date(), tz);
-  const cursorMonth = ymd(calCursor, tz).slice(0, 7); // "YYYY-MM"
+  const calGrid = useMemo(() => buildMonthGrid(calYear, calMonth), [calYear, calMonth]);
 
-  // Time slots 8am–8pm in 30-min increments
-  const timeSlots = useMemo(() => {
-    const slots: { value: string; label: string }[] = [];
-    for (let h = 8; h <= 20; h++) {
-      for (const m of [0, 30]) {
-        if (h === 20 && m === 30) continue;
-        const hh = String(h).padStart(2, '0');
-        const mm = String(m).padStart(2, '0');
-        const value = `${hh}:${mm}`;
-        const label = new Date(`2000-01-01T${value}`).toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-        });
-        slots.push({ value, label });
-      }
-    }
-    return slots;
-  }, []);
+  const timeSlots = useMemo(() => generateTimeSlots(), []);
 
-  const calMidMonth = new Date(Date.UTC(calCursor.getUTCFullYear(), calCursor.getUTCMonth(), 15));
-  const calMonthLabel = calMidMonth.toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  const calMonthLabel = formatMonth(calYear, calMonth);
 
   return (
     <div className="space-y-6 border border-border p-6">
@@ -830,7 +831,7 @@ function RescheduleForm({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setCalCursor((c) => addMonths(c, -1))}
+              onClick={() => setCalCursor(([y, m]) => addMonthsUtil(y, m, -1))}
               className="p-1 text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -840,7 +841,7 @@ function RescheduleForm({
             </span>
             <button
               type="button"
-              onClick={() => setCalCursor((c) => addMonths(c, 1))}
+              onClick={() => setCalCursor(([y, m]) => addMonthsUtil(y, m, 1))}
               className="p-1 text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -848,35 +849,34 @@ function RescheduleForm({
           </div>
         </div>
         <div className="grid grid-cols-7 text-center text-[10px] uppercase tracking-wider text-muted-foreground/50">
-          {WEEKDAY_LABELS.map((d) => (
+          {WEEKDAY_LABELS_US.map((d) => (
             <span key={d} className="py-1">
               {d}
             </span>
           ))}
         </div>
         <div className="grid grid-cols-7">
-          {calDays.map((day) => {
-            const dayStr = ymd(day, tz);
-            const inMonth = dayStr.slice(0, 7) === cursorMonth;
-            const isPast = dayStr < todayStr;
+          {calGrid.days.map((dayStr) => {
+            const inMonth = monthOf(dayStr) === calGrid.month;
+            const past = isPastUtil(dayStr, tz);
             const isSelected = dayStr === selectedDate;
-            const isToday = dayStr === todayStr;
+            const today = isTodayUtil(dayStr, tz);
             return (
               <button
-                key={day.toISOString()}
+                key={dayStr}
                 type="button"
-                disabled={isPast || !inMonth}
+                disabled={past || !inMonth}
                 onClick={() => setSelectedDate(dayStr)}
                 className={cn(
                   'py-2 text-[12px] tabular-nums transition-colors',
                   !inMonth && 'invisible',
-                  isPast && 'text-muted-foreground/20 cursor-not-allowed',
-                  !isPast && !isSelected && 'text-muted-foreground hover:text-foreground',
+                  past && 'text-muted-foreground/20 cursor-not-allowed',
+                  !past && !isSelected && 'text-muted-foreground hover:text-foreground',
                   isSelected && 'bg-accent/10 text-accent font-medium',
-                  isToday && !isSelected && 'text-accent',
+                  today && !isSelected && 'text-accent',
                 )}
               >
-                {day.getDate()}
+                {parseInt(dayStr.slice(8), 10)}
               </button>
             );
           })}
@@ -916,11 +916,11 @@ function RescheduleForm({
       {selectedDate && selectedTime && (
         <EditorialSubmitButton
           type="button"
-          onClick={() => onConfirm(toSalonIso(selectedDate, selectedTime, tz))}
+          onClick={() => onConfirm(toUTCISO(selectedDate, selectedTime, tz))}
           loading={isPending}
           loadingText="Saving"
         >
-          Move to {formatDateLabel(selectedDate)} at{' '}
+          Move to {formatDateShort(selectedDate)} at{' '}
           {timeSlots.find((s) => s.value === selectedTime)?.label}
         </EditorialSubmitButton>
       )}
@@ -939,119 +939,4 @@ function formatProvider(provider: string): string {
     BUILT_IN: 'Built-in scheduler',
   };
   return map[provider] ?? provider;
-}
-
-// All calendar math uses UTC to avoid local-timezone drift when the
-// browser's timezone differs from the salon's timezone.
-
-function startOfMonth(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
-}
-
-function addMonths(d: Date, n: number): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1));
-}
-
-function ymd(d: Date, tz?: string): string {
-  if (tz) {
-    const parts = Object.fromEntries(
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: tz,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      })
-        .formatToParts(d)
-        .map((p) => [p.type, p.value]),
-    );
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  }
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function buildMonthGrid(cursor: Date) {
-  const first = startOfMonth(cursor);
-  const dow = first.getUTCDay(); // 0=Sun
-  const startOfGrid = new Date(
-    Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate() - dow),
-  );
-  const days: Date[] = [];
-  for (let i = 0; i < 42; i += 1) {
-    days.push(new Date(startOfGrid.getTime() + i * 86_400_000));
-  }
-  const endOfGrid = new Date(days[days.length - 1].getTime() + 86_400_000 - 1);
-  return { startOfGrid, endOfGrid, days };
-}
-
-function formatTimeShort(d: Date, tz?: string): string {
-  return d.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    ...(tz && { timeZone: tz }),
-  });
-}
-
-function formatDateLong(d: Date, tz?: string): string {
-  return d.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    ...(tz && { timeZone: tz }),
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
-/** Format a YYYY-MM-DD string as "Mon, Apr 13" without any Date parsing TZ issues. */
-function formatDateLabel(dateStr: string): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  // Use UTC constructor to avoid any local TZ shift
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
-/**
- * Build an ISO string that represents a date+time in the salon's timezone.
- * We can't use `new Date('2026-04-13T14:00')` because that parses as the
- * browser's local timezone. Instead, we compute the UTC offset for the
- * target timezone and construct the correct UTC instant.
- */
-function toSalonIso(date: string, time: string, tz?: string): string {
-  if (!tz) {
-    // No timezone info — fall back to local (best effort)
-    return new Date(`${date}T${time}`).toISOString();
-  }
-  // Create a reference date at the target date+time to get the TZ offset.
-  // Intl.DateTimeFormat with timeZoneName gives us the offset in the
-  // target timezone, but that's cumbersome to parse. Instead, we use the
-  // difference between the UTC interpretation and the TZ interpretation.
-  // Get the UTC offset for the target timezone at the target date.
-  // Strategy: format the target date in UTC and in the target TZ, then
-  // compare the difference.
-  const refUtc = new Date(`${date}T${time}:00Z`);
-  // Format refUtc in the target TZ → gives us wall-clock in that TZ
-  const wallParts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(refUtc);
-  const get = (type: string) => wallParts.find((p) => p.type === type)?.value ?? '0';
-  const wallStr = `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}Z`;
-  const wallAsUtc = new Date(wallStr);
-  // offset = wall clock - UTC. So actual UTC = target wall clock - offset
-  const offsetMs = wallAsUtc.getTime() - refUtc.getTime();
-  return new Date(refUtc.getTime() - offsetMs).toISOString();
 }

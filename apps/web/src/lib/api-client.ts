@@ -487,11 +487,8 @@ export const bookingApi = {
       body: { newStartTime },
     });
   },
-  listBookings(start: Date, end: Date): Promise<{ bookings: BookingRecord[] }> {
-    const params = new URLSearchParams({
-      start: start.toISOString(),
-      end: end.toISOString(),
-    });
+  listBookings(start: string, end: string): Promise<{ bookings: BookingRecord[] }> {
+    const params = new URLSearchParams({ start, end });
     return apiClient<{ bookings: BookingRecord[] }>(`/booking/bookings?${params.toString()}`);
   },
   getAuthUrl(provider: string): Promise<{ url: string }> {
