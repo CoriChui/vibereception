@@ -44,6 +44,7 @@ type MockPrisma = {
   };
   customer: {
     findFirst: jest.Mock;
+    create: jest.Mock;
   };
   salon: {
     findUnique: jest.Mock;
@@ -80,6 +81,7 @@ function createMockPrisma(): MockPrisma {
     },
     customer: {
       findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'customer-1' }),
     },
     salon: {
       findUnique: jest.fn().mockResolvedValue(null),
