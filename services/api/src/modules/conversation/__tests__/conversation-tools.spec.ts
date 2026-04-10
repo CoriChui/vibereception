@@ -485,10 +485,11 @@ describe('ConversationService tool handlers', () => {
       const result = await service.processInboundMessage(INBOUND_PARAMS);
 
       expect(mockPrisma.booking.findFirst).toHaveBeenCalledTimes(1);
-      expect(mockBookingService.cancelBooking).toHaveBeenCalledWith(SALON_ID, {
-        kind: 'internal',
-        id: BOOKING_ID,
-      });
+      expect(mockBookingService.cancelBooking).toHaveBeenCalledWith(
+        SALON_ID,
+        { kind: 'internal', id: BOOKING_ID },
+        { skipSubscriptionCheck: true },
+      );
 
       const parsed = JSON.parse(result.assistantContent!);
       expect(parsed.success).toBe(true);

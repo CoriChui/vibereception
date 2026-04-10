@@ -288,13 +288,19 @@ export class ConversationService {
 
       if (name === 'check_availability') {
         try {
+          // Resolve service name to serviceId so availability uses the correct
+          // slot duration (e.g. 60 min for Hair dying) instead of the default 30 min.
+          const serviceName = input.service_name as string | undefined;
+          const service = serviceName
+            ? salon.services.find((s) => s.name.toLowerCase() === serviceName.toLowerCase())
+            : undefined;
           const slots = await this.bookingService.listAvailability(
             salonId,
             {
               start: parseToolDate(input.start_time as string),
               end: parseToolDate(input.end_time as string),
             },
-            undefined,
+            service?.id,
             { includeSandbox: isSandbox },
           );
           return JSON.stringify({
@@ -372,10 +378,11 @@ export class ConversationService {
           if (!booking) {
             return JSON.stringify({ error: 'Booking not found' });
           }
-          await this.bookingService.cancelBooking(salonId, {
-            kind: 'internal',
-            id: booking.id,
-          });
+          await this.bookingService.cancelBooking(
+            salonId,
+            { kind: 'internal', id: booking.id },
+            { skipSubscriptionCheck: isSandbox },
+          );
           return JSON.stringify({
             success: true,
             cancelled: serviceName,
@@ -424,6 +431,7 @@ export class ConversationService {
             salonId,
             { kind: 'internal', id: booking.id },
             { newStartTime },
+            { skipSubscriptionCheck: isSandbox },
           );
           return JSON.stringify({
             success: true,
@@ -732,13 +740,19 @@ export class ConversationService {
 
       if (name === 'check_availability') {
         try {
+          // Resolve service name to serviceId so availability uses the correct
+          // slot duration (e.g. 60 min for Hair dying) instead of the default 30 min.
+          const serviceName = input.service_name as string | undefined;
+          const service = serviceName
+            ? salon.services.find((s) => s.name.toLowerCase() === serviceName.toLowerCase())
+            : undefined;
           const slots = await this.bookingService.listAvailability(
             salonId,
             {
               start: parseToolDate(input.start_time as string),
               end: parseToolDate(input.end_time as string),
             },
-            undefined,
+            service?.id,
             { includeSandbox: isSandbox },
           );
           return JSON.stringify({
@@ -813,10 +827,11 @@ export class ConversationService {
           if (!booking) {
             return JSON.stringify({ error: 'Booking not found' });
           }
-          await this.bookingService.cancelBooking(salonId, {
-            kind: 'internal',
-            id: booking.id,
-          });
+          await this.bookingService.cancelBooking(
+            salonId,
+            { kind: 'internal', id: booking.id },
+            { skipSubscriptionCheck: isSandbox },
+          );
           return JSON.stringify({
             success: true,
             cancelled: serviceName,
@@ -865,6 +880,7 @@ export class ConversationService {
             salonId,
             { kind: 'internal', id: booking.id },
             { newStartTime },
+            { skipSubscriptionCheck: isSandbox },
           );
           return JSON.stringify({
             success: true,
