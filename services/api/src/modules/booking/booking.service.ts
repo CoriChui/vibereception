@@ -125,6 +125,207 @@ export class BookingService {
     }
   }
 
+  // ── History (paginated + filterable) ───────────────────────────────
+
+  async getHistory(
+    salonId: string,
+    params: {
+      status?: string[];
+      search?: string;
+      provider?: string;
+      from?: Date;
+      to?: Date;
+      sort?: 'asc' | 'desc';
+      limit?: number;
+      cursor?: string;
+      sandbox?: boolean;
+    },
+  ): Promise<{ bookings: BookingRecord[]; total: number; nextCursor: string | null }> {
+    const limit = params.limit ?? 20;
+    const sort = params.sort ?? 'desc';
+
+    // Build `where` clause
+    const where: Record<string, unknown> = {
+      salonId,
+      deletedAt: null,
+    };
+
+    if (params.status?.length) {
+      where.status = { in: params.status };
+    }
+
+    if (params.search) {
+      where.OR = [
+        { serviceName: { contains: params.search, mode: 'insensitive' } },
+        { customer: { name: { contains: params.search, mode: 'insensitive' } } },
+      ];
+    }
+
+    if (params.provider) {
+      where.provider = params.provider;
+    }
+
+    // Date range filters
+    const startTimeFilter: Record<string, Date> = {};
+    if (params.from) startTimeFilter.gte = params.from;
+    if (params.to) startTimeFilter.lte = params.to;
+    if (Object.keys(startTimeFilter).length > 0) {
+      where.startTime = startTimeFilter;
+    }
+
+    if (!params.sandbox) {
+      where.isSandbox = false;
+    }
+
+    // Cursor-based pagination: use (startTime, id) composite cursor
+    if (params.cursor) {
+      const cursorBooking = await this.prisma.booking.findUnique({
+        where: { id: params.cursor },
+        select: { startTime: true, id: true },
+      });
+      if (cursorBooking) {
+        const op = sort === 'desc' ? 'lt' : 'gt';
+        const oppositeOp = sort === 'desc' ? 'gt' : 'lt';
+        // For stable ordering, use (startTime, id) — bookings with the
+        // same startTime are ordered by id desc.
+        where.OR = [
+          ...(Array.isArray(where.OR) ? (where.OR as Record<string, unknown>[]) : []),
+          { startTime: { [op]: cursorBooking.startTime } },
+          {
+            startTime: { equals: cursorBooking.startTime },
+            id: { [oppositeOp]: cursorBooking.id },
+          },
+        ];
+        // If search OR conditions already exist, we need to combine them
+        // properly with AND. Restructure.
+        if (params.search) {
+          const searchCondition = [
+            { serviceName: { contains: params.search, mode: 'insensitive' } },
+            { customer: { name: { contains: params.search, mode: 'insensitive' } } },
+          ];
+          const cursorCondition = [
+            { startTime: { [op]: cursorBooking.startTime } },
+            {
+              startTime: { equals: cursorBooking.startTime },
+              id: { [oppositeOp]: cursorBooking.id },
+            },
+          ];
+          delete where.OR;
+          where.AND = [{ OR: searchCondition }, { OR: cursorCondition }];
+        }
+      }
+    }
+
+    // Fetch one extra to detect next page
+    const [rows, total] = await Promise.all([
+      this.prisma.booking.findMany({
+        where,
+        include: { customer: true },
+        orderBy: [{ startTime: sort }, { id: 'desc' }],
+        take: limit + 1,
+      }),
+      this.prisma.booking.count({ where }),
+    ]);
+
+    let nextCursor: string | null = null;
+    if (rows.length > limit) {
+      rows.pop();
+      nextCursor = rows[rows.length - 1].id;
+    }
+
+    const bookings: BookingRecord[] = rows.map((b) => ({
+      id: b.id,
+      externalBookingId: b.externalBookingId,
+      serviceName: b.serviceName,
+      durationMinutes: b.durationMinutes,
+      startTime: b.startTime,
+      endTime: b.endTime,
+      status: b.status,
+      customerName: b.customer?.name ?? null,
+      customerPhone: b.customer?.phone ?? null,
+      customerEmail: b.customer?.email ?? null,
+      notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
+    }));
+
+    return { bookings, total, nextCursor };
+  }
+
+  /**
+   * Export all matching bookings as a flat array (no pagination).
+   * Used by the CSV export endpoint.
+   */
+  async getHistoryForExport(
+    salonId: string,
+    params: {
+      status?: string[];
+      search?: string;
+      provider?: string;
+      from?: Date;
+      to?: Date;
+      sort?: 'asc' | 'desc';
+      sandbox?: boolean;
+    },
+  ): Promise<BookingRecord[]> {
+    const sort = params.sort ?? 'desc';
+
+    const where: Record<string, unknown> = {
+      salonId,
+      deletedAt: null,
+    };
+
+    if (params.status?.length) {
+      where.status = { in: params.status };
+    }
+
+    if (params.search) {
+      where.OR = [
+        { serviceName: { contains: params.search, mode: 'insensitive' } },
+        { customer: { name: { contains: params.search, mode: 'insensitive' } } },
+      ];
+    }
+
+    if (params.provider) {
+      where.provider = params.provider;
+    }
+
+    const startTimeFilter: Record<string, Date> = {};
+    if (params.from) startTimeFilter.gte = params.from;
+    if (params.to) startTimeFilter.lte = params.to;
+    if (Object.keys(startTimeFilter).length > 0) {
+      where.startTime = startTimeFilter;
+    }
+
+    if (!params.sandbox) {
+      where.isSandbox = false;
+    }
+
+    const rows = await this.prisma.booking.findMany({
+      where,
+      include: { customer: true },
+      orderBy: [{ startTime: sort }, { id: 'desc' }],
+    });
+
+    return rows.map((b) => ({
+      id: b.id,
+      externalBookingId: b.externalBookingId,
+      serviceName: b.serviceName,
+      durationMinutes: b.durationMinutes,
+      startTime: b.startTime,
+      endTime: b.endTime,
+      status: b.status,
+      customerName: b.customer?.name ?? null,
+      customerPhone: b.customer?.phone ?? null,
+      customerEmail: b.customer?.email ?? null,
+      notes: b.notes,
+      isSandbox: b.isSandbox,
+      provider: b.provider,
+      createdVia: b.createdVia,
+    }));
+  }
+
   // ── Reads ─────────────────────────────────────────────────────────
 
   async listAvailability(

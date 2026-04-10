@@ -211,6 +211,73 @@ export class BookingController {
     return ApiResponseDto.ok({ bookings });
   }
 
+  // ── Paginated booking history with filters ─────────────────────────
+
+  @Get('history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Paginated booking history with filters' })
+  async getHistory(
+    @CurrentUser() user: User,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('provider') provider?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('sort') sort?: 'asc' | 'desc',
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+    @Query('sandbox') sandbox?: string,
+  ) {
+    const salon = await this.getSalonForUser(user.id);
+    const result = await this.bookingService.getHistory(salon.id, {
+      status: status ? status.split(',').filter(Boolean) : undefined,
+      search: search || undefined,
+      provider: provider || undefined,
+      from: from ? new Date(from) : undefined,
+      to: to ? new Date(to) : undefined,
+      sort: sort === 'asc' ? 'asc' : sort === 'desc' ? 'desc' : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      cursor: cursor || undefined,
+      sandbox: sandbox === 'true',
+    });
+    return ApiResponseDto.ok(result);
+  }
+
+  // ── Export booking history as CSV ─────────────────────────────────
+
+  @Get('history/export')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Export booking history as CSV' })
+  async exportHistory(
+    @CurrentUser() user: User,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('provider') provider?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('sort') sort?: 'asc' | 'desc',
+    @Query('sandbox') sandbox?: string,
+    @Res() res?: Response,
+  ) {
+    const salon = await this.getSalonForUser(user.id);
+    const bookings = await this.bookingService.getHistoryForExport(salon.id, {
+      status: status ? status.split(',').filter(Boolean) : undefined,
+      search: search || undefined,
+      provider: provider || undefined,
+      from: from ? new Date(from) : undefined,
+      to: to ? new Date(to) : undefined,
+      sort: sort === 'asc' ? 'asc' : sort === 'desc' ? 'desc' : undefined,
+      sandbox: sandbox === 'true',
+    });
+
+    const csv = buildBookingsCsv(bookings);
+    res!.setHeader('Content-Type', 'text/csv');
+    res!.setHeader('Content-Disposition', 'attachment; filename="bookings.csv"');
+    res!.send(csv);
+  }
+
   // ── List availability (used by AI tool when called via REST) ──────
 
   @Get('availability')
@@ -635,4 +702,46 @@ export class BookingController {
     });
     return ApiResponseDto.ok({ connected: true, provider: 'APPLE_CALENDAR' });
   }
+}
+
+// ── CSV helper ────────────────────────────────────────────────────
+
+function escapeCsv(value: string | null | undefined): string {
+  if (value == null) return '';
+  const str = String(value);
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function buildBookingsCsv(
+  bookings: Array<{
+    serviceName: string;
+    customerName: string | null;
+    startTime: Date;
+    endTime: Date;
+    durationMinutes: number;
+    status: string;
+    provider: string | null;
+    notes: string | null;
+  }>,
+): string {
+  const header = 'Service,Customer,Date,Start Time,End Time,Duration (min),Status,Provider,Notes';
+  const rows = bookings.map((b) => {
+    const start = new Date(b.startTime);
+    const end = new Date(b.endTime);
+    return [
+      escapeCsv(b.serviceName),
+      escapeCsv(b.customerName),
+      start.toISOString().slice(0, 10),
+      start.toISOString().slice(11, 16),
+      end.toISOString().slice(11, 16),
+      String(b.durationMinutes),
+      b.status,
+      escapeCsv(b.provider),
+      escapeCsv(b.notes),
+    ].join(',');
+  });
+  return [header, ...rows].join('\n');
 }
