@@ -1,6 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Loader2, MoreHorizontal, Plus, Sparkles } from 'lucide-react';
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Loader2,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Sparkles,
+} from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -125,7 +136,8 @@ export default function BookingsPage() {
   // grid and aren't actionable. They're still accessible in the day
   // detail sheet.
   const activeBookings = useMemo(
-    () => bookings.filter((b) => (b.status === 'CONFIRMED' || b.status === 'PENDING') && !b.isSandbox),
+    () =>
+      bookings.filter((b) => (b.status === 'CONFIRMED' || b.status === 'PENDING') && !b.isSandbox),
     [bookings],
   );
 
@@ -157,177 +169,173 @@ export default function BookingsPage() {
         <TabsContent value="calendar" className="mt-8 space-y-6">
           <p className="text-[12px] text-muted-foreground">{description}</p>
 
-      {/* Month nav */}
-      <div className="flex items-center justify-between border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-            aria-label="Previous month"
-          >
-            <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-            aria-label="Next month"
-          >
-            <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
-          </button>
-        </div>
-        <p
-          className="font-display text-[24px] font-light italic tracking-tight text-foreground"
-          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-        >
-          {monthLabel}
-        </p>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setCursor(currentMonth(tz))}
-            className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Today
-          </button>
-          {isBuiltIn && (
-            <button
-              type="button"
-              onClick={() => {
-                setNewBookingDate('');
-                setNewBookingOpen(true);
-              }}
-              className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+          {/* Month nav */}
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                aria-label="Next month"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
+            <p
+              className="font-display text-[24px] font-light italic tracking-tight text-foreground"
+              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-              New booking
-            </button>
+              {monthLabel}
+            </p>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setCursor(currentMonth(tz))}
+                className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Today
+              </button>
+              {isBuiltIn && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewBookingDate('');
+                    setNewBookingOpen(true);
+                  }}
+                  className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  New booking
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Calendar grid */}
+          {isLoading && (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+            </div>
           )}
-        </div>
-      </div>
 
-      {/* Calendar grid */}
-      {isLoading && (
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
-        </div>
-      )}
+          {isError && (
+            <div className="flex items-center justify-center py-16 text-sm text-destructive">
+              Failed to load bookings.
+            </div>
+          )}
 
-      {isError && (
-        <div className="flex items-center justify-center py-16 text-sm text-destructive">
-          Failed to load bookings.
-        </div>
-      )}
-
-      {/* Empty-state — replaces the grid entirely when the month has
+          {/* Empty-state — replaces the grid entirely when the month has
           zero bookings. Editorial negative space reads stronger than
           "empty grid with floating text." The month nav above still
           shows which month we're on, so spatial context is preserved
           and the user can paginate with the chevrons. */}
-      {!isLoading && !isError && !hasBookings && (
-        <div className="flex min-h-[360px] flex-col items-center justify-center border border-dashed border-border/60 px-8 py-20 text-center">
-          <p
-            className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
-            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
-          >
-            No bookings this month.
-          </p>
-          <div className="mt-6 h-px w-12 bg-accent/40" />
-          <p className="mt-6 max-w-[340px] text-[12px] leading-relaxed text-muted-foreground/70">
-            New bookings will appear here automatically as customers book through the AI or sync in
-            from your connected calendar.
-          </p>
-        </div>
-      )}
-
-      {!isLoading && !isError && hasBookings && (
-        <div>
-          <div className="grid grid-cols-7 border-b border-border">
-            {WEEKDAY_LABELS_US.map((label) => (
-              <div
-                key={label}
-                className="py-3 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+          {!isLoading && !isError && !hasBookings && (
+            <div className="flex min-h-[360px] flex-col items-center justify-center border border-dashed border-border/60 px-8 py-20 text-center">
+              <p
+                className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
               >
-                {label}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7">
-            {grid.days.map((dayStr) => {
-              const inMonth = monthOf(dayStr) === grid.month;
-              const today = isTodayUtil(dayStr, tz);
-              const list = bookingsByDay.get(dayStr) ?? [];
-              const visibleBookings = list.slice(0, 3);
-              const hiddenCount = list.length - visibleBookings.length;
-              return (
-                <div
-                  key={dayStr}
-                  className={cn(
-                    'min-h-[120px] border-b border-r border-border p-2 transition-colors',
-                    inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
-                    isBuiltIn && inMonth && 'cursor-pointer hover:bg-accent/[0.02]',
-                  )}
-                  onClick={() => {
-                    if (!isBuiltIn || !inMonth) return;
-                    setNewBookingDate(dayStr);
-                    setNewBookingOpen(true);
-                  }}
-                >
-                  <div className="mb-1 flex items-center justify-between">
-                    <span
-                      className={cn(
-                        'text-[11px] tabular-nums',
-                        today
-                          ? 'font-semibold text-accent'
-                          : inMonth
-                            ? 'text-foreground'
-                            : 'text-muted-foreground/40',
-                      )}
-                    >
-                      {parseInt(dayStr.slice(8), 10)}
-                    </span>
-                    {today && (
-                      <span className="h-[6px] w-[6px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    {visibleBookings.map((b) => (
-                      <BookingCell
-                        key={b.id}
-                        booking={b}
-                        tz={tz}
-                        onClick={() => setDetail({ kind: 'single', booking: b })}
-                      />
-                    ))}
-                    {hiddenCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
-                        }}
-                        className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        + {hiddenCount} more
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                No bookings this month.
+              </p>
+              <div className="mt-6 h-px w-12 bg-accent/40" />
+              <p className="mt-6 max-w-[340px] text-[12px] leading-relaxed text-muted-foreground/70">
+                New bookings will appear here automatically as customers book through the AI or sync
+                in from your connected calendar.
+              </p>
+            </div>
+          )}
 
+          {!isLoading && !isError && hasBookings && (
+            <div>
+              <div className="grid grid-cols-7 border-b border-border">
+                {WEEKDAY_LABELS_US.map((label) => (
+                  <div
+                    key={label}
+                    className="py-3 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+                  >
+                    {label}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {grid.days.map((dayStr) => {
+                  const inMonth = monthOf(dayStr) === grid.month;
+                  const today = isTodayUtil(dayStr, tz);
+                  const list = bookingsByDay.get(dayStr) ?? [];
+                  const visibleBookings = list.slice(0, 3);
+                  const hiddenCount = list.length - visibleBookings.length;
+                  return (
+                    <div
+                      key={dayStr}
+                      className={cn(
+                        'min-h-[120px] border-b border-r border-border p-2 transition-colors',
+                        inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
+                        isBuiltIn && inMonth && 'cursor-pointer hover:bg-accent/[0.02]',
+                      )}
+                      onClick={() => {
+                        if (!isBuiltIn || !inMonth) return;
+                        setNewBookingDate(dayStr);
+                        setNewBookingOpen(true);
+                      }}
+                    >
+                      <div className="mb-1 flex items-center justify-between">
+                        <span
+                          className={cn(
+                            'text-[11px] tabular-nums',
+                            today
+                              ? 'font-semibold text-accent'
+                              : inMonth
+                                ? 'text-foreground'
+                                : 'text-muted-foreground/40',
+                          )}
+                        >
+                          {parseInt(dayStr.slice(8), 10)}
+                        </span>
+                        {today && (
+                          <span className="h-[6px] w-[6px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        {visibleBookings.map((b) => (
+                          <BookingCell
+                            key={b.id}
+                            booking={b}
+                            tz={tz}
+                            onClick={() => setDetail({ kind: 'single', booking: b })}
+                          />
+                        ))}
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
+                            }}
+                            className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            + {hiddenCount} more
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </TabsContent>
 
         {/* ── History tab ── */}
         <TabsContent value="history" className="mt-8">
-          <HistoryList
-            tz={tz}
-            onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
-          />
+          <HistoryList tz={tz} onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })} />
         </TabsContent>
       </Tabs>
 
@@ -680,7 +688,10 @@ function NewBookingSheet({
   // Calendar state
   const [[calYear, calMonth], setCalCursor] = useState(() =>
     prefillDate
-      ? [parseInt(prefillDate.slice(0, 4), 10), parseInt(prefillDate.slice(5, 7), 10)] as [number, number]
+      ? ([parseInt(prefillDate.slice(0, 4), 10), parseInt(prefillDate.slice(5, 7), 10)] as [
+          number,
+          number,
+        ])
       : currentMonth(tz),
   );
   const calGrid = useMemo(() => buildMonthGrid(calYear, calMonth), [calYear, calMonth]);
@@ -702,8 +713,7 @@ function NewBookingSheet({
       onCreated();
     },
     onError: (err) => {
-      const msg =
-        err instanceof Error ? err.message : 'Could not create booking';
+      const msg = err instanceof Error ? err.message : 'Could not create booking';
       toast({ message: msg });
     },
   });
@@ -750,7 +760,9 @@ function NewBookingSheet({
             </div>
             <div className="grid grid-cols-7 text-center text-[10px] uppercase tracking-wider text-muted-foreground/50">
               {WEEKDAY_LABELS_US.map((d) => (
-                <span key={d} className="py-1">{d}</span>
+                <span key={d} className="py-1">
+                  {d}
+                </span>
               ))}
             </div>
             <div className="grid grid-cols-7">
@@ -845,7 +857,8 @@ function NewBookingSheet({
                 loading={createMutation.isPending}
                 loadingText="Creating"
               >
-                Book {formatDateShort(selectedDate)} at {timeSlots.find((s) => s.value === selectedTime)?.label}
+                Book {formatDateShort(selectedDate)} at{' '}
+                {timeSlots.find((s) => s.value === selectedTime)?.label}
               </EditorialSubmitButton>
             </div>
           )}
@@ -878,7 +891,36 @@ function DetailRow({
   );
 }
 
-// ── History list ──────────────────────────────────────────────────
+// ── History list (paginated + filterable) ────────────────────────
+
+type DatePreset = '7d' | '30d' | '90d' | 'all';
+
+const STATUS_FILTER_OPTIONS: { label: string; value: BookingStatus }[] = [
+  { label: 'Confirmed', value: 'CONFIRMED' },
+  { label: 'Completed', value: 'COMPLETED' },
+  { label: 'Cancelled', value: 'CANCELLED' },
+  { label: 'No-show', value: 'NO_SHOW' },
+];
+
+const DATE_PRESET_LABELS: Record<DatePreset, string> = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'All',
+};
+
+/** Convert a date preset to ISO from/to strings relative to the salon tz. */
+function datePresetToRange(preset: DatePreset, tz: string): { from?: string; to?: string } {
+  if (preset === 'all') return {};
+  const now = DateTime.now().setZone(tz);
+  const daysMap: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90 };
+  return {
+    from: now.minus({ days: daysMap[preset] }).toISO()!,
+    to: now.plus({ days: 1 }).toISO()!,
+  };
+}
+
+const PAGE_SIZE = 20;
 
 function HistoryList({
   tz,
@@ -887,70 +929,298 @@ function HistoryList({
   tz: string;
   onSelectBooking: (b: BookingRecord) => void;
 }) {
-  // Fetch all bookings from the past year to now
-  const historyRange = useMemo(() => {
-    const now = DateTime.now().setZone(tz);
-    return {
-      start: now.minus({ years: 1 }).toISO()!,
-      end: now.plus({ days: 90 }).toISO()!,
-    };
-  }, [tz]);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['bookings', 'history'],
-    queryFn: () => bookingApi.listBookings(historyRange.start, historyRange.end),
+  // Read filters from URL search params
+  const statusFilter = useMemo<BookingStatus[]>(() => {
+    const raw = searchParams.get('status');
+    return raw ? (raw.split(',') as BookingStatus[]) : [];
+  }, [searchParams]);
+
+  const searchRaw = searchParams.get('q') ?? '';
+  const [searchInput, setSearchInput] = useState(searchRaw);
+  const deferredSearch = useDeferredValue(searchInput);
+
+  const dateRange = (searchParams.get('range') as DatePreset) || 'all';
+  const sort = (searchParams.get('sort') as 'asc' | 'desc') || 'desc';
+  const showSandbox = searchParams.get('sandbox') === '1';
+  const providerFilter = searchParams.get('provider') ?? '';
+
+  // Sync deferred search back to URL (ref avoids re-render loop)
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
+
+  useEffect(() => {
+    const current = searchParamsRef.current.get('q') ?? '';
+    if (deferredSearch !== current) {
+      const next = new URLSearchParams(searchParamsRef.current);
+      if (deferredSearch) {
+        next.set('q', deferredSearch);
+      } else {
+        next.delete('q');
+      }
+      setSearchParamsRef.current(next, { replace: true });
+    }
+  }, [deferredSearch]);
+
+  // Helper to update a single URL param
+  const setParam = useCallback(
+    (key: string, value: string | null) => {
+      const next = new URLSearchParams(searchParams);
+      if (value === null || value === '') {
+        next.delete(key);
+      } else {
+        next.set(key, value);
+      }
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
+  // Accumulate pages
+  const [allBookings, setAllBookings] = useState<BookingRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  // Build query params (not including cursor — first page)
+  const dateRangeValues = useMemo(() => datePresetToRange(dateRange, tz), [dateRange, tz]);
+
+  const queryParams = useMemo(
+    () => ({
+      status: statusFilter.length > 0 ? statusFilter : undefined,
+      search: deferredSearch || undefined,
+      provider: providerFilter || undefined,
+      from: dateRangeValues.from,
+      to: dateRangeValues.to,
+      sort,
+      limit: PAGE_SIZE,
+      sandbox: showSandbox || undefined,
+    }),
+    [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, showSandbox],
+  );
+
+  // First page query — TanStack Query manages loading/error/cache.
+  // On success we sync into local state for cursor-based accumulation.
+  const { isLoading, isError } = useQuery({
+    queryKey: ['booking-history', queryParams],
+    queryFn: async () => {
+      const result = await bookingApi.getHistory(queryParams);
+      // Reset accumulated state for a fresh filter set
+      setAllBookings(result.bookings);
+      setTotal(result.total);
+      setNextCursor(result.nextCursor);
+      return result;
+    },
   });
 
-  // Split into production and sandbox, each sorted by time descending
+  // Load more handler
+  const handleLoadMore = useCallback(async () => {
+    if (!nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const result = await bookingApi.getHistory({ ...queryParams, cursor: nextCursor });
+      setAllBookings((prev) => [...prev, ...result.bookings]);
+      setNextCursor(result.nextCursor);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [nextCursor, isLoadingMore, queryParams]);
+
+  // Status filter toggle
+  const toggleStatus = useCallback(
+    (status: BookingStatus) => {
+      const current = statusFilter;
+      const next = current.includes(status)
+        ? current.filter((s) => s !== status)
+        : [...current, status];
+      setParam('status', next.length > 0 ? next.join(',') : null);
+    },
+    [statusFilter, setParam],
+  );
+
+  // CSV export
+  const [isExporting, setIsExporting] = useState(false);
+  const handleExport = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      await bookingApi.exportHistory({
+        status: statusFilter.length > 0 ? statusFilter : undefined,
+        search: deferredSearch || undefined,
+        provider: providerFilter || undefined,
+        from: dateRangeValues.from,
+        to: dateRangeValues.to,
+        sort,
+        sandbox: showSandbox || undefined,
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  }, [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, showSandbox]);
+
+  // Split sandbox bookings for separate section display
   const { prodBookings, sandboxBookings } = useMemo(() => {
+    if (!showSandbox) return { prodBookings: allBookings, sandboxBookings: [] };
     const prod: BookingRecord[] = [];
     const sandbox: BookingRecord[] = [];
-    for (const b of data?.bookings ?? []) {
+    for (const b of allBookings) {
       (b.isSandbox ? sandbox : prod).push(b);
     }
-    const byTimeDesc = (a: BookingRecord, b: BookingRecord) =>
-      new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
-    prod.sort(byTimeDesc);
-    sandbox.sort(byTimeDesc);
     return { prodBookings: prod, sandboxBookings: sandbox };
-  }, [data?.bookings]);
+  }, [allBookings, showSandbox]);
 
-  const totalCount = prodBookings.length + sandboxBookings.length;
+  const remaining = total - allBookings.length;
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
-      </div>
-    );
-  }
-
-  if (totalCount === 0) {
-    return (
-      <div className="border border-dashed border-border/60 p-10 text-center">
-        <p
-          className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
-          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
-        >
-          No booking history yet.
-        </p>
-      </div>
-    );
-  }
+  // Results count label
+  const countLabel = deferredSearch
+    ? `${total} result${total !== 1 ? 's' : ''} for \u2018${deferredSearch}\u2019`
+    : `${total} booking${total !== 1 ? 's' : ''}`;
 
   return (
-    <div className="space-y-8">
-      {/* Production bookings */}
-      {prodBookings.length > 0 && (
-        <div>
-          <p className="pb-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            {prodBookings.length} booking{prodBookings.length !== 1 ? 's' : ''}
-          </p>
-          <HistoryRows bookings={prodBookings} tz={tz} onSelect={onSelectBooking} />
+    <div className="space-y-6">
+      {/* Search bar */}
+      <div className="group flex items-center gap-2.5 border-b border-border transition-colors focus-within:border-accent">
+        <Search className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+        <input
+          type="text"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="Search by customer or service..."
+          className="w-full border-0 bg-transparent py-3 text-[14px] text-foreground outline-none placeholder:text-muted-foreground/40"
+        />
+      </div>
+
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {/* Status pills */}
+        <div className="flex items-center gap-1 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setParam('status', null)}
+            className={cn(
+              'shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors',
+              statusFilter.length === 0
+                ? 'bg-accent/10 text-accent'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            All
+          </button>
+          {STATUS_FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => toggleStatus(opt.value)}
+              className={cn(
+                'shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors',
+                statusFilter.includes(opt.value)
+                  ? 'bg-accent/10 text-accent'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Spacer */}
+        <div className="hidden flex-1 sm:block" />
+
+        {/* Date range pills */}
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {(Object.keys(DATE_PRESET_LABELS) as DatePreset[]).map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setParam('range', preset === 'all' ? null : preset)}
+              className={cn(
+                'shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors',
+                dateRange === preset
+                  ? 'bg-accent/10 text-accent'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {DATE_PRESET_LABELS[preset]}
+            </button>
+          ))}
+        </div>
+
+        {/* Sort toggle */}
+        <button
+          type="button"
+          onClick={() => setParam('sort', sort === 'desc' ? 'asc' : null)}
+          className="flex shrink-0 items-center gap-1 px-2 py-1.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowUpDown className="h-3 w-3" strokeWidth={1.5} />
+          {sort === 'desc' ? 'Newest' : 'Oldest'}
+        </button>
+
+        {/* Export CSV */}
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={isExporting || total === 0}
+          className="flex shrink-0 items-center gap-1 px-2 py-1.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+        >
+          <Download className="h-3 w-3" strokeWidth={1.5} />
+          {isExporting ? 'Exporting...' : 'Export CSV'}
+        </button>
+      </div>
+
+      {/* Provider filter pills — only show if bookings from multiple providers */}
+      {providerFilter && (
+        <div className="flex items-center gap-1 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setParam('provider', null)}
+            className="shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-accent"
+          >
+            {formatProvider(providerFilter)} &times;
+          </button>
         </div>
       )}
 
-      {/* Sandbox bookings */}
+      {/* Results count */}
+      {!isLoading && (
+        <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+          {countLabel}
+        </p>
+      )}
+
+      {/* Loading state */}
+      {isLoading && allBookings.length === 0 && (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+        </div>
+      )}
+
+      {/* Error state */}
+      {isError && (
+        <div className="flex items-center justify-center py-16 text-sm text-destructive">
+          Failed to load booking history.
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!isLoading && !isError && total === 0 && (
+        <div className="border border-dashed border-border/60 p-10 text-center">
+          <p
+            className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            {deferredSearch ? 'No bookings match your search.' : 'No booking history yet.'}
+          </p>
+        </div>
+      )}
+
+      {/* Booking list */}
+      {prodBookings.length > 0 && (
+        <HistoryRows bookings={prodBookings} tz={tz} onSelect={onSelectBooking} />
+      )}
+
+      {/* Sandbox section */}
       {sandboxBookings.length > 0 && (
         <div>
           <p className="pb-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/50">
@@ -959,6 +1229,43 @@ function HistoryList({
           <HistoryRows bookings={sandboxBookings} tz={tz} onSelect={onSelectBooking} sandbox />
         </div>
       )}
+
+      {/* Load more */}
+      {nextCursor && remaining > 0 && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={isLoadingMore}
+            className="flex items-center gap-2 px-6 py-3 text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+          >
+            {isLoadingMore ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+            ) : null}
+            Load more ({remaining} remaining)
+          </button>
+        </div>
+      )}
+
+      {/* Show sandbox toggle */}
+      <div className="flex items-center gap-3 border-t border-border/40 pt-6">
+        <button
+          type="button"
+          onClick={() => setParam('sandbox', showSandbox ? null : '1')}
+          className={cn(
+            'relative h-5 w-9 rounded-full transition-colors',
+            showSandbox ? 'bg-accent' : 'bg-border',
+          )}
+        >
+          <span
+            className={cn(
+              'absolute top-0.5 h-4 w-4 rounded-full bg-background shadow-sm transition-transform',
+              showSandbox ? 'translate-x-4' : 'translate-x-0.5',
+            )}
+          />
+        </button>
+        <span className="text-[11px] text-muted-foreground">Show playground bookings</span>
+      </div>
     </div>
   );
 }
@@ -979,11 +1286,9 @@ function HistoryRows({
   return (
     <ul className={cn('divide-y', sandbox ? 'divide-border/20' : 'divide-border/40')}>
       {bookings.map((b) => {
-        const meta = [
-          b.provider ? formatProvider(b.provider) : null,
-          b.customerName,
-          b.notes,
-        ].filter(Boolean).join(' · ');
+        const meta = [b.provider ? formatProvider(b.provider) : null, b.customerName, b.notes]
+          .filter(Boolean)
+          .join(' · ');
 
         return (
           <li key={b.id}>
@@ -999,11 +1304,10 @@ function HistoryRows({
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-[14px] text-foreground">{b.serviceName}</p>
                 <p className="text-[12px] tabular-nums text-muted-foreground">
-                  {formatDateShort(dateOfBooking(b.startTime, tz))} · {fmtTime(b.startTime, tz)}–{fmtTime(b.endTime, tz)}
+                  {formatDateShort(dateOfBooking(b.startTime, tz))} · {fmtTime(b.startTime, tz)}–
+                  {fmtTime(b.endTime, tz)}
                 </p>
-                {meta && (
-                  <p className="truncate text-[11px] text-muted-foreground/40">{meta}</p>
-                )}
+                {meta && <p className="truncate text-[11px] text-muted-foreground/40">{meta}</p>}
               </div>
 
               {/* Status — right side */}
@@ -1013,7 +1317,10 @@ function HistoryRows({
                 />
                 {STATUS_LABELS[b.status]}
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/30" strokeWidth={1.5} />
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-muted-foreground/30"
+                strokeWidth={1.5}
+              />
             </button>
           </li>
         );

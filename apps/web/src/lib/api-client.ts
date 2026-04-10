@@ -500,6 +500,63 @@ export const bookingApi = {
       body: { appleId, appSpecificPassword },
     });
   },
+  // History
+  getHistory(params: {
+    status?: string[];
+    search?: string;
+    provider?: string;
+    from?: string;
+    to?: string;
+    sort?: 'asc' | 'desc';
+    limit?: number;
+    cursor?: string;
+    sandbox?: boolean;
+  }): Promise<{ bookings: BookingRecord[]; total: number; nextCursor: string | null }> {
+    const query = new URLSearchParams();
+    if (params.status?.length) query.set('status', params.status.join(','));
+    if (params.search) query.set('search', params.search);
+    if (params.provider) query.set('provider', params.provider);
+    if (params.from) query.set('from', params.from);
+    if (params.to) query.set('to', params.to);
+    if (params.sort) query.set('sort', params.sort);
+    if (params.limit) query.set('limit', String(params.limit));
+    if (params.cursor) query.set('cursor', params.cursor);
+    if (params.sandbox) query.set('sandbox', 'true');
+    return apiClient<{ bookings: BookingRecord[]; total: number; nextCursor: string | null }>(
+      `/booking/history?${query.toString()}`,
+    );
+  },
+
+  async exportHistory(params: {
+    status?: string[];
+    search?: string;
+    provider?: string;
+    from?: string;
+    to?: string;
+    sort?: 'asc' | 'desc';
+    sandbox?: boolean;
+  }): Promise<void> {
+    const query = new URLSearchParams();
+    if (params.status?.length) query.set('status', params.status.join(','));
+    if (params.search) query.set('search', params.search);
+    if (params.provider) query.set('provider', params.provider);
+    if (params.from) query.set('from', params.from);
+    if (params.to) query.set('to', params.to);
+    if (params.sort) query.set('sort', params.sort);
+    if (params.sandbox) query.set('sandbox', 'true');
+    const BASE_URL = import.meta.env.VITE_API_URL || '/api';
+    const res = await fetch(`${BASE_URL}/booking/history/export?${query.toString()}`, {
+      credentials: 'include',
+    });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'bookings.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
   // Smart Import
   smartImportUpload(input: {
     source: 'SMART_IMPORT_CSV' | 'SMART_IMPORT_PASTE';
