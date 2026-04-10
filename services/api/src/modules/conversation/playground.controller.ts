@@ -162,14 +162,35 @@ export class PlaygroundController {
         const lastAssistant = await this.prisma.message.findFirst({
           where: { conversationId: sandboxConv.id, role: 'ASSISTANT' },
           orderBy: { createdAt: 'desc' },
-          select: { createdAt: true },
+          select: { createdAt: true, content: true },
         });
         if (lastAssistant) {
+          // Delete orphaned USER messages after the last assistant reply
           await this.prisma.message.deleteMany({
             where: {
               conversationId: sandboxConv.id,
               createdAt: { gt: lastAssistant.createdAt },
             },
+          });
+
+          // If the last assistant message is empty (e.g. from a handoff
+          // tool_use where Claude returned no text), remove it too so the
+          // conversation ends with a proper user→assistant pair. An empty
+          // trailing assistant message can cause Anthropic API validation
+          // errors on the next turn (orphaned tool_use without tool_result).
+          if (!lastAssistant.content || lastAssistant.content.trim() === '') {
+            await this.prisma.message.deleteMany({
+              where: {
+                conversationId: sandboxConv.id,
+                createdAt: { gte: lastAssistant.createdAt },
+              },
+            });
+          }
+        } else {
+          // No assistant messages at all — delete any orphaned user messages
+          // from crashed previous requests to avoid consecutive user messages.
+          await this.prisma.message.deleteMany({
+            where: { conversationId: sandboxConv.id },
           });
         }
         if (sandboxConv.status === 'HANDOFF') {
