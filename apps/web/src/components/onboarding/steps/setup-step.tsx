@@ -201,9 +201,7 @@ function ServicesSetup({ salonId, onNext }: { salonId: string; onNext: () => voi
       <ServicesCatalog salonId={salonId} />
 
       {showWarning && (
-        <EditorialFormError>
-          Please add at least one service before continuing.
-        </EditorialFormError>
+        <EditorialFormError>Please add at least one service before continuing.</EditorialFormError>
       )}
 
       <div className="flex items-center justify-end border-t border-border pt-8">

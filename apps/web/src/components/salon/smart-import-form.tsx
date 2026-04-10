@@ -22,7 +22,8 @@ import { bookingApi } from '@/lib/api-client';
  * unchanged (it only deals with raw text).
  */
 
-const ACCEPTED_EXTENSIONS = '.csv,.xlsx,.xls,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
+const ACCEPTED_EXTENSIONS =
+  '.csv,.xlsx,.xls,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
 
 interface SmartImportFormProps {
   onSuccess: () => void;

@@ -81,33 +81,6 @@ interface CalendlySchedulingLinkResponse {
   };
 }
 
-interface CalendlyDirectBookingResponse {
-  // The response may come as { resource: { ... } } or { event: { ... } }
-  // depending on the API version. Handle both.
-  resource?: {
-    uri: string;
-    email: string;
-    name: string;
-    scheduled_event?: {
-      uri: string;
-      start_time: string;
-      end_time: string;
-      name: string;
-      status: string;
-    };
-    event?: string; // URI to the event
-    reschedule_url?: string;
-    cancel_url?: string;
-  };
-  event?: {
-    uri: string;
-    start_time: string;
-    end_time: string;
-    name: string;
-    status: string;
-  };
-}
-
 interface CalendlyWebhookSubscriptionResponse {
   resource: {
     uri: string;
@@ -842,7 +815,9 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       const externalBookingId = eventUriStr.split('/scheduled_events/').pop()?.split('/')[0] ?? '';
 
       if (!externalBookingId) {
-        this.logger.warn(`Calendly direct booking: could not extract event ID from response for salon ${salonId}`);
+        this.logger.warn(
+          `Calendly direct booking: could not extract event ID from response for salon ${salonId}`,
+        );
         return null;
       }
 

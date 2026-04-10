@@ -89,10 +89,7 @@ const STATUS_DOT_CLASSES: Record<BookingStatus, string> = {
 
 /** Resolve display status: past confirmed bookings are implicitly "completed". */
 function displayStatus(booking: BookingRecord): BookingStatus {
-  if (
-    booking.status === 'CONFIRMED' &&
-    new Date(booking.endTime) < new Date()
-  ) {
+  if (booking.status === 'CONFIRMED' && new Date(booking.endTime) < new Date()) {
     return 'COMPLETED';
   }
   return booking.status;
@@ -568,7 +565,10 @@ function SingleBookingSheet({
             value={
               <span className="flex items-center gap-2.5">
                 <span
-                  className={cn('h-[7px] w-[7px] rounded-full', STATUS_DOT_CLASSES[displayStatus(booking)])}
+                  className={cn(
+                    'h-[7px] w-[7px] rounded-full',
+                    STATUS_DOT_CLASSES[displayStatus(booking)],
+                  )}
                 />
                 {STATUS_LABELS[displayStatus(booking)]}
               </span>
@@ -1347,7 +1347,10 @@ function HistoryRows({
               {/* Status — right side */}
               <span className="flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                 <span
-                  className={cn('h-[6px] w-[6px] rounded-full', STATUS_DOT_CLASSES[displayStatus(b)])}
+                  className={cn(
+                    'h-[6px] w-[6px] rounded-full',
+                    STATUS_DOT_CLASSES[displayStatus(b)],
+                  )}
                 />
                 {STATUS_LABELS[displayStatus(b)]}
               </span>
