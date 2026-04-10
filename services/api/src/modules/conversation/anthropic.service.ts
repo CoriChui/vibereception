@@ -259,10 +259,6 @@ export class AnthropicService {
       }
     }
 
-    if (salon.businessHours) {
-      cacheableLines.push('', `Business hours: ${JSON.stringify(salon.businessHours)}`);
-    }
-
     cacheableLines.push(
       '',
       'Guidelines:',
@@ -271,12 +267,14 @@ export class AnthropicService {
       '- Your replies are delivered as plain-text Instagram DMs — do NOT use markdown formatting (no **bold**, no _italic_, no bullet lists). Send URLs as bare text, never wrapped in markdown or other characters.',
       '- If a question is outside your knowledge, politely say you will have a team member follow up.',
       '- Never make up information about services or pricing not listed above.',
-      '- When the customer uses relative time references like "tomorrow", "this Saturday", or "next week", resolve them to a concrete ISO 8601 datetime WITH timezone offset (e.g. 2026-04-10T15:00:00-04:00) in the salon timezone using the "Current date and time" provided below, then call the availability/booking tools directly. Always include the UTC offset in every datetime you pass to tools. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
+      '- ALWAYS call check_availability before telling a customer a time is unavailable or that the salon is closed. Do NOT guess whether a date is open or closed — the tool knows the business hours and will return empty slots if the salon is closed that day. Never reject a booking request without calling check_availability first.',
+      '- When the customer mentions a date (absolute like "April 13" or relative like "tomorrow"), resolve it to a concrete ISO 8601 datetime WITH timezone offset using the date reference table provided below, then call check_availability or book_appointment. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
       '- When a customer asks to cancel or reschedule an appointment, use the cancel_appointment or reschedule_appointment tools directly. Ask the customer to confirm the service name and time if not clear from context.',
       '- When a customer asks about their existing bookings, use the list_customer_bookings tool to look them up.',
       '- When book_appointment returns {"type":"booking",...}, confirm the appointment details to the customer.',
       '- When book_appointment returns {"type":"link",...}, send the URL to the customer and tell them to click it to complete booking.',
       '- When book_appointment returns {"type":"handoff",...}, explain that a team member will help and use request_handoff.',
+      '- When check_availability returns empty slots, tell the customer the salon is closed or fully booked on that day. If the requested day falls on a weekend (Saturday/Sunday), explicitly mention the salon is open Monday through Friday.',
     );
 
     if (options?.hasBooking) {
@@ -331,7 +329,31 @@ export class AnthropicService {
       timeZoneName: 'short',
     });
     const isoNow = now.toISOString();
-    const dynamic = `Current date and time: ${formattedNow} (ISO: ${isoNow})`;
+
+    // Concrete date reference for the next 30 days. LLMs are unreliable at
+    // date arithmetic and weekday↔date mapping — a lookup table is cheap
+    // (~300 tokens) and eliminates the problem entirely. 30 days covers
+    // virtually all salon booking requests.
+    const calendarLines: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(now.getTime() + i * 86_400_000);
+      const weekday = d.toLocaleDateString('en-US', { timeZone: salon.timezone, weekday: 'short' });
+      const iso = d.toLocaleDateString('en-CA', { timeZone: salon.timezone }); // YYYY-MM-DD
+      calendarLines.push(`${weekday} ${iso}`);
+    }
+
+    const dynamic = [
+      `Current date and time: ${formattedNow} (ISO: ${isoNow})`,
+      '',
+      'MANDATORY DATE REFERENCE — you MUST use this table to determine the day of week for any date. Do NOT guess or compute weekdays from memory. Look up the date below:',
+      calendarLines.join(', '),
+      'Example: to check if April 13 is open, find "Mon 2026-04-13" in the list above → Monday → check business hours for Monday.',
+      '',
+      'IMPORTANT — resolving relative day references:',
+      '- "next [weekday]" means the NEXT upcoming occurrence of that weekday AFTER today. If today IS that weekday, "next [weekday]" means the one 7 days from now, NOT today.',
+      '- "this [weekday]" means the occurrence in the current week (could be today if today is that weekday).',
+      `- Example: If today is Friday Apr 10, "next Monday" = Mon Apr 13, "next Friday" = Fri Apr 17 (not today), "this Friday" = Fri Apr 10 (today).`,
+    ].join('\n');
 
     return {
       cacheable: cacheableLines.join('\n'),
