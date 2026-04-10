@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Loader2, MoreHorizontal, Plus, Sparkles } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   EditorialSheet,
   EditorialSheetBody,
@@ -46,6 +47,7 @@ import {
   dateOfBooking,
   WEEKDAY_LABELS_US,
 } from '@/lib/date-utils';
+import { DateTime } from 'luxon';
 
 /*
  * Bookings calendar page — basic month view per HANDOFF.md pragmatic
@@ -144,7 +146,16 @@ export default function BookingsPage() {
 
   return (
     <div className="p-10 space-y-10 max-w-5xl">
-      <PageHeader title="Bookings" description={description} />
+      <PageHeader title="Bookings" />
+
+      <Tabs defaultValue="calendar">
+        <TabsList>
+          <TabsTrigger value="calendar">Calendar</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="calendar" className="mt-8 space-y-6">
+          <p className="text-[12px] text-muted-foreground">{description}</p>
 
       {/* Month nav */}
       <div className="flex items-center justify-between border-b border-border pb-4">
@@ -309,7 +320,18 @@ export default function BookingsPage() {
         </div>
       )}
 
-      {/* Detail slide-out — editorial sheet variant */}
+        </TabsContent>
+
+        {/* ── History tab ── */}
+        <TabsContent value="history" className="mt-8">
+          <HistoryList
+            tz={tz}
+            onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Detail slide-out — shared between Calendar and History tabs */}
       <EditorialSheet
         open={detail !== null}
         onOpenChange={(open) => {
@@ -852,6 +874,96 @@ function DetailRow({
       <div className={cn('text-[14px] text-foreground', multiline ? 'whitespace-pre-wrap' : '')}>
         {value}
       </div>
+    </div>
+  );
+}
+
+// ── History list ──────────────────────────────────────────────────
+
+function HistoryList({
+  tz,
+  onSelectBooking,
+}: {
+  tz: string;
+  onSelectBooking: (b: BookingRecord) => void;
+}) {
+  // Fetch all bookings from the past year to now
+  const historyRange = useMemo(() => {
+    const now = DateTime.now().setZone(tz);
+    return {
+      start: now.minus({ years: 1 }).toISO()!,
+      end: now.plus({ days: 90 }).toISO()!,
+    };
+  }, [tz]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['bookings', 'history'],
+    queryFn: () => bookingApi.listBookings(historyRange.start, historyRange.end),
+  });
+
+  // All non-sandbox bookings, sorted newest first
+  const allBookings = useMemo(() => {
+    const list = (data?.bookings ?? []).filter((b) => !b.isSandbox);
+    return list.sort(
+      (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
+    );
+  }, [data?.bookings]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+      </div>
+    );
+  }
+
+  if (allBookings.length === 0) {
+    return (
+      <div className="border border-dashed border-border/60 p-10 text-center">
+        <p
+          className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          No booking history yet.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      <p className="pb-4 text-[12px] text-muted-foreground">
+        {allBookings.length} booking{allBookings.length !== 1 ? 's' : ''}
+      </p>
+      <ul className="divide-y divide-border/60">
+        {allBookings.map((b) => (
+          <li key={b.id}>
+            <button
+              type="button"
+              onClick={() => onSelectBooking(b)}
+              className="flex w-full items-center gap-4 py-4 text-left transition-colors hover:bg-accent/[0.03]"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-medium text-foreground">{b.serviceName}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {fmtDateLong(b.startTime, tz)} · {fmtTime(b.startTime, tz)}–
+                  {fmtTime(b.endTime, tz)}
+                </p>
+                {b.customerName && (
+                  <p className="text-[11px] text-muted-foreground/70">{b.customerName}</p>
+                )}
+              </div>
+              <span className="flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                <span
+                  className={cn('h-[6px] w-[6px] rounded-full', STATUS_DOT_CLASSES[b.status])}
+                />
+                {STATUS_LABELS[b.status]}
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" strokeWidth={1.5} />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
