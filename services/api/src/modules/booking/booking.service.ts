@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -470,6 +471,40 @@ export class BookingService {
         ErrorCodes.BOOKING.RESCHEDULE_FAILED,
         'reschedule',
       );
+    }
+
+    // Cross-provider conflict detection for the new time slot
+    if (ref.kind === 'internal') {
+      const booking = await this.prisma.booking.findFirst({
+        where: { id: ref.id, salonId, deletedAt: null },
+        select: { id: true, durationMinutes: true, isSandbox: true },
+      });
+      if (booking) {
+        const duration = params.newDurationMinutes ?? booking.durationMinutes;
+        const endTime = new Date(params.newStartTime.getTime() + duration * 60_000);
+        const conflict = await this.prisma.booking.findFirst({
+          where: {
+            salonId,
+            deletedAt: null,
+            status: { in: ['PENDING', 'CONFIRMED'] },
+            id: { not: booking.id },
+            isSandbox: booking.isSandbox,
+            startTime: { lt: endTime },
+            endTime: { gt: params.newStartTime },
+          },
+          select: { serviceName: true, startTime: true },
+        });
+        if (conflict) {
+          throw new ConflictException({
+            errors: [
+              {
+                code: ErrorCodes.BOOKING.DOUBLE_BOOKING,
+                message: `Conflicts with ${conflict.serviceName} at ${conflict.startTime.toISOString()}`,
+              },
+            ],
+          });
+        }
+      }
     }
 
     const adapter = await this.getAdapterForBooking(salonId, ref);

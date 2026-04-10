@@ -478,8 +478,10 @@ function SingleBookingSheet({
   // All active bookings can be cancelled (backend validates per-provider).
   const isOwnedLocally = !booking.provider || booking.provider === 'BUILT_IN';
   const canCancel = isActive;
-  // Built-in bookings reschedule inline; Calendly bookings reschedule via external URL.
-  const canReschedule = isActive && isOwnedLocally;
+  // Reschedule: all direct-tier providers support it (Built-in, Google, Square, Apple).
+  // Calendly uses an external reschedule URL instead.
+  const rescheduleProviders = new Set(['BUILT_IN', 'GOOGLE_CALENDAR', 'SQUARE', 'APPLE_CALENDAR']);
+  const canReschedule = isActive && (!booking.provider || rescheduleProviders.has(booking.provider));
   // Status changes (completed / no-show) work for all providers — backend
   // handles per-provider API calls (e.g. Calendly no-show).
   const hasCalendlyRescheduleUrl =
