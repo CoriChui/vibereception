@@ -24,6 +24,7 @@ import { EmailService } from '../email/email.service.js';
 import { InstagramService } from '../instagram/instagram.service.js';
 import { LeadService } from '../lead/lead.service.js';
 import { AnthropicService, BOOKING_TOOLS, HANDOFF_TOOLS } from './anthropic.service.js';
+import { DateTime } from 'luxon';
 
 const conversationWithMessagesInclude = {
   messages: {
@@ -260,25 +261,11 @@ export class ConversationService {
     };
 
     const parseToolDate = (raw: string): Date => {
-      // If the string has an offset (Z, +HH:MM, -HH:MM), parse directly
       if (/[Zz]$/.test(raw) || /[+-]\d{2}:\d{2}$/.test(raw)) {
         return new Date(raw);
       }
-      // No offset — compute the offset from the salon's timezone for this date
-      const naive = new Date(raw + 'Z'); // treat as UTC temporarily
-      const fmt = new Intl.DateTimeFormat('en-US', {
-        timeZone: salon.timezone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      });
-      const parts = Object.fromEntries(fmt.formatToParts(naive).map((p) => [p.type, p.value]));
-      const localH = parseInt(parts.hour === '24' ? '0' : parts.hour, 10);
-      const localM = parseInt(parts.minute, 10);
-      const naiveH = naive.getUTCHours();
-      const naiveM = naive.getUTCMinutes();
-      const offsetMs = (localH * 60 + localM - (naiveH * 60 + naiveM)) * 60_000;
-      return new Date(naive.getTime() - offsetMs);
+      // Naive datetime — interpret in salon timezone
+      return DateTime.fromISO(raw, { zone: salon.timezone }).toJSDate();
     };
 
     // 11. Build tool call handler — dispatches through BookingService
@@ -716,20 +703,11 @@ export class ConversationService {
 
     // Parse AI tool dates defensively (same as non-streaming handler)
     const parseToolDate = (raw: string): Date => {
-      if (/[Zz]$/.test(raw) || /[+-]\d{2}:\d{2}$/.test(raw)) return new Date(raw);
-      const naive = new Date(raw + 'Z');
-      const fmt = new Intl.DateTimeFormat('en-US', {
-        timeZone: salon.timezone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      });
-      const parts = Object.fromEntries(fmt.formatToParts(naive).map((p) => [p.type, p.value]));
-      const localH = parseInt(parts.hour === '24' ? '0' : parts.hour, 10);
-      const localM = parseInt(parts.minute, 10);
-      const offsetMs =
-        (localH * 60 + localM - (naive.getUTCHours() * 60 + naive.getUTCMinutes())) * 60_000;
-      return new Date(naive.getTime() - offsetMs);
+      if (/[Zz]$/.test(raw) || /[+-]\d{2}:\d{2}$/.test(raw)) {
+        return new Date(raw);
+      }
+      // Naive datetime — interpret in salon timezone
+      return DateTime.fromISO(raw, { zone: salon.timezone }).toJSDate();
     };
 
     // 11. Build tool call handler — dispatches through BookingService
