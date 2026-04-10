@@ -14,8 +14,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "stripe:seed": "ts-node prisma/seed-stripe.ts",
-    "test": "jest",
-    "test:cov": "jest --coverage",
+    "test": "TZ=UTC jest",
+    "test:cov": "TZ=UTC jest --coverage",
     "migrate:encrypt-tokens": "ts-node prisma/migrate-encrypt-tokens.ts"
   },
   "prisma": {
