@@ -68,11 +68,11 @@ const STATUS_LABELS: Record<BookingStatus, string> = {
 // the BookingProviderPanel and InstagramConnection cards. Confirmed gets
 // the accent halo; terminal/negative statuses use a quieter treatment.
 const STATUS_DOT_CLASSES: Record<BookingStatus, string> = {
-  PENDING: 'border border-muted-foreground/40',
+  PENDING: 'border border-accent/60',
   CONFIRMED: 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
   CANCELLED: 'bg-destructive/60',
-  COMPLETED: 'bg-muted-foreground/50',
-  NO_SHOW: 'bg-destructive/40',
+  COMPLETED: 'bg-emerald-500/70',
+  NO_SHOW: 'bg-amber-500/70',
 };
 
 const CREATED_VIA_LABELS: Record<BookingCreatedVia, string> = {
@@ -901,13 +901,21 @@ function HistoryList({
     queryFn: () => bookingApi.listBookings(historyRange.start, historyRange.end),
   });
 
-  // All non-sandbox bookings, sorted newest first
-  const allBookings = useMemo(() => {
-    const list = (data?.bookings ?? []).filter((b) => !b.isSandbox);
-    return list.sort(
-      (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
-    );
+  // Split into production and sandbox, each sorted by time descending
+  const { prodBookings, sandboxBookings } = useMemo(() => {
+    const prod: BookingRecord[] = [];
+    const sandbox: BookingRecord[] = [];
+    for (const b of data?.bookings ?? []) {
+      (b.isSandbox ? sandbox : prod).push(b);
+    }
+    const byTimeDesc = (a: BookingRecord, b: BookingRecord) =>
+      new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
+    prod.sort(byTimeDesc);
+    sandbox.sort(byTimeDesc);
+    return { prodBookings: prod, sandboxBookings: sandbox };
   }, [data?.bookings]);
+
+  const totalCount = prodBookings.length + sandboxBookings.length;
 
   if (isLoading) {
     return (
@@ -917,7 +925,7 @@ function HistoryList({
     );
   }
 
-  if (allBookings.length === 0) {
+  if (totalCount === 0) {
     return (
       <div className="border border-dashed border-border/60 p-10 text-center">
         <p
@@ -931,40 +939,86 @@ function HistoryList({
   }
 
   return (
-    <div className="space-y-1">
-      <p className="pb-4 text-[12px] text-muted-foreground">
-        {allBookings.length} booking{allBookings.length !== 1 ? 's' : ''}
-      </p>
-      <ul className="divide-y divide-border/60">
-        {allBookings.map((b) => (
+    <div className="space-y-8">
+      {/* Production bookings */}
+      {prodBookings.length > 0 && (
+        <div>
+          <p className="pb-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            {prodBookings.length} booking{prodBookings.length !== 1 ? 's' : ''}
+          </p>
+          <HistoryRows bookings={prodBookings} tz={tz} onSelect={onSelectBooking} />
+        </div>
+      )}
+
+      {/* Sandbox bookings */}
+      {sandboxBookings.length > 0 && (
+        <div>
+          <p className="pb-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/50">
+            Playground ({sandboxBookings.length})
+          </p>
+          <HistoryRows bookings={sandboxBookings} tz={tz} onSelect={onSelectBooking} sandbox />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── History rows ──────────────────────────────────────────────────
+
+function HistoryRows({
+  bookings,
+  tz,
+  onSelect,
+  sandbox,
+}: {
+  bookings: BookingRecord[];
+  tz: string;
+  onSelect: (b: BookingRecord) => void;
+  sandbox?: boolean;
+}) {
+  return (
+    <ul className={cn('divide-y', sandbox ? 'divide-border/20' : 'divide-border/40')}>
+      {bookings.map((b) => {
+        const meta = [
+          b.provider ? formatProvider(b.provider) : null,
+          b.customerName,
+          b.notes,
+        ].filter(Boolean).join(' · ');
+
+        return (
           <li key={b.id}>
             <button
               type="button"
-              onClick={() => onSelectBooking(b)}
-              className="flex w-full items-center gap-4 py-4 text-left transition-colors hover:bg-accent/[0.03]"
+              onClick={() => onSelect(b)}
+              className={cn(
+                'flex w-full items-center gap-6 rounded-sm px-4 py-5 text-left transition-colors hover:bg-accent/[0.04]',
+                sandbox && 'opacity-60',
+              )}
             >
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-medium text-foreground">{b.serviceName}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {fmtDateLong(b.startTime, tz)} · {fmtTime(b.startTime, tz)}–
-                  {fmtTime(b.endTime, tz)}
+              {/* Content */}
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-[14px] text-foreground">{b.serviceName}</p>
+                <p className="text-[12px] tabular-nums text-muted-foreground">
+                  {formatDateShort(dateOfBooking(b.startTime, tz))} · {fmtTime(b.startTime, tz)}–{fmtTime(b.endTime, tz)}
                 </p>
-                {b.customerName && (
-                  <p className="text-[11px] text-muted-foreground/70">{b.customerName}</p>
+                {meta && (
+                  <p className="truncate text-[11px] text-muted-foreground/40">{meta}</p>
                 )}
               </div>
+
+              {/* Status — right side */}
               <span className="flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                 <span
                   className={cn('h-[6px] w-[6px] rounded-full', STATUS_DOT_CLASSES[b.status])}
                 />
                 {STATUS_LABELS[b.status]}
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" strokeWidth={1.5} />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/30" strokeWidth={1.5} />
             </button>
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }
 
