@@ -146,15 +146,10 @@ export default function BookingsPage() {
   // (cancelled, completed, no-show) are historical — they clutter the
   // grid and aren't actionable. They're still accessible in the day
   // detail sheet.
-  const activeBookings = useMemo(
-    () => {
-      const active = ['CONFIRMED', 'PENDING'];
-      return bookings.filter(
-        (b) => active.includes(displayStatus(b)) && !b.isSandbox,
-      );
-    },
-    [bookings],
-  );
+  const activeBookings = useMemo(() => {
+    const active = ['CONFIRMED', 'PENDING'];
+    return bookings.filter((b) => active.includes(displayStatus(b)) && !b.isSandbox);
+  }, [bookings]);
 
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
@@ -476,12 +471,12 @@ function SingleBookingSheet({
   // read-only even if the salon later switched to Built-in.
   const isActive = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
   // All active bookings can be cancelled (backend validates per-provider).
-  const isOwnedLocally = !booking.provider || booking.provider === 'BUILT_IN';
   const canCancel = isActive;
   // Reschedule: all direct-tier providers support it (Built-in, Google, Square, Apple).
   // Calendly uses an external reschedule URL instead.
   const rescheduleProviders = new Set(['BUILT_IN', 'GOOGLE_CALENDAR', 'SQUARE', 'APPLE_CALENDAR']);
-  const canReschedule = isActive && (!booking.provider || rescheduleProviders.has(booking.provider));
+  const canReschedule =
+    isActive && (!booking.provider || rescheduleProviders.has(booking.provider));
   // Status changes (completed / no-show) work for all providers — backend
   // handles per-provider API calls (e.g. Calendly no-show).
   const hasCalendlyRescheduleUrl =
