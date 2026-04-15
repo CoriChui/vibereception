@@ -14,7 +14,8 @@
 
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Loader2, X } from 'lucide-react';
+import * as SelectPrimitive from '@radix-ui/react-select';
+import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // ─── Roman numeral helper (for editorial marginalia) ───────────────────────
@@ -494,6 +495,343 @@ const EditorialCancelButton = React.forwardRef<
 ));
 EditorialCancelButton.displayName = 'EditorialCancelButton';
 
+// ─── Editorial toggle — hairline square + champagne nucleus ───────────────
+//
+// Two-state toggle shown as a 14×14 square outline. When checked, a small
+// 6×6 accent nucleus fills the center. Uppercase tracked label.
+
+interface EditorialToggleProps {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+function EditorialToggle({ checked, onChange, label, disabled, className }: EditorialToggleProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-pressed={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        'group inline-flex items-center gap-2.5 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'relative flex h-[14px] w-[14px] items-center justify-center border transition-colors',
+          checked ? 'border-accent' : 'border-border group-hover:border-muted-foreground/60',
+        )}
+      >
+        <span
+          className={cn(
+            'h-[6px] w-[6px] bg-accent transition-opacity',
+            checked ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      </span>
+      <span
+        className={cn(
+          'text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
+          checked ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
+        )}
+      >
+        {label}
+      </span>
+    </button>
+  );
+}
+
+// ─── Editorial checkbox — sibling primitive to EditorialToggle ─────────────
+//
+// Click target is the whole row; shows a 14×14 hairline square with an
+// accent nucleus when checked. Meant for multi-select lists (assign
+// services, pick items to import, etc.).
+
+interface EditorialCheckboxProps {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label?: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+  'aria-label'?: string;
+}
+
+const EditorialCheckbox = React.forwardRef<HTMLButtonElement, EditorialCheckboxProps>(
+  ({ checked, onChange, label, disabled, className, 'aria-label': ariaLabel, ...props }, ref) => (
+    <button
+      ref={ref}
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        'group inline-flex items-center gap-3 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'relative flex h-[14px] w-[14px] shrink-0 items-center justify-center border transition-colors',
+          checked ? 'border-accent' : 'border-border group-hover:border-muted-foreground/60',
+        )}
+      >
+        <span
+          className={cn(
+            'h-[6px] w-[6px] bg-accent transition-opacity',
+            checked ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      </span>
+      {label && <span className="text-[13px] tracking-[0.005em] text-foreground">{label}</span>}
+    </button>
+  ),
+);
+EditorialCheckbox.displayName = 'EditorialCheckbox';
+
+// ─── Editorial radio list — stacked row tiles with accent left-edge bar ───
+//
+// Full-row click target. Selected row gets a 2px accent bar on the left
+// edge, Fraunces italic title, and a soft accent wash. Non-selected rows
+// show muted sans title with the blurb beneath.
+
+interface EditorialRadioListOption<T extends string> {
+  value: T;
+  title: string;
+  blurb?: string;
+}
+
+interface EditorialRadioListProps<T extends string> {
+  name: string;
+  value: T;
+  options: ReadonlyArray<EditorialRadioListOption<T>>;
+  onChange: (next: T) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+function EditorialRadioList<T extends string>({
+  name,
+  value,
+  options,
+  onChange,
+  disabled,
+  className,
+}: EditorialRadioListProps<T>) {
+  return (
+    <div role="radiogroup" aria-label={name} className={cn('border border-border', className)}>
+      {options.map((opt, idx) => {
+        const selected = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              'relative block w-full cursor-pointer py-5 pl-7 pr-6 text-left transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+              idx > 0 && 'border-t border-border',
+              selected ? 'bg-accent/[0.05]' : 'hover:bg-accent/[0.02]',
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'absolute left-0 top-0 h-full w-[2px] transition-all',
+                selected ? 'bg-accent' : 'bg-transparent',
+              )}
+            />
+            <span className="flex flex-col gap-1.5">
+              {selected ? (
+                <span
+                  className="font-display text-[18px] font-light italic leading-tight text-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+                >
+                  {opt.title}
+                </span>
+              ) : (
+                <span className="text-[13px] font-medium tracking-[0.005em] text-muted-foreground/90">
+                  {opt.title}
+                </span>
+              )}
+              {opt.blurb && (
+                <span className="text-[12px] leading-relaxed text-muted-foreground/70">
+                  {opt.blurb}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Editorial radio tiles — compact grid of selectable tiles ─────────────
+//
+// Use for picking from a short row of short-label options (e.g. history
+// windows: "30 days / 90 days / 1 year / All time"). Renders as a
+// hairline-gapped grid with an accent wash on the selected tile.
+
+interface EditorialRadioTilesOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface EditorialRadioTilesProps<T extends string> {
+  name: string;
+  value: T;
+  options: ReadonlyArray<EditorialRadioTilesOption<T>>;
+  onChange: (next: T) => void;
+  disabled?: boolean;
+  className?: string;
+  /** Tailwind classes controlling the grid layout (default 2/4-column). */
+  gridClassName?: string;
+}
+
+function EditorialRadioTiles<T extends string>({
+  name,
+  value,
+  options,
+  onChange,
+  disabled,
+  className,
+  gridClassName = 'grid grid-cols-2 gap-px bg-border md:grid-cols-4',
+}: EditorialRadioTilesProps<T>) {
+  return (
+    <div role="radiogroup" aria-label={name} className={cn(gridClassName, className)}>
+      {options.map((opt) => {
+        const selected = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              'cursor-pointer p-4 text-center transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+              selected
+                ? 'bg-accent/[0.08] text-foreground'
+                : 'bg-background text-muted-foreground hover:bg-accent/[0.04]',
+            )}
+          >
+            <span className="text-[13px] font-medium">{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Editorial select — Radix Select restyled to the editorial language ────
+//
+// Replaces native <select> in forms. Trigger looks like an EditorialInput
+// (hairline underline, body-sized text). Dropdown panel renders as a
+// hairline-bordered popover with accent left-edge on the selected item.
+
+interface EditorialSelectOption {
+  value: string;
+  label: string;
+  sublabel?: string;
+  disabled?: boolean;
+}
+
+interface EditorialSelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: ReadonlyArray<EditorialSelectOption>;
+  placeholder?: string;
+  id?: string;
+  disabled?: boolean;
+  className?: string;
+  /** Accessible name when there is no visible label. */
+  'aria-label'?: string;
+  /** Id of an external element labelling the control. */
+  'aria-labelledby'?: string;
+}
+
+function EditorialSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  id,
+  disabled,
+  className,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+}: EditorialSelectProps) {
+  return (
+    <SelectPrimitive.Root value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectPrimitive.Trigger
+        id={id}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        className={cn(
+          'group flex w-full items-center justify-between gap-3 border-b border-border bg-transparent py-3 text-left text-[16px] font-normal text-foreground transition-colors focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 data-[state=open]:border-accent data-[placeholder]:text-muted-foreground/40',
+          className,
+        )}
+      >
+        <SelectPrimitive.Value placeholder={placeholder} />
+        <SelectPrimitive.Icon asChild>
+          <ChevronDown
+            className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+            strokeWidth={1.25}
+          />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          sideOffset={6}
+          className="relative z-50 max-h-[--radix-select-content-available-height] min-w-[var(--radix-select-trigger-width)] overflow-hidden border border-border bg-background shadow-[0_10px_40px_-12px_rgba(0,0,0,0.45)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+        >
+          <SelectPrimitive.Viewport className="max-h-[320px] overflow-y-auto py-1">
+            {options.map((opt) => (
+              <SelectPrimitive.Item
+                key={opt.value}
+                value={opt.value}
+                disabled={opt.disabled}
+                className="group/item relative flex w-full cursor-pointer select-none items-center gap-3 py-3 pl-6 pr-8 text-[13px] tracking-[0.005em] text-muted-foreground outline-none transition-colors data-[highlighted]:bg-accent/[0.06] data-[state=checked]:bg-accent/[0.05] data-[state=checked]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+              >
+                <span
+                  aria-hidden
+                  className="absolute left-0 top-0 h-full w-[2px] bg-transparent transition-colors group-data-[state=checked]/item:bg-accent"
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
+                  {opt.sublabel && (
+                    <span className="mt-0.5 text-[11px] italic text-muted-foreground/70">
+                      {opt.sublabel}
+                    </span>
+                  )}
+                </span>
+                <SelectPrimitive.ItemIndicator>
+                  <Check className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} />
+                </SelectPrimitive.ItemIndicator>
+              </SelectPrimitive.Item>
+            ))}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
+  );
+}
+
 // ─── Form-level error banner — rendered inside the footer, pushes actions right ─
 
 const EditorialFormError = ({ children }: { children: React.ReactNode }) => (
@@ -520,4 +858,9 @@ export {
   EditorialSubmitButton,
   EditorialCancelButton,
   EditorialFormError,
+  EditorialToggle,
+  EditorialCheckbox,
+  EditorialRadioList,
+  EditorialRadioTiles,
+  EditorialSelect,
 };

@@ -24,6 +24,7 @@ import {
   EditorialSubmitButton,
   EditorialField,
   EditorialInput,
+  EditorialSelect,
   EditorialTextarea,
 } from '@/components/ui/editorial-sheet';
 import { useToast } from '@/components/ui/editorial-toast';
@@ -905,19 +906,19 @@ function NewBookingSheet({
 
           {activeStaff.length > 0 && (
             <EditorialField label="Staff" optional>
-              <select
+              <EditorialSelect
                 value={staffMemberId}
-                onChange={(e) => setStaffMemberId(e.target.value)}
-                className="w-full border-b border-border bg-transparent py-2 text-[14px] text-foreground outline-none transition-colors focus:border-accent"
-              >
-                <option value="">Unassigned</option>
-                {qualifiedStaff.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                    {s.role ? ` — ${s.role}` : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={setStaffMemberId}
+                placeholder="Unassigned"
+                options={[
+                  { value: '', label: 'Unassigned' },
+                  ...qualifiedStaff.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                    sublabel: s.role ?? undefined,
+                  })),
+                ]}
+              />
             </EditorialField>
           )}
 

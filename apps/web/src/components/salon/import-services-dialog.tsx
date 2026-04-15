@@ -8,6 +8,7 @@ import {
   EditorialSheetBody,
   EditorialSheetFooter,
   EditorialSheetSpacer,
+  EditorialCheckbox,
   EditorialInput,
   EditorialSubmitButton,
   EditorialCancelButton,
@@ -219,11 +220,9 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                         !row.included && 'opacity-40',
                       )}
                     >
-                      <input
-                        type="checkbox"
+                      <EditorialCheckbox
                         checked={row.included}
-                        onChange={(e) => updateRow(row.externalId, { included: e.target.checked })}
-                        className="h-4 w-4 shrink-0 accent-accent"
+                        onChange={(next) => updateRow(row.externalId, { included: next })}
                         aria-label={`Include ${row.name}`}
                       />
 

@@ -13,6 +13,8 @@ import {
   EditorialSubmitButton,
   EditorialCancelButton,
   EditorialFormError,
+  EditorialToggle,
+  EditorialRadioList,
 } from '@/components/ui/editorial-sheet';
 import { useToast } from '@/components/ui/editorial-toast';
 import {
@@ -164,115 +166,6 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
           Add your first team member
         </EditorialSubmitButton>
       </div>
-    </div>
-  );
-}
-
-// ── Editorial toggle ─────────────────────────────────────────────
-
-function EditorialToggle({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      aria-pressed={checked}
-      className="group inline-flex items-center gap-2.5 focus:outline-none"
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'relative flex h-[14px] w-[14px] items-center justify-center border transition-colors',
-          checked ? 'border-accent' : 'border-border group-hover:border-muted-foreground/60',
-        )}
-      >
-        <span
-          className={cn(
-            'h-[6px] w-[6px] bg-accent transition-opacity',
-            checked ? 'opacity-100' : 'opacity-0',
-          )}
-        />
-      </span>
-      <span
-        className={cn(
-          'text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
-          checked ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
-        )}
-      >
-        {label}
-      </span>
-    </button>
-  );
-}
-
-// ── Editorial radio list ─────────────────────────────────────────
-
-function EditorialRadioList<T extends string>({
-  name,
-  value,
-  options,
-  onChange,
-}: {
-  name: string;
-  value: T;
-  options: Array<{ value: T; title: string; blurb: string }>;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div className="border border-border">
-      {options.map((opt, idx) => {
-        const selected = value === opt.value;
-        return (
-          <label
-            key={opt.value}
-            className={cn(
-              'relative block cursor-pointer py-5 pl-7 pr-6 transition-colors',
-              idx > 0 && 'border-t border-border',
-              selected ? 'bg-accent/[0.05]' : 'hover:bg-accent/[0.02]',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={opt.value}
-              checked={selected}
-              onChange={() => onChange(opt.value)}
-              className="sr-only"
-            />
-            <span
-              aria-hidden
-              className={cn(
-                'absolute left-0 top-0 h-full w-[2px] transition-all',
-                selected ? 'bg-accent' : 'bg-transparent',
-              )}
-            />
-            <span className="flex flex-col gap-1.5">
-              {selected ? (
-                <span
-                  className="font-display text-[18px] font-light italic leading-tight text-foreground"
-                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
-                >
-                  {opt.title}
-                </span>
-              ) : (
-                <span className="text-[13px] font-medium tracking-[0.005em] text-muted-foreground/90">
-                  {opt.title}
-                </span>
-              )}
-              <span className="text-[12px] leading-relaxed text-muted-foreground/70">
-                {opt.blurb}
-              </span>
-            </span>
-          </label>
-        );
-      })}
     </div>
   );
 }
@@ -524,20 +417,19 @@ function StaffFormSheet({
                   {activeServices.map((svc, idx) => {
                     const assigned = assignedIds.has(svc.id);
                     return (
-                      <label
+                      <button
                         key={svc.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={assigned}
+                        aria-label={`Assign ${svc.name}`}
+                        onClick={() => toggleService(svc.id)}
                         className={cn(
-                          'flex cursor-pointer items-center justify-between gap-4 py-3.5 pl-5 pr-4 transition-colors',
+                          'flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 pl-5 pr-4 text-left transition-colors focus:outline-none',
                           idx > 0 && 'border-t border-border',
                           assigned ? 'bg-accent/[0.06]' : 'hover:bg-accent/[0.03]',
                         )}
                       >
-                        <input
-                          type="checkbox"
-                          checked={assigned}
-                          onChange={() => toggleService(svc.id)}
-                          className="sr-only"
-                        />
                         <span
                           className={cn(
                             'text-[13px] tracking-[0.005em] transition-colors',
@@ -555,7 +447,7 @@ function StaffFormSheet({
                         >
                           {assigned ? '— assigned' : 'assign'}
                         </span>
-                      </label>
+                      </button>
                     );
                   })}
                 </div>
