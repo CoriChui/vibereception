@@ -180,31 +180,30 @@ function EditorialToggle({
   label: string;
 }) {
   return (
-    <label className="group flex cursor-pointer items-center gap-3 text-[12px] uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="sr-only"
-      />
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      aria-pressed={checked}
+      className="group inline-flex items-baseline gap-2 focus:outline-none"
+    >
+      <span
+        className={cn(
+          'text-[10px] font-medium uppercase tracking-[0.28em] transition-colors',
+          checked
+            ? 'text-foreground'
+            : 'text-muted-foreground/70 group-hover:text-muted-foreground',
+        )}
+      >
+        {label}
+      </span>
       <span
         aria-hidden
         className={cn(
-          'relative h-[18px] w-[32px] border transition-colors',
-          checked ? 'border-accent bg-accent/[0.18]' : 'border-border bg-transparent',
+          'h-px transition-all',
+          checked ? 'w-8 bg-accent' : 'w-3 bg-muted-foreground/30 group-hover:w-6',
         )}
-      >
-        <span
-          className={cn(
-            'absolute top-1/2 block h-[6px] w-[6px] -translate-y-1/2 rounded-full transition-all',
-            checked
-              ? 'left-[21px] bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.2)]'
-              : 'left-[5px] bg-muted-foreground/60',
-          )}
-        />
-      </span>
-      <span className="text-[10px] font-medium tracking-[0.25em]">{label}</span>
-    </label>
+      />
+    </button>
   );
 }
 
