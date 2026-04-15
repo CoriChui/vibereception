@@ -1,0 +1,669 @@
+/*
+ * Customer detail page — /dashboard/customers/:id
+ *
+ * Editorial treatment throughout: Fraunces display title, tracked uppercase
+ * kicker, champagne hairline accents, hairline dividers between sections.
+ * The page is mobile-first — stats collapse from a 4-up grid to a vertical
+ * stack on narrow viewports.
+ *
+ * Data: one API call (`customerApi.getById`) returns the customer row plus
+ * bookings, conversations, and pre-rolled stats so we never need a second
+ * round trip to render the initial view. The notes/tags editor PATCHes
+ * the same resource and optimistically invalidates the detail query.
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Loader2, X } from 'lucide-react';
+
+import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/dashboard/stat-card';
+import {
+  EditorialField,
+  EditorialTextarea,
+  EditorialInput,
+  EditorialSubmitButton,
+  EditorialCancelButton,
+} from '@/components/ui/editorial-sheet';
+import { customerApi } from '@/lib/api-client';
+import type {
+  CustomerBookingSummary,
+  CustomerConversationSummary,
+  CustomerDetail,
+  CustomerStats,
+} from '@receptionist/shared';
+import { cn } from '@/lib/utils';
+
+// ── Segmentation derived from stats ─────────────────────────────────────
+//
+// Rules locked in by the product audit:
+//   NEW      — first seen < 14 days
+//   REGULAR  — bookingCount >= 3 AND last visit <= 60 days
+//   VIP      — bookingCount >= 10 OR lifetimeValueCents >= 50_000
+//   DORMANT  — last visit > 60 days AND bookingCount >= 2
+//   (none)   — anything else, no tag rendered
+//
+// Multiple tags can apply (a VIP can also be REGULAR). We surface them in
+// priority order so VIP always leads.
+
+type Segment = 'VIP' | 'REGULAR' | 'NEW' | 'DORMANT';
+
+function deriveSegments(stats: CustomerStats): Segment[] {
+  const now = Date.now();
+  const firstSeen = new Date(stats.firstSeenAt).getTime();
+  const lastSeen = new Date(stats.lastSeenAt).getTime();
+  const daysSinceFirst = (now - firstSeen) / (1000 * 60 * 60 * 24);
+  const daysSinceLast = (now - lastSeen) / (1000 * 60 * 60 * 24);
+  const segments: Segment[] = [];
+
+  if (stats.lifetimeBookingCount >= 10 || stats.lifetimeValueCents >= 50_000) {
+    segments.push('VIP');
+  }
+  if (stats.lifetimeBookingCount >= 3 && daysSinceLast <= 60) {
+    segments.push('REGULAR');
+  }
+  if (daysSinceFirst < 14) {
+    segments.push('NEW');
+  }
+  if (daysSinceLast > 60 && stats.lifetimeBookingCount >= 2) {
+    segments.push('DORMANT');
+  }
+  return segments;
+}
+
+// ── Small formatters ────────────────────────────────────────────────────
+
+function formatRelative(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (days < 0) {
+    const abs = Math.abs(days);
+    if (abs < 1) return 'today';
+    if (abs === 1) return 'tomorrow';
+    if (abs < 7) return `in ${abs}d`;
+    if (abs < 30) return `in ${Math.floor(abs / 7)}w`;
+    return `in ${Math.floor(abs / 30)}mo`;
+  }
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days}d ago`;
+  if (days < 30) return `${Math.floor(days / 7)}w ago`;
+  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
+  return `${Math.floor(days / 365)}y ago`;
+}
+
+function formatMoney(cents: number): string {
+  if (!Number.isFinite(cents) || cents === 0) return '$0';
+  // Whole dollars only when cents round to zero — keeps the editorial
+  // rhythm tight and avoids "$840.00" noise in the big stat tile.
+  const dollars = cents / 100;
+  if (dollars >= 100 && cents % 100 === 0) {
+    return `$${dollars.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+  }
+  return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatMonth(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+// ── Staff initial chip (inline — not exported from bookings.tsx) ────────
+//
+// Same deterministic colour mapping as the calendar grid so a stylist's
+// chip reads identically across pages.
+
+const STAFF_CHIP_TINTS = [
+  'bg-accent/25 text-foreground',
+  'bg-[hsl(200_60%_60%/0.22)] text-foreground',
+  'bg-[hsl(340_50%_65%/0.22)] text-foreground',
+  'bg-[hsl(160_45%_55%/0.22)] text-foreground',
+  'bg-[hsl(40_80%_60%/0.25)] text-foreground',
+  'bg-[hsl(270_45%_65%/0.22)] text-foreground',
+];
+
+function hashStaffId(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function staffInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function StaffInitialChip({
+  staffName,
+  staffId,
+}: {
+  staffName: string | null;
+  staffId: string | null;
+}) {
+  if (!staffName) {
+    return (
+      <span
+        aria-label="Unassigned"
+        title="Unassigned"
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border text-[8px] text-muted-foreground/60"
+      >
+        —
+      </span>
+    );
+  }
+  const tint = STAFF_CHIP_TINTS[hashStaffId(staffId ?? staffName) % STAFF_CHIP_TINTS.length];
+  return (
+    <span
+      aria-label={staffName}
+      title={staffName}
+      className={cn(
+        'flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 text-[8px] font-medium tabular-nums tracking-wider',
+        tint,
+      )}
+    >
+      {staffInitials(staffName)}
+    </span>
+  );
+}
+
+// ── Status pill (terminal bookings) ─────────────────────────────────────
+
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+  NO_SHOW: 'No-show',
+};
+
+function StatusPill({ status }: { status: string }) {
+  const tone =
+    status === 'CANCELLED' || status === 'NO_SHOW'
+      ? 'text-destructive/80'
+      : status === 'COMPLETED'
+        ? 'text-muted-foreground'
+        : 'text-foreground';
+  return (
+    <span className={cn('text-[10px] font-medium uppercase tracking-[0.22em]', tone)}>
+      {STATUS_LABEL[status] ?? status}
+    </span>
+  );
+}
+
+// ── Segment kicker ──────────────────────────────────────────────────────
+
+function SegmentKicker({ segments }: { segments: Segment[] }) {
+  if (segments.length === 0) {
+    return (
+      <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/70">
+        Customer
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-3 text-[10px] font-medium uppercase tracking-[0.25em] text-accent">
+      {segments.map((seg, i) => (
+        <span key={seg} className="flex items-center gap-3">
+          {i > 0 && <span aria-hidden="true" className="h-px w-3 bg-accent/40" />}
+          {seg}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// ── Page ────────────────────────────────────────────────────────────────
+
+export default function CustomerDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+
+  const {
+    data: detail,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['customer', id],
+    queryFn: () => customerApi.getById(id!),
+    enabled: !!id,
+  });
+
+  if (!id) return null;
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+      </div>
+    );
+  }
+
+  if (isError || !detail) {
+    return (
+      <div className="max-w-4xl space-y-8 p-10">
+        <BackToCustomers />
+        <p className="text-sm text-destructive">
+          {error instanceof Error ? error.message : 'Failed to load customer.'}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <CustomerDetailView
+      detail={detail}
+      onInvalidate={() => {
+        void queryClient.invalidateQueries({ queryKey: ['customer', id] });
+        void queryClient.invalidateQueries({ queryKey: ['customers'] });
+      }}
+    />
+  );
+}
+
+// ── View ────────────────────────────────────────────────────────────────
+
+function CustomerDetailView({
+  detail,
+  onInvalidate,
+}: {
+  detail: CustomerDetail;
+  onInvalidate: () => void;
+}) {
+  const { customer, bookings, conversations, stats } = detail;
+  const displayName = customer.name?.trim() || customer.phone || customer.email || 'Anonymous';
+  const segments = useMemo(() => deriveSegments(stats), [stats]);
+
+  const contactBits: string[] = [];
+  if (customer.phone) contactBits.push(customer.phone);
+  if (customer.email) contactBits.push(customer.email);
+  if (customer.instagramId) contactBits.push(`@${customer.instagramId}`);
+
+  // Split bookings into upcoming vs past. "Upcoming" = PENDING or CONFIRMED
+  // with startTime in the future. Everything else goes to the past list.
+  const now = Date.now();
+  const upcoming = bookings.filter(
+    (b) =>
+      new Date(b.startTime).getTime() > now && (b.status === 'PENDING' || b.status === 'CONFIRMED'),
+  );
+  const past = bookings.filter((b) => !upcoming.includes(b));
+
+  return (
+    <div className="space-y-12 p-6 md:p-10 max-w-4xl">
+      <BackToCustomers />
+
+      {/* ── Header ──────────────────────────────────────────── */}
+      <div className="space-y-4">
+        <SegmentKicker segments={segments} />
+        <PageHeader title={displayName} />
+        {contactBits.length > 0 && (
+          <p
+            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            {contactBits.join(' · ')}
+          </p>
+        )}
+        {customer.isSandbox && (
+          <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
+            <span aria-hidden="true" className="block h-[6px] w-[6px] rounded-full bg-accent/40" />
+            Sandbox customer
+          </span>
+        )}
+      </div>
+
+      {/* ── Stats row ───────────────────────────────────────── */}
+      <section>
+        <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Bookings"
+            value={stats.lifetimeBookingCount}
+            description={
+              stats.upcomingCount > 0
+                ? `${stats.upcomingCount} upcoming`
+                : 'Lifetime across all sources'
+            }
+          />
+          <StatCard
+            label="Lifetime value"
+            value={formatMoney(stats.lifetimeValueCents)}
+            description="Booked and realised revenue"
+          />
+          <StatCard
+            label="First seen"
+            value={formatMonth(stats.firstSeenAt)}
+            description={formatRelative(stats.firstSeenAt)}
+          />
+          <StatCard
+            label="Last visit"
+            value={formatRelative(stats.lastSeenAt)}
+            description={formatMonth(stats.lastSeenAt)}
+          />
+        </div>
+      </section>
+
+      {/* ── Upcoming bookings ──────────────────────────────── */}
+      <SectionDivider title="Upcoming" count={upcoming.length} />
+      {upcoming.length === 0 ? (
+        <EmptyHint>No upcoming appointments.</EmptyHint>
+      ) : (
+        <div className="divide-y divide-border">
+          {upcoming.map((b) => (
+            <BookingRow key={b.id} booking={b} />
+          ))}
+        </div>
+      )}
+
+      {/* ── Past bookings ──────────────────────────────────── */}
+      <SectionDivider title="History" count={past.length} />
+      {past.length === 0 ? (
+        <EmptyHint>No past appointments.</EmptyHint>
+      ) : (
+        <div className="divide-y divide-border">
+          {past.map((b) => (
+            <BookingRow key={b.id} booking={b} />
+          ))}
+        </div>
+      )}
+
+      {/* ── Conversations ──────────────────────────────────── */}
+      <SectionDivider title="Conversations" count={conversations.length} />
+      {conversations.length === 0 ? (
+        <EmptyHint>No conversations linked to this customer.</EmptyHint>
+      ) : (
+        <div className="divide-y divide-border">
+          {conversations.map((c) => (
+            <ConversationRow key={c.id} conversation={c} />
+          ))}
+        </div>
+      )}
+
+      {/* ── Notes + tags ───────────────────────────────────── */}
+      <SectionDivider title="Notes & tags" />
+      <NotesEditor customer={customer} onSaved={onInvalidate} />
+    </div>
+  );
+}
+
+// ── Section divider ─────────────────────────────────────────────────────
+
+function SectionDivider({ title, count }: { title: string; count?: number }) {
+  return (
+    <div className="flex items-baseline gap-4 pt-2">
+      <h2
+        className="font-display text-[22px] font-light italic leading-tight text-foreground"
+        style={{ fontVariationSettings: "'opsz' 72, 'SOFT' 100, 'wght' 320" }}
+      >
+        {title}
+      </h2>
+      <div className="h-px flex-1 bg-border" />
+      {typeof count === 'number' && (
+        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+          {count}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function EmptyHint({ children }: { children: React.ReactNode }) {
+  return (
+    <p
+      className="font-display text-[13px] font-light italic leading-snug text-muted-foreground"
+      style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+    >
+      {children}
+    </p>
+  );
+}
+
+function BackToCustomers() {
+  return (
+    <Link
+      to="/dashboard/customers"
+      className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <ArrowLeft className="h-3 w-3" strokeWidth={1.5} />
+      Customers
+    </Link>
+  );
+}
+
+// ── Booking row ─────────────────────────────────────────────────────────
+
+function BookingRow({ booking }: { booking: CustomerBookingSummary }) {
+  // Deep-link to the bookings calendar with the row pre-selected. The
+  // calendar page handles `?id=<bookingId>` by opening SingleBookingSheet.
+  const href = `/dashboard/bookings?id=${booking.id}`;
+  return (
+    <Link
+      to={href}
+      className="group relative flex items-center justify-between gap-6 py-5 pl-4 transition-colors hover:pl-5"
+    >
+      {/* Accent left-edge bar on hover */}
+      <span
+        aria-hidden="true"
+        className="absolute left-0 top-1/2 block h-0 w-px -translate-y-1/2 bg-accent transition-all group-hover:h-8"
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-3">
+          <p
+            className={cn(
+              'truncate text-[14px] font-medium',
+              booking.isSandbox ? 'italic text-muted-foreground' : 'text-foreground',
+            )}
+          >
+            {booking.serviceName}
+          </p>
+          <StaffInitialChip staffName={booking.staffMemberName} staffId={booking.staffMemberId} />
+        </div>
+        <p className="text-[12px] text-muted-foreground">
+          {formatDateTime(booking.startTime)} · {booking.durationMinutes} min
+          {booking.priceCents != null && booking.priceCents > 0
+            ? ` · ${formatMoney(booking.priceCents)}`
+            : ''}
+        </p>
+      </div>
+      <StatusPill status={booking.status} />
+    </Link>
+  );
+}
+
+// ── Conversation row ────────────────────────────────────────────────────
+
+function ConversationRow({ conversation }: { conversation: CustomerConversationSummary }) {
+  return (
+    <Link
+      to={`/dashboard/conversations/${conversation.id}`}
+      className="group relative flex items-center justify-between gap-6 py-5 pl-4 transition-colors hover:pl-5"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute left-0 top-1/2 block h-0 w-px -translate-y-1/2 bg-accent transition-all group-hover:h-8"
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+            {conversation.channel}
+          </span>
+          <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground/60">
+            ·
+          </span>
+          <span
+            className={cn(
+              'text-[10px] font-medium uppercase tracking-[0.22em]',
+              conversation.status === 'HANDOFF'
+                ? 'text-destructive/80'
+                : conversation.status === 'CLOSED'
+                  ? 'text-muted-foreground'
+                  : 'text-foreground',
+            )}
+          >
+            {conversation.status}
+          </span>
+          {conversation.isSandbox && (
+            <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
+              Sandbox
+            </span>
+          )}
+        </div>
+        {conversation.lastMessageSnippet && (
+          <p className="truncate text-[13px] text-foreground">{conversation.lastMessageSnippet}</p>
+        )}
+      </div>
+      <span className="shrink-0 text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+        {formatRelative(conversation.lastContactAt)}
+      </span>
+    </Link>
+  );
+}
+
+// ── Notes + tags editor ─────────────────────────────────────────────────
+
+function readAttr<T>(attrs: Record<string, unknown> | null, key: string, fallback: T): T {
+  if (!attrs) return fallback;
+  const value = attrs[key];
+  return value === undefined ? fallback : (value as T);
+}
+
+function NotesEditor({
+  customer,
+  onSaved,
+}: {
+  customer: CustomerDetail['customer'];
+  onSaved: () => void;
+}) {
+  const { initialNotes, initialTags } = useMemo(
+    () => ({
+      initialNotes: readAttr<string | null>(customer.attributes, 'notes', null) ?? '',
+      initialTags: readAttr<string[]>(customer.attributes, 'tags', []),
+    }),
+    [customer.attributes],
+  );
+
+  const [notes, setNotes] = useState<string>(initialNotes);
+  const [tags, setTags] = useState<string[]>(initialTags);
+  const [draftTag, setDraftTag] = useState<string>('');
+  const [savedFlash, setSavedFlash] = useState<boolean>(false);
+
+  // Re-seed when the parent customer changes (e.g. after a successful
+  // PATCH triggers a refetch). Otherwise the editor keeps showing the
+  // optimistic value it last wrote.
+  useEffect(() => {
+    setNotes(initialNotes);
+    setTags(initialTags);
+  }, [initialNotes, initialTags]);
+
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: () =>
+      customerApi.update(customer.id, {
+        notes: notes.trim() ? notes.trim() : null,
+        tags,
+      }),
+    onSuccess: () => {
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 1800);
+      onSaved();
+    },
+  });
+
+  const dirty = notes !== initialNotes || JSON.stringify(tags) !== JSON.stringify(initialTags);
+
+  function addTag() {
+    const normalized = draftTag.trim().toLowerCase();
+    if (!normalized) return;
+    if (tags.includes(normalized)) {
+      setDraftTag('');
+      return;
+    }
+    if (tags.length >= 20) return;
+    setTags([...tags, normalized]);
+    setDraftTag('');
+  }
+
+  function removeTag(tag: string) {
+    setTags(tags.filter((t) => t !== tag));
+  }
+
+  return (
+    <div className="space-y-8">
+      <EditorialField label="Private notes" htmlFor="customer-notes">
+        <EditorialTextarea
+          id="customer-notes"
+          rows={4}
+          placeholder="Allergies, preferences, anything worth remembering."
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </EditorialField>
+
+      <EditorialField label="Tags" htmlFor="customer-tag-input">
+        <div className="space-y-4">
+          {tags.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-2 border border-border px-3 py-1 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground"
+                >
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(tag)}
+                    aria-label={`Remove tag ${tag}`}
+                    className="text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <X className="h-3 w-3" strokeWidth={1.5} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="flex items-end gap-4">
+            <EditorialInput
+              id="customer-tag-input"
+              placeholder="Add a tag"
+              value={draftTag}
+              onChange={(e) => setDraftTag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addTag();
+                }
+              }}
+              maxLength={32}
+            />
+            <EditorialCancelButton type="button" onClick={addTag}>
+              Add
+            </EditorialCancelButton>
+          </div>
+        </div>
+      </EditorialField>
+
+      <div className="flex items-center gap-6 pt-2">
+        <EditorialSubmitButton type="button" onClick={() => save()} disabled={!dirty || isPending}>
+          {isPending ? 'Saving…' : 'Save'}
+        </EditorialSubmitButton>
+        {savedFlash && (
+          <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent">
+            Saved
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

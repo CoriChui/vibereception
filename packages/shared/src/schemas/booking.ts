@@ -120,6 +120,69 @@ export const CustomerSchema = z.object({
 });
 export type Customer = z.infer<typeof CustomerSchema>;
 
+// ── Customer detail — the /api/customers/:id payload ──────────────────
+//
+// Shape returned by CustomersController.get: the full customer row plus
+// a denormalized list of their bookings, any conversations they've had
+// across Instagram / future channels, and a rolled-up stats object used
+// by the dashboard segmentation logic (NEW / REGULAR / VIP / DORMANT).
+
+export const CustomerBookingSummarySchema = z.object({
+  id: z.string().uuid(),
+  serviceName: z.string(),
+  durationMinutes: z.number().int().positive(),
+  startTime: z.string(),
+  endTime: z.string(),
+  status: BookingStatusSchema,
+  provider: BookingProviderSchema.nullable(),
+  createdVia: BookingCreatedViaSchema,
+  staffMemberId: z.string().uuid().nullable(),
+  staffMemberName: z.string().nullable(),
+  priceCents: z.number().int().nonnegative().nullable(),
+  isSandbox: z.boolean(),
+});
+export type CustomerBookingSummary = z.infer<typeof CustomerBookingSummarySchema>;
+
+export const CustomerConversationSummarySchema = z.object({
+  id: z.string().uuid(),
+  channel: z.string(),
+  status: z.string(),
+  assignedTo: z.string(),
+  lastContactAt: z.string(),
+  messageCount: z.number().int().nonnegative(),
+  lastMessageSnippet: z.string().nullable(),
+  isSandbox: z.boolean(),
+});
+export type CustomerConversationSummary = z.infer<typeof CustomerConversationSummarySchema>;
+
+export const CustomerStatsSchema = z.object({
+  lifetimeBookingCount: z.number().int().nonnegative(),
+  lifetimeValueCents: z.number().int().nonnegative(),
+  firstSeenAt: z.string(),
+  lastSeenAt: z.string(),
+  upcomingCount: z.number().int().nonnegative(),
+  cancelledCount: z.number().int().nonnegative(),
+  noShowCount: z.number().int().nonnegative(),
+});
+export type CustomerStats = z.infer<typeof CustomerStatsSchema>;
+
+export const CustomerDetailSchema = z.object({
+  customer: CustomerSchema,
+  bookings: z.array(CustomerBookingSummarySchema),
+  conversations: z.array(CustomerConversationSummarySchema),
+  stats: CustomerStatsSchema,
+});
+export type CustomerDetail = z.infer<typeof CustomerDetailSchema>;
+
+export const UpdateCustomerRequestSchema = z.object({
+  // Dashboard-edited subset of Customer.attributes. Both fields optional;
+  // absence = don't touch. Server merges into the existing JSON blob so
+  // other attribute keys (dedupe breadcrumbs) survive.
+  notes: z.string().nullable().optional(),
+  tags: z.array(z.string().min(1).max(32)).max(20).optional(),
+});
+export type UpdateCustomerRequest = z.infer<typeof UpdateCustomerRequestSchema>;
+
 // ── Import job — background job for historical imports ────────────────
 
 export const ImportJobSourceSchema = z.enum([

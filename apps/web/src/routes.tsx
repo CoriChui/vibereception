@@ -16,6 +16,7 @@ const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
 const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
 const LeadsPage = lazy(() => import('@/pages/dashboard/leads'));
 const CustomersPage = lazy(() => import('@/pages/dashboard/customers'));
+const CustomerDetailPage = lazy(() => import('@/pages/dashboard/customer-detail'));
 const BookingsPage = lazy(() => import('@/pages/dashboard/bookings'));
 const StaffPage = lazy(() => import('@/pages/dashboard/staff'));
 const SettingsPage = lazy(() => import('@/pages/dashboard/settings'));
@@ -184,6 +185,14 @@ export function AppRoutes() {
             element={
               <Suspense>
                 <CustomersPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="customers/:id"
+            element={
+              <Suspense>
+                <CustomerDetailPage />
               </Suspense>
             }
           />
