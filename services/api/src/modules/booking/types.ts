@@ -82,6 +82,14 @@ export type CreateBookingParams = {
    * Used by the Playground feature.
    */
   isSandbox?: boolean;
+  /**
+   * Lead dedup key — when both fields are present, BookingService
+   * auto-advances the matching Lead row to BOOKED on successful booking
+   * (or link). Omit for manual dashboard bookings that weren't produced
+   * by a conversation.
+   */
+  externalUserId?: string;
+  channel?: 'INSTAGRAM';
 };
 
 export type BookingLinkParams = {

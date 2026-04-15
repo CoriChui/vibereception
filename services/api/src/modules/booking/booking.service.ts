@@ -9,6 +9,7 @@ import {
 import type { BookingProvider as BookingProviderEnum } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LeadService } from '../lead/lead.service.js';
 import { StaffService } from '../staff/staff.service.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 import type {
@@ -45,6 +46,7 @@ export class BookingService {
     private readonly prisma: PrismaService,
     private readonly registry: BookingProviderRegistry,
     private readonly staff: StaffService,
+    private readonly leadService: LeadService,
   ) {}
 
   // ── Active provider resolution ────────────────────────────────────
@@ -448,7 +450,31 @@ export class BookingService {
         reason: `${adapter.displayName} doesn't support booking creation`,
       };
     }
-    return adapter.createBookingOrLink(salonId, staffParams);
+    const result = await adapter.createBookingOrLink(salonId, staffParams);
+
+    // Lead auto-advance: on a successful booking or self-serve link
+    // issuance, flip the matching Lead row to BOOKED. This closes the
+    // funnel that previously only reached ENGAGED through the conversation
+    // hook. Skipped silently when the call didn't originate from a DM
+    // channel (manual dashboard / AI without externalUserId).
+    if (
+      (result.type === 'booking' || result.type === 'link') &&
+      staffParams.externalUserId &&
+      staffParams.channel
+    ) {
+      try {
+        await this.leadService.markBookedByDedupKey(
+          salonId,
+          staffParams.externalUserId,
+          staffParams.channel,
+        );
+      } catch (err) {
+        // Never break the booking flow because the lead hook tripped.
+        this.logger.error('Failed to auto-advance lead to BOOKED', err);
+      }
+    }
+
+    return result;
   }
 
   /**

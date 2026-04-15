@@ -7,6 +7,7 @@ import { BookingService } from '../booking.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BookingProviderRegistry } from '../providers/booking-provider.registry';
 import { StaffService } from '../../staff/staff.service';
+import { LeadService } from '../../lead/lead.service';
 import type { BookingProvider } from '../providers/booking-provider.interface';
 import type {
   BookingCapabilities,
@@ -323,6 +324,7 @@ describe('BookingService (integration)', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: BookingProviderRegistry, useValue: registry },
         StaffService,
+        LeadService,
       ],
     }).compile();
 

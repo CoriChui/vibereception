@@ -973,4 +973,45 @@ describe('AI conversation — comprehensive coverage', () => {
       expect(rows[0].staffMemberId).toBeNull();
     });
   });
+
+  // ══════════════════════════════════════════════════════════════════
+  // LEAD FUNNEL (auto-advance to BOOKED)
+  // ══════════════════════════════════════════════════════════════════
+
+  describe('LEAD FUNNEL', () => {
+    it('advances lead to BOOKED after a successful AI booking', async () => {
+      const { salonId } = await createSalon({ policy: 'LEAVE_UNASSIGNED' });
+      await createService(salonId);
+      const externalUserId = `ig-${testId()}`;
+
+      mockAnthropicCreate.mockResolvedValueOnce(
+        toolUse('book_appointment', {
+          service_name: 'Haircut',
+          duration_minutes: 30,
+          start_time: '2026-05-28T10:00:00Z',
+        }),
+      );
+      mockAnthropicCreate.mockResolvedValueOnce(text('Booked.'));
+
+      await conversationService.processInboundMessage({
+        salonId,
+        externalUserId,
+        channel: ConversationChannel.INSTAGRAM,
+        content: 'book a haircut',
+        isSandbox: true,
+      });
+
+      const lead = await prisma.lead.findUnique({
+        where: {
+          salonId_externalUserId_channel: {
+            salonId,
+            externalUserId,
+            channel: 'INSTAGRAM',
+          },
+        },
+      });
+      expect(lead).not.toBeNull();
+      expect(lead!.status).toBe('BOOKED');
+    });
+  });
 });

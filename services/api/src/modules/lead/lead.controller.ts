@@ -10,9 +10,9 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ErrorCodes, LeadStatus } from '@receptionist/shared';
+import { ErrorCodes, LeadLostReason, LeadStatus } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
@@ -41,6 +41,15 @@ class ListLeadsQueryDto {
 class UpdateLeadStatusDto {
   @IsEnum(LeadStatus)
   status!: LeadStatus;
+
+  @IsOptional()
+  @IsEnum(LeadLostReason)
+  lostReason?: LeadLostReason | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  notes?: string | null;
 }
 
 @ApiTags('leads')
@@ -97,7 +106,7 @@ export class LeadController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update lead status' })
+  @ApiOperation({ summary: 'Update lead status (optionally with lost reason + notes)' })
   async updateLeadStatus(
     @Param('salonId') salonId: string,
     @Param('id') id: string,
@@ -105,7 +114,10 @@ export class LeadController {
     @CurrentUser() user: User,
   ) {
     await this.verifySalonOwnership(salonId, user);
-    const updatedLead = await this.leadService.updateLeadStatus(id, salonId, dto.status);
+    const updatedLead = await this.leadService.updateLeadStatus(id, salonId, dto.status, {
+      ...(dto.lostReason !== undefined ? { lostReason: dto.lostReason } : {}),
+      ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+    });
     return ApiResponseDto.ok(updatedLead);
   }
 }

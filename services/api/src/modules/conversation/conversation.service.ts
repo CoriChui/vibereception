@@ -210,7 +210,11 @@ export class ConversationService {
       isSandbox,
     );
 
-    // 3. Auto-create or update lead (errors must not break conversation)
+    // 3. Auto-create or update lead (errors must not break conversation).
+    // Populate conversationId so the Leads dashboard can deep-link into the
+    // thread. Non-sandbox only: sandbox conversations shouldn't surface on
+    // the real Leads list, but they do share the same dedup tuple so we
+    // keep the conversationId consistent for both paths.
     let lead: Awaited<ReturnType<LeadService['findOrCreateLead']>> | null = null;
     try {
       lead = await this.leadService.findOrCreateLead({
@@ -218,6 +222,7 @@ export class ConversationService {
         externalUserId,
         externalUserName,
         channel,
+        conversationId: conversation.id,
       });
     } catch (err) {
       this.logger.error('Failed to find or create lead', err);
@@ -427,6 +432,10 @@ export class ConversationService {
             // Propagate the sandbox flag so AI-created bookings from the
             // Playground stay tagged and excluded from the real calendar.
             isSandbox,
+            // Lead dedup key — drives the NEW/ENGAGED → BOOKED auto-advance
+            // inside BookingService after the adapter confirms the booking.
+            externalUserId,
+            channel,
           });
           return JSON.stringify(result);
         } catch (err) {
@@ -694,7 +703,9 @@ export class ConversationService {
       isSandbox,
     );
 
-    // 3. Auto-create or update lead (errors must not break conversation)
+    // 3. Auto-create or update lead (errors must not break conversation).
+    // See comment in processInboundMessage — conversationId wiring is
+    // identical so the deep-link works for both streaming + webhook paths.
     let lead: Awaited<ReturnType<LeadService['findOrCreateLead']>> | null = null;
     try {
       lead = await this.leadService.findOrCreateLead({
@@ -702,6 +713,7 @@ export class ConversationService {
         externalUserId,
         externalUserName,
         channel,
+        conversationId: conversation.id,
       });
     } catch (err) {
       this.logger.error('Failed to find or create lead', err);

@@ -29,6 +29,7 @@ import { BookingService } from '../booking.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BookingProviderRegistry } from '../providers/booking-provider.registry';
 import { StaffService } from '../../staff/staff.service';
+import { LeadService } from '../../lead/lead.service';
 import { GoogleCalendarBookingProvider } from '../providers/google-calendar.provider';
 import type { BookingProvider } from '../providers/booking-provider.interface';
 import type { BookingResult, CreateBookingParams } from '../types';
@@ -148,6 +149,7 @@ describe('Sandbox isolation — double_booking_guard partitioning', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: BookingProviderRegistry, useValue: registry },
         StaffService,
+        LeadService,
       ],
     }).compile();
 

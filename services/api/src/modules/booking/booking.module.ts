@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from '../../prisma/prisma.module.js';
+import { LeadModule } from '../lead/lead.module.js';
 import { StaffModule } from '../staff/staff.module.js';
 import { BookingController } from './booking.controller.js';
 import { BookingService } from './booking.service.js';
@@ -36,7 +37,7 @@ import { WatchChannelRenewalService } from './watch-channel-renewal.service.js';
  */
 
 @Module({
-  imports: [PrismaModule, ConfigModule, StaffModule],
+  imports: [PrismaModule, ConfigModule, StaffModule, LeadModule],
   controllers: [BookingController, SmartImportController, CustomersController],
   providers: [
     BookingService,

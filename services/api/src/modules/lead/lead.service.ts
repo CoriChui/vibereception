@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { LeadStatus } from '@receptionist/shared';
-import type { ConversationChannel, Lead } from '@prisma/client';
+import type { ConversationChannel, Lead, LeadLostReason } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const VALID_TRANSITIONS: Record<LeadStatus, LeadStatus[]> = {
-  [LeadStatus.NEW]: [LeadStatus.ENGAGED, LeadStatus.LOST],
+  [LeadStatus.NEW]: [LeadStatus.ENGAGED, LeadStatus.BOOKED, LeadStatus.LOST],
   [LeadStatus.ENGAGED]: [LeadStatus.BOOKED, LeadStatus.LOST],
   [LeadStatus.BOOKED]: [LeadStatus.LOST],
   [LeadStatus.LOST]: [],
@@ -16,6 +16,7 @@ export interface FindOrCreateLeadParams {
   externalUserId: string;
   externalUserName?: string;
   channel: ConversationChannel;
+  conversationId?: string | null;
 }
 
 export interface FindLeadsBySalonParams {
@@ -29,12 +30,17 @@ export interface FindLeadsBySalonResult {
   total: number;
 }
 
+export interface UpdateLeadStatusOptions {
+  lostReason?: LeadLostReason | null;
+  notes?: string | null;
+}
+
 @Injectable()
 export class LeadService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOrCreateLead(params: FindOrCreateLeadParams): Promise<Lead> {
-    const { salonId, externalUserId, externalUserName, channel } = params;
+    const { salonId, externalUserId, externalUserName, channel, conversationId } = params;
 
     return this.prisma.lead.upsert({
       where: {
@@ -50,15 +56,34 @@ export class LeadService {
         externalUserName: externalUserName ?? null,
         channel,
         status: 'NEW',
+        ...(conversationId !== undefined ? { conversationId } : {}),
       },
       update: {
         lastContactAt: new Date(),
         ...(externalUserName !== undefined ? { externalUserName } : {}),
+        // Only overwrite conversationId when a non-null value is passed —
+        // allows the upsert path to keep an existing link if the caller
+        // didn't provide one, but refresh it to the latest conversation on
+        // new inbound messages.
+        ...(conversationId ? { conversationId } : {}),
       },
     });
   }
 
-  async updateLeadStatus(leadId: string, salonId: string, newStatus: LeadStatus): Promise<Lead> {
+  /**
+   * Transition a lead to a new status, optionally capturing a LOST reason
+   * and/or free-form notes. Idempotent: a no-op same-status call for
+   * terminal transitions returns the current lead without mutation.
+   *
+   * Backwards compatible — existing callers passing just (id, salonId, status)
+   * still work as before.
+   */
+  async updateLeadStatus(
+    leadId: string,
+    salonId: string,
+    newStatus: LeadStatus,
+    options: UpdateLeadStatusOptions = {},
+  ): Promise<Lead> {
     const lead = await this.prisma.lead.findFirst({ where: { id: leadId, salonId } });
     if (!lead) {
       throw new NotFoundException({
@@ -67,6 +92,23 @@ export class LeadService {
     }
 
     const currentStatus = lead.status as LeadStatus;
+
+    // Idempotency: allow same-status calls without tripping the transition
+    // table. This makes booking-time auto-advance safe to re-run.
+    if (currentStatus === newStatus) {
+      // Still let optional fields (notes/lostReason) update.
+      if (options.lostReason !== undefined || options.notes !== undefined) {
+        return this.prisma.lead.update({
+          where: { id: leadId },
+          data: {
+            ...(options.lostReason !== undefined ? { lostReason: options.lostReason } : {}),
+            ...(options.notes !== undefined ? { notes: options.notes } : {}),
+          },
+        });
+      }
+      return lead;
+    }
+
     const allowedTransitions = VALID_TRANSITIONS[currentStatus];
     if (!allowedTransitions.includes(newStatus)) {
       throw new BadRequestException({
@@ -79,9 +121,22 @@ export class LeadService {
       });
     }
 
+    // Clear any stale lostReason when leaving LOST (guarded by the
+    // transition table — LOST is terminal, but keep the guard for safety).
+    const lostReasonPatch =
+      newStatus === LeadStatus.LOST
+        ? options.lostReason !== undefined
+          ? { lostReason: options.lostReason }
+          : {}
+        : { lostReason: null };
+
     return this.prisma.lead.update({
       where: { id: leadId },
-      data: { status: newStatus },
+      data: {
+        status: newStatus,
+        ...lostReasonPatch,
+        ...(options.notes !== undefined ? { notes: options.notes } : {}),
+      },
     });
   }
 
@@ -128,5 +183,28 @@ export class LeadService {
       where: { salonId, externalUserId, channel },
       data: { lastContactAt: new Date() },
     });
+  }
+
+  /**
+   * Advance a lead to BOOKED by (salonId, externalUserId, channel) dedup key.
+   * Idempotent — if the lead is already BOOKED, does nothing. Used by
+   * BookingService after a successful booking via a DM channel.
+   *
+   * Silently returns when no matching lead exists (e.g. a manual dashboard
+   * booking that never went through a conversation).
+   */
+  async markBookedByDedupKey(
+    salonId: string,
+    externalUserId: string,
+    channel: ConversationChannel,
+  ): Promise<void> {
+    const lead = await this.prisma.lead.findUnique({
+      where: {
+        salonId_externalUserId_channel: { salonId, externalUserId, channel },
+      },
+    });
+    if (!lead) return;
+    if (lead.status === LeadStatus.BOOKED || lead.status === LeadStatus.LOST) return;
+    await this.updateLeadStatus(lead.id, salonId, LeadStatus.BOOKED);
   }
 }

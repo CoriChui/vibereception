@@ -115,6 +115,11 @@ export {
   BookingCreatedViaSchema,
   BookingSchema,
   CustomerSchema,
+  CustomerBookingSummarySchema,
+  CustomerConversationSummarySchema,
+  CustomerStatsSchema,
+  CustomerDetailSchema,
+  UpdateCustomerRequestSchema,
   ImportJobSourceSchema,
   ImportJobStatusSchema,
   ImportJobSchema,
@@ -130,6 +135,11 @@ export type {
   BookingCreatedVia,
   Booking,
   Customer,
+  CustomerBookingSummary,
+  CustomerConversationSummary,
+  CustomerStats,
+  CustomerDetail,
+  UpdateCustomerRequest,
   ImportJobSource,
   ImportJobStatus,
   ImportJob,
@@ -137,7 +147,7 @@ export type {
   CustomIntegrationRequest,
 } from './schemas/booking.js';
 
-export { LeadStatus, LeadSchema, UpdateLeadRequestSchema } from './schemas/lead.js';
+export { LeadStatus, LeadLostReason, LeadSchema, UpdateLeadRequestSchema } from './schemas/lead.js';
 export type { Lead, UpdateLeadRequest } from './schemas/lead.js';
 
 export { OnboardingStateSchema, UpdateOnboardingStateSchema } from './schemas/onboarding.js';

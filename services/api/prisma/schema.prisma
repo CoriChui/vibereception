@@ -235,6 +235,16 @@ enum LeadStatus {
   @@map("lead_status")
 }
 
+enum LeadLostReason {
+  PRICE        @map("price")
+  TIMING       @map("timing")
+  NO_RESPONSE  @map("no_response")
+  COMPETITOR   @map("competitor")
+  OTHER        @map("other")
+
+  @@map("lead_lost_reason")
+}
+
 enum ConversationStatus {
   ACTIVE
   HANDOFF
@@ -274,6 +284,7 @@ model Conversation {
   salon            Salon                  @relation(fields: [salonId], references: [id], onDelete: Cascade)
   messages         Message[]
   bookings         Booking[]
+  leads            Lead[]
 
   @@index([salonId])
   @@index([salonId, externalUserId, channel])
@@ -288,15 +299,27 @@ model Lead {
   externalUserName String?             @map("external_user_name")
   channel          ConversationChannel @map("channel")
   status           LeadStatus          @default(NEW) @map("status")
+  /// Reason the lead was marked LOST — only meaningful when status = LOST.
+  /// Nullable so active / booked leads don't carry a stale value.
+  lostReason       LeadLostReason?     @map("lost_reason")
+  /// Free-form notes attached to the lead (e.g. additional context when
+  /// marking LOST, or manually captured details).
+  notes            String?             @map("notes")
+  /// Most recent conversation with this lead — clickable deep-link from the
+  /// Leads dashboard into the conversation thread. Nullable because the
+  /// conversation row may be deleted independently (SET NULL on delete).
+  conversationId   String?             @map("conversation_id")
   firstContactAt   DateTime            @default(now()) @map("first_contact_at") @db.Timestamptz
   lastContactAt    DateTime            @default(now()) @map("last_contact_at") @db.Timestamptz
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
   salon            Salon               @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  conversation     Conversation?       @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@unique([salonId, externalUserId, channel])
   @@index([salonId, status])
+  @@index([conversationId])
   @@map("leads")
 }
 
