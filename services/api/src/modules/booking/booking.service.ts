@@ -364,6 +364,18 @@ export class BookingService {
     params: CreateBookingParams,
     opts?: { skipSubscriptionCheck?: boolean },
   ): Promise<BookingResult> {
+    const activeProvider = await this.getActiveProvider(salonId);
+    if (!this.registry.isEnabled(activeProvider)) {
+      throw new ForbiddenException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.PROVIDER_DISABLED,
+            message: `Booking provider ${activeProvider} is currently disabled`,
+          },
+        ],
+      });
+    }
+
     // Subscription gate: bypassed for sandbox (Playground) and owner-initiated
     // dashboard bookings. Only AI-driven real bookings enforce the gate.
     if (!params.isSandbox && !opts?.skipSubscriptionCheck) {
@@ -459,6 +471,21 @@ export class BookingService {
     params: RescheduleParams,
     opts?: { skipSubscriptionCheck?: boolean },
   ): Promise<void> {
+    // Resolve the booking's provider (may differ from salon's active provider
+    // for legacy bookings on now-disabled providers) and block writes if it's
+    // disabled in the env config.
+    const provider = await this.resolveBookingProvider(salonId, ref);
+    if (provider && !this.registry.isEnabled(provider)) {
+      throw new ForbiddenException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.PROVIDER_DISABLED,
+            message: `Booking provider ${provider} is currently disabled`,
+          },
+        ],
+      });
+    }
+
     if (!opts?.skipSubscriptionCheck) {
       await this.assertActiveSubscription(salonId);
     }
@@ -569,7 +596,21 @@ export class BookingService {
    * contract (it's a one-shot connect-time concern, not a recurring
    * capability). The manual refresh endpoint reuses the same code path.
    */
-  async refreshBookings(salonId: string): Promise<number> {
+  async refreshBookings(
+    salonId: string,
+    opts?: { historyWindowDays?: number | null },
+  ): Promise<number> {
+    const provider = await this.getActiveProvider(salonId);
+    if (!this.registry.isEnabled(provider)) {
+      throw new ForbiddenException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.PROVIDER_DISABLED,
+            message: `Booking provider ${provider} is currently disabled`,
+          },
+        ],
+      });
+    }
     const adapter = await this.getAdapter(salonId);
 
     // Duck-type: concrete providers expose importHistoricalBookings
@@ -583,10 +624,20 @@ export class BookingService {
     }
 
     const importFn = (
-      adapter as unknown as { importHistoricalBookings: (salonId: string) => Promise<unknown> }
+      adapter as unknown as {
+        importHistoricalBookings: (salonId: string, daysBack?: number) => Promise<unknown>;
+      }
     ).importHistoricalBookings.bind(adapter);
 
-    const result = await importFn(salonId);
+    // null means "all history" — adapter picks its own large default (e.g. 3650d).
+    // Undefined keeps the adapter's default (Google: 365d).
+    const daysBack =
+      opts?.historyWindowDays === null
+        ? 3650
+        : typeof opts?.historyWindowDays === 'number'
+          ? opts.historyWindowDays
+          : undefined;
+    const result = await (daysBack === undefined ? importFn(salonId) : importFn(salonId, daysBack));
 
     // Square returns { customers, bookings }; Calendly/Google return a number
     if (typeof result === 'number') return result;
@@ -598,13 +649,43 @@ export class BookingService {
 
   // ── Capabilities helper for AI tool registration ──────────────────
 
+  /**
+   * Returns the active provider's capabilities, or null when the provider
+   * is disabled via BOOKING_ENABLED_PROVIDERS. A null return causes the
+   * conversation engine to skip booking tool registration — the AI keeps
+   * replying but cannot book or check availability, and routes booking
+   * intent to human-handoff.
+   */
   async getCapabilities(salonId: string) {
+    const provider = await this.getActiveProvider(salonId);
+    if (!this.registry.isEnabled(provider)) {
+      return null;
+    }
     const adapter = await this.getAdapter(salonId);
     return {
       provider: adapter.id,
       tier: adapter.tier,
       ...adapter.capabilities,
     };
+  }
+
+  /**
+   * Resolve the provider for a given booking ref. Internal bookings use the
+   * provider stamped on the Booking row (so legacy bookings on disabled
+   * providers are handled correctly); external refs use the ref's provider.
+   */
+  private async resolveBookingProvider(
+    salonId: string,
+    ref: BookingRef,
+  ): Promise<BookingProviderEnum | null> {
+    if (ref.kind === 'internal') {
+      const booking = await this.prisma.booking.findFirst({
+        where: { id: ref.id, salonId, deletedAt: null },
+        select: { provider: true },
+      });
+      return booking?.provider ?? (await this.getActiveProvider(salonId));
+    }
+    return ref.provider;
   }
 
   // ── Provider switching (used by Settings UI) ──────────────────────
@@ -644,6 +725,16 @@ export class BookingService {
           {
             code: ErrorCodes.BOOKING.PROVIDER_NOT_CONFIGURED,
             message: `Booking provider ${provider} is not configured`,
+          },
+        ],
+      });
+    }
+    if (!this.registry.isEnabled(provider)) {
+      throw new ForbiddenException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.PROVIDER_DISABLED,
+            message: `Booking provider ${provider} is currently disabled`,
           },
         ],
       });

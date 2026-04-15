@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -83,6 +84,30 @@ export class BookingController {
       });
     }
     return salon;
+  }
+
+  // ── Enabled providers (catalog for onboarding picker) ─────────────
+
+  /**
+   * List providers enabled via BOOKING_ENABLED_PROVIDERS. The onboarding
+   * booking step renders these; when the list has one entry the UI skips
+   * the picker and goes straight to that provider's connect card.
+   */
+  @Get('providers')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List enabled booking providers' })
+  listProviders() {
+    const providers = this.registry.getEnabledProviders().map((slug) => {
+      const adapter = this.registry.resolve(slug);
+      return {
+        slug,
+        displayName: adapter.displayName,
+        tier: adapter.tier,
+        capabilities: adapter.capabilities,
+      };
+    });
+    return ApiResponseDto.ok({ providers });
   }
 
   // ── Status / current connection ───────────────────────────────────
@@ -317,6 +342,16 @@ export class BookingController {
         ],
       });
     }
+    if (!this.registry.isEnabled(provider)) {
+      throw new ForbiddenException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.PROVIDER_DISABLED,
+            message: `Booking provider ${provider} is currently disabled`,
+          },
+        ],
+      });
+    }
     const adapter = this.registry.resolve(provider);
     const url = await adapter.getAuthUrl(salon.id);
     return ApiResponseDto.ok({ url });
@@ -376,9 +411,17 @@ export class BookingController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Refresh bookings from the active provider (re-import)' })
-  async refreshBookings(@CurrentUser() user: User) {
+  async refreshBookings(
+    @CurrentUser() user: User,
+    @Body() body?: { historyWindowDays?: number | null },
+  ) {
     const salon = await this.getSalonForUser(user.id);
-    const imported = await this.bookingService.refreshBookings(salon.id);
+    // Accept 30 | 90 | 180 (numeric days), null (all history), or omitted
+    // (adapter default). Distinguish null from undefined explicitly.
+    const imported = await this.bookingService.refreshBookings(salon.id, {
+      historyWindowDays:
+        body && 'historyWindowDays' in body ? (body.historyWindowDays ?? null) : undefined,
+    });
     return ApiResponseDto.ok({ imported });
   }
 
@@ -524,6 +567,10 @@ export class BookingController {
     }
     if (!this.registry.has(provider)) {
       this.logger.warn(`${provider} adapter not registered`);
+      return res.redirect(bounce({ provider: slug, status: 'error' }));
+    }
+    if (!this.registry.isEnabled(provider)) {
+      this.logger.warn(`${provider} callback received but provider is disabled`);
       return res.redirect(bounce({ provider: slug, status: 'error' }));
     }
 

@@ -875,8 +875,9 @@ describe('BookingService (integration)', () => {
 
       const caps = await bookingService.getCapabilities(salonId);
 
-      expect(caps.provider).toBe('BUILT_IN');
-      expect(caps.canCreateBooking).toBe(true);
+      expect(caps).not.toBeNull();
+      expect(caps!.provider).toBe('BUILT_IN');
+      expect(caps!.canCreateBooking).toBe(true);
     });
 
     it('should return capabilities for Calendly provider', async () => {
@@ -884,10 +885,11 @@ describe('BookingService (integration)', () => {
 
       const caps = await bookingService.getCapabilities(salonId);
 
-      expect(caps.provider).toBe('CALENDLY');
-      expect(caps.tier).toBe('api');
-      expect(caps.canGenerateLink).toBe(true);
-      expect(caps.canCreateBooking).toBe(true);
+      expect(caps).not.toBeNull();
+      expect(caps!.provider).toBe('CALENDLY');
+      expect(caps!.tier).toBe('api');
+      expect(caps!.canGenerateLink).toBe(true);
+      expect(caps!.canCreateBooking).toBe(true);
     });
   });
 
