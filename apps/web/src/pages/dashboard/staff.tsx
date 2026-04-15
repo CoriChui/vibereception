@@ -480,7 +480,6 @@ function StaffFormSheet({
       <EditorialSheetContent
         title={staff ? 'Edit team member' : 'Add team member'}
         subtitle={staff ? staff.name : 'Assign services the AI can offer through them.'}
-        kicker={staff ? 'EDIT' : 'NEW'}
       >
         <form onSubmit={handleSubmit}>
           <EditorialSheetBody>
