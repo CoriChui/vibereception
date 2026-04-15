@@ -1,5 +1,45 @@
 import { z } from 'zod';
 
+const BOOKING_PROVIDER_SLUGS = [
+  'CALENDLY',
+  'GOOGLE_CALENDAR',
+  'SQUARE',
+  'APPLE_CALENDAR',
+  'BUILT_IN',
+] as const;
+export type BookingProviderSlug = (typeof BOOKING_PROVIDER_SLUGS)[number];
+
+const BookingEnabledProvidersSchema = z
+  .string()
+  .default('GOOGLE_CALENDAR')
+  .transform((raw, ctx) => {
+    const parts = raw
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+
+    if (parts.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'BOOKING_ENABLED_PROVIDERS must list at least one provider slug',
+      });
+      return z.NEVER;
+    }
+
+    const invalid = parts.filter(
+      (slug) => !BOOKING_PROVIDER_SLUGS.includes(slug as BookingProviderSlug),
+    );
+    if (invalid.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Unknown provider slug(s) in BOOKING_ENABLED_PROVIDERS: ${invalid.join(', ')}. Valid: ${BOOKING_PROVIDER_SLUGS.join(', ')}`,
+      });
+      return z.NEVER;
+    }
+
+    return parts as BookingProviderSlug[];
+  });
+
 // ── API service environment ─────────────────────────────────────────
 export const ApiEnvSchema = z.object({
   // Database
@@ -63,6 +103,12 @@ export const ApiEnvSchema = z.object({
   SQUARE_APP_SECRET: z.string().optional(),
   SQUARE_REDIRECT_URI: z.string().optional(),
   SQUARE_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+
+  // Booking — flag-gate which providers are live. Comma-separated slugs.
+  // Valid: CALENDLY, GOOGLE_CALENDAR, SQUARE, APPLE_CALENDAR, BUILT_IN.
+  // Default: GOOGLE_CALENDAR. Disabled providers stay compiled but cannot
+  // create new bookings or be connected via OAuth.
+  BOOKING_ENABLED_PROVIDERS: BookingEnabledProvidersSchema,
 
   // Server
   PORT: z

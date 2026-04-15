@@ -299,7 +299,12 @@ describe('BookingService (integration)', () => {
     });
 
     // Build the testing module with real Prisma + mock registry
-    registry = new BookingProviderRegistry(null as never);
+    registry = new BookingProviderRegistry(
+      null as never,
+      {
+        get: () => ({ enabledProviders: ['BUILT_IN', 'CALENDLY'] }),
+      } as never,
+    );
     // Manually set up the providers map through the register method
     registry.register('BUILT_IN', null as never);
     registry.register('CALENDLY', null as never);
@@ -870,8 +875,9 @@ describe('BookingService (integration)', () => {
 
       const caps = await bookingService.getCapabilities(salonId);
 
-      expect(caps.provider).toBe('BUILT_IN');
-      expect(caps.canCreateBooking).toBe(true);
+      expect(caps).not.toBeNull();
+      expect(caps!.provider).toBe('BUILT_IN');
+      expect(caps!.canCreateBooking).toBe(true);
     });
 
     it('should return capabilities for Calendly provider', async () => {
@@ -879,10 +885,11 @@ describe('BookingService (integration)', () => {
 
       const caps = await bookingService.getCapabilities(salonId);
 
-      expect(caps.provider).toBe('CALENDLY');
-      expect(caps.tier).toBe('api');
-      expect(caps.canGenerateLink).toBe(true);
-      expect(caps.canCreateBooking).toBe(true);
+      expect(caps).not.toBeNull();
+      expect(caps!.provider).toBe('CALENDLY');
+      expect(caps!.tier).toBe('api');
+      expect(caps!.canGenerateLink).toBe(true);
+      expect(caps!.canCreateBooking).toBe(true);
     });
   });
 

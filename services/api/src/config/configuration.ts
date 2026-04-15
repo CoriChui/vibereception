@@ -1,5 +1,5 @@
 import { ApiEnvSchema } from '@receptionist/shared';
-import type { ApiEnv } from '@receptionist/shared';
+import type { ApiEnv, BookingProviderSlug } from '@receptionist/shared';
 
 /** Parse and validate env vars. Called inside the factory (after ConfigModule loads .env). */
 function parseEnv(): ApiEnv {
@@ -85,6 +85,9 @@ export interface AppConfig {
     redirectUri: string;
     environment: 'sandbox' | 'production';
   };
+  booking: {
+    enabledProviders: BookingProviderSlug[];
+  };
 }
 
 export const configuration = (): AppConfig => {
@@ -157,6 +160,9 @@ export const configuration = (): AppConfig => {
       appSecret: env.SQUARE_APP_SECRET ?? '',
       redirectUri: env.SQUARE_REDIRECT_URI ?? '',
       environment: env.SQUARE_ENVIRONMENT,
+    },
+    booking: {
+      enabledProviders: env.BOOKING_ENABLED_PROVIDERS,
     },
   };
 };

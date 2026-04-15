@@ -441,7 +441,25 @@ export interface ImportableServicesResponse {
   services: ImportableService[];
 }
 
+export interface EnabledProviderInfo {
+  slug: 'CALENDLY' | 'GOOGLE_CALENDAR' | 'SQUARE' | 'APPLE_CALENDAR' | 'BUILT_IN';
+  displayName: string;
+  tier: 'link' | 'api' | 'manual';
+  capabilities: {
+    canCheckAvailability: boolean;
+    canCreateBooking: boolean;
+    canGenerateLink: boolean;
+    canCancel: boolean;
+    canReschedule: boolean;
+  };
+}
+
+export type HistoryWindow = 30 | 90 | 180 | 'all';
+
 export const bookingApi = {
+  listEnabledProviders(): Promise<{ providers: EnabledProviderInfo[] }> {
+    return apiClient<{ providers: EnabledProviderInfo[] }>('/booking/providers');
+  },
   getStatus(): Promise<BookingProviderStatus> {
     return apiClient<BookingProviderStatus>('/booking/status');
   },
@@ -450,6 +468,9 @@ export const bookingApi = {
       method: 'POST',
       body: { provider },
     });
+  },
+  disconnect(): Promise<{ disconnected: boolean }> {
+    return apiClient<{ disconnected: boolean }>('/booking/disconnect', { method: 'POST' });
   },
   /**
    * Fetch the active provider's importable service catalog (Calendly
@@ -470,8 +491,10 @@ export const bookingApi = {
   }): Promise<unknown> {
     return apiClient('/booking', { method: 'POST', body: data });
   },
-  refreshBookings(): Promise<{ imported: number }> {
-    return apiClient<{ imported: number }>('/booking/refresh', { method: 'POST' });
+  refreshBookings(window?: HistoryWindow): Promise<{ imported: number }> {
+    const body =
+      window === undefined ? undefined : { historyWindowDays: window === 'all' ? null : window };
+    return apiClient<{ imported: number }>('/booking/refresh', { method: 'POST', body });
   },
   updateBookingStatus(
     bookingId: string,
