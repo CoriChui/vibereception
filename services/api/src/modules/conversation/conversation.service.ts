@@ -62,7 +62,7 @@ const NO_PREFERENCE_PATTERN =
  * the AI must ask first — the caller returns this directly from the
  * book_appointment handler.
  */
-function enforceAskCustomerPolicy(params: {
+export function enforceAskCustomerPolicy(params: {
   policy: 'ASK_CUSTOMER' | 'LEAVE_UNASSIGNED' | 'AUTO_LEAST_BOOKED' | null | undefined;
   staffMemberId: string | null | undefined;
   qualifiedStaff: Array<{ id: string; name: string }>;
