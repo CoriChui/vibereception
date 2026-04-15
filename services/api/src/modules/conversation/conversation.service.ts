@@ -43,6 +43,13 @@ const salonWithActiveServicesInclude = {
   services: {
     where: { isActive: true },
   },
+  staffMembers: {
+    where: { isActive: true },
+    include: {
+      serviceAssignments: { include: { salonService: true } },
+    },
+    orderBy: { name: 'asc' as const },
+  },
 } as const;
 
 interface ProcessInboundMessageParams {
@@ -195,7 +202,8 @@ export class ConversationService {
     const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
     const bookingTier = bookingCapabilities?.tier ?? 'manual';
 
-    // 7. Build system prompt with booking tier context
+    // 7. Build system prompt with booking tier + staff context
+    const { staffMembers, staffLeastBookedSuggestion } = await this.buildStaffContext(salon);
     const systemPrompt = this.anthropic.buildSystemPrompt(
       {
         name: salon.name,
@@ -209,6 +217,9 @@ export class ConversationService {
           price: svc.price.toString(),
           durationMinutes: svc.durationMinutes,
         })),
+        staffMembers,
+        staffAssignmentPolicy: salon.staffAssignmentPolicy,
+        staffLeastBookedSuggestion,
       },
       { hasBooking, bookingTier },
     );
@@ -336,6 +347,7 @@ export class ConversationService {
             customerInstagramId: externalUserId,
             conversationId: conversation.id,
             notes: input.notes as string | undefined,
+            staffMemberId: (input.staff_member_id as string | undefined) ?? null,
             // Propagate the sandbox flag so AI-created bookings from the
             // Playground stay tagged and excluded from the real calendar.
             isSandbox,
@@ -654,7 +666,9 @@ export class ConversationService {
     const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
     const bookingTier = bookingCapabilities?.tier ?? 'manual';
 
-    // 7. Build system prompt
+    // 7. Build system prompt with staff context
+    const { staffMembers: staffCtx2, staffLeastBookedSuggestion: suggestion2 } =
+      await this.buildStaffContext(salon);
     const systemPrompt = this.anthropic.buildSystemPrompt(
       {
         name: salon.name,
@@ -668,6 +682,9 @@ export class ConversationService {
           price: svc.price.toString(),
           durationMinutes: svc.durationMinutes,
         })),
+        staffMembers: staffCtx2,
+        staffAssignmentPolicy: salon.staffAssignmentPolicy,
+        staffLeastBookedSuggestion: suggestion2,
       },
       { hasBooking, bookingTier },
     );
@@ -788,6 +805,7 @@ export class ConversationService {
             customerInstagramId: externalUserId,
             conversationId: conversation.id,
             notes: input.notes as string | undefined,
+            staffMemberId: (input.staff_member_id as string | undefined) ?? null,
             isSandbox,
           });
           return JSON.stringify(result);
@@ -1331,5 +1349,73 @@ export class ConversationService {
         isSandbox,
       },
     });
+  }
+
+  /**
+   * Build the staff block for the system prompt.
+   *
+   * Shape: { staffMembers: [...], staffLeastBookedSuggestion }.
+   * Returns an empty staffMembers array when no active staff have service
+   * assignments — the AI then operates in solo mode (no staff mentions).
+   *
+   * For AUTO_LEAST_BOOKED policy, computes the least-booked qualified staff
+   * over a 7-day horizon (CONFIRMED bookings only, tiebreak alphabetical).
+   * Recomputed per request so it reflects real-time load.
+   */
+  private async buildStaffContext(
+    salon: Prisma.SalonGetPayload<{ include: typeof salonWithActiveServicesInclude }>,
+  ): Promise<{
+    staffMembers: Array<{
+      id: string;
+      name: string;
+      role: string | null;
+      instagramHandle: string | null;
+      services: string[];
+    }>;
+    staffLeastBookedSuggestion: { staffId: string; staffName: string } | null;
+  }> {
+    const staffMembers = (salon.staffMembers ?? [])
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        role: s.role,
+        instagramHandle: s.instagramHandle,
+        services: s.serviceAssignments
+          .map((a) => a.salonService.name)
+          .sort((a, b) => a.localeCompare(b)),
+      }))
+      .filter((s) => s.services.length > 0);
+
+    // Default suggestion only applies when policy is AUTO_LEAST_BOOKED AND
+    // at least one qualified staff exists. Keep it salon-wide (not per
+    // service) — a per-service suggestion would require the customer to
+    // have picked a service first, which we don't know until book_appointment.
+    if (salon.staffAssignmentPolicy !== 'AUTO_LEAST_BOOKED' || staffMembers.length === 0) {
+      return { staffMembers, staffLeastBookedSuggestion: null };
+    }
+
+    const now = new Date();
+    const windowEnd = new Date(now.getTime() + 7 * 86_400_000);
+    const counts = await this.prisma.booking.groupBy({
+      by: ['staffMemberId'],
+      where: {
+        salonId: salon.id,
+        deletedAt: null,
+        status: 'CONFIRMED',
+        staffMemberId: { in: staffMembers.map((s) => s.id) },
+        startTime: { gte: now, lt: windowEnd },
+      },
+      _count: { _all: true },
+    });
+    const countById = new Map(counts.map((c) => [c.staffMemberId as string, c._count._all]));
+    const ranked = [...staffMembers]
+      .map((s) => ({ ...s, bookingCount: countById.get(s.id) ?? 0 }))
+      .sort((a, b) => a.bookingCount - b.bookingCount || a.name.localeCompare(b.name));
+
+    const winner = ranked[0];
+    return {
+      staffMembers,
+      staffLeastBookedSuggestion: { staffId: winner.id, staffName: winner.name },
+    };
   }
 }
