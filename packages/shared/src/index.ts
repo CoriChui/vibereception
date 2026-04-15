@@ -1,5 +1,5 @@
 export { ApiEnvSchema, WebEnvSchema, RootEnvSchema, EnvSchema } from './schemas/env.js';
-export type { ApiEnv, WebEnv, RootEnv, Env } from './schemas/env.js';
+export type { ApiEnv, WebEnv, RootEnv, Env, BookingProviderSlug } from './schemas/env.js';
 
 export {
   PaginationMetaSchema,
