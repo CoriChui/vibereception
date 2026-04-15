@@ -292,6 +292,17 @@ describe('E2E Booking Flows (full pipeline)', () => {
     const mockConfigService = {
       get: jest.fn().mockImplementation((key: string) => {
         if (key === 'anthropic.apiKey') return 'sk-ant-test-fake-key';
+        if (key === 'booking') {
+          return {
+            enabledProviders: [
+              'BUILT_IN',
+              'CALENDLY',
+              'GOOGLE_CALENDAR',
+              'SQUARE',
+              'APPLE_CALENDAR',
+            ],
+          };
+        }
         return '';
       }),
     };
