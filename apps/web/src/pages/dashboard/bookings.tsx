@@ -125,6 +125,7 @@ export default function BookingsPage() {
   const [newBookingOpen, setNewBookingOpen] = useState(false);
   const [newBookingDate, setNewBookingDate] = useState('');
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
+  const [showSandbox, setShowSandbox] = useState(false);
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -178,8 +179,10 @@ export default function BookingsPage() {
   const weekBookings = weekData?.bookings ?? [];
   const activeWeekBookings = useMemo(() => {
     const active = ['CONFIRMED', 'PENDING'];
-    return weekBookings.filter((b) => active.includes(displayStatus(b)) && !b.isSandbox);
-  }, [weekBookings]);
+    return weekBookings.filter(
+      (b) => active.includes(displayStatus(b)) && (showSandbox || !b.isSandbox),
+    );
+  }, [weekBookings, showSandbox]);
 
   // Group bookings by yyyy-mm-dd in the salon's timezone for fast cell lookup
   // Only show active bookings on the calendar grid. Terminal statuses
@@ -188,8 +191,10 @@ export default function BookingsPage() {
   // detail sheet.
   const activeBookings = useMemo(() => {
     const active = ['CONFIRMED', 'PENDING'];
-    return bookings.filter((b) => active.includes(displayStatus(b)) && !b.isSandbox);
-  }, [bookings]);
+    return bookings.filter(
+      (b) => active.includes(displayStatus(b)) && (showSandbox || !b.isSandbox),
+    );
+  }, [bookings, showSandbox]);
 
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
@@ -279,6 +284,19 @@ export default function BookingsPage() {
                 {monthLabel}
               </p>
               <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setShowSandbox((v) => !v)}
+                  className={cn(
+                    'text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
+                    showSandbox
+                      ? 'text-accent hover:text-accent/80'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                  title="Show or hide Playground (sandbox) bookings"
+                >
+                  {showSandbox ? 'Playground: ON' : 'Playground'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setCursor(currentMonth(tz))}
