@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
@@ -10,9 +11,79 @@ import {
   EditorialCancelButton,
 } from '@/components/ui/editorial-sheet';
 import { customerApi, type CustomerListItem } from '@/lib/api-client';
+import { formatRelativeDays, daysSince } from '@/lib/date-utils';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 25;
+
+// ── Source kicker (from provider slug) ─────────────────────────────
+
+function sourceLabel(provider: string | null): string {
+  if (!provider) return '';
+  const normalized = provider.trim().toUpperCase();
+  switch (normalized) {
+    case 'GOOGLE_CALENDAR':
+      return 'Google Calendar';
+    case 'CALENDLY':
+      return 'Calendly';
+    case 'SQUARE':
+      return 'Square';
+    case 'APPLE_CALENDAR':
+      return 'Apple Calendar';
+    case 'BUILT_IN':
+      return 'Built-in';
+    case 'AI':
+    case 'AI_BOT':
+      return 'AI booking';
+    case 'WALK_IN':
+    case 'WALKIN':
+      return 'Walk-in';
+    case 'SMART_IMPORT':
+    case 'SMART_IMPORT_CSV':
+    case 'SMART_IMPORT_PDF':
+    case 'SMART_IMPORT_IMAGE':
+    case 'SMART_IMPORT_PASTE':
+    case 'IMPORT':
+    case 'IMPORTED':
+      return 'Imported';
+    default:
+      // Humanize unknown slugs: "SOME_PROVIDER" → "Some provider"
+      return normalized
+        .toLowerCase()
+        .split('_')
+        .map((p, i) => (i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p))
+        .join(' ');
+  }
+}
+
+// ── Segmentation chip ──────────────────────────────────────────────
+
+type Segment = 'NEW' | 'REGULAR' | 'VIP' | 'DORMANT' | null;
+
+function segmentOf(c: CustomerListItem): Segment {
+  const bookings = c.bookingCount;
+  const sinceFirst = daysSince(c.firstSeenAt);
+  const sinceLast = daysSince(c.lastSeenAt);
+
+  if (bookings >= 10) return 'VIP';
+  if (sinceLast > 60 && bookings >= 2) return 'DORMANT';
+  if (bookings >= 3 && sinceLast <= 60) return 'REGULAR';
+  if (sinceFirst < 14) return 'NEW';
+  return null;
+}
+
+function segmentClass(seg: Exclude<Segment, null>): string {
+  switch (seg) {
+    case 'VIP':
+      return 'text-accent';
+    case 'REGULAR':
+      return 'text-foreground';
+    case 'NEW':
+      return 'text-foreground';
+    case 'DORMANT':
+      return 'text-muted-foreground/70';
+  }
+}
 
 export default function CustomersPage() {
   const [search, setSearch] = useState('');
@@ -27,11 +98,13 @@ export default function CustomersPage() {
         limit: PAGE_SIZE,
         offset,
       }),
+    placeholderData: (prev) => prev,
   });
 
   const customers = data?.data ?? [];
   const total = data?.pagination.total ?? 0;
   const hasMore = offset + PAGE_SIZE < total;
+  const hasPrev = offset > 0;
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,27 +182,30 @@ export default function CustomersPage() {
         )}
 
         {!isLoading && customers.length > 0 && (
-          <div className="divide-y divide-border">
-            {customers.map((c) => (
-              <CustomerRow key={c.id} customer={c} />
+          <div className="border border-border">
+            {customers.map((c, idx) => (
+              <CustomerRow key={c.id} customer={c} first={idx === 0} />
             ))}
           </div>
         )}
 
-        {!isLoading && customers.length > 0 && (hasMore || offset > 0) && (
+        {!isLoading && customers.length > 0 && (hasMore || hasPrev) && (
           <div className="flex items-center justify-center gap-8 py-10">
+            {hasPrev && (
+              <EditorialCancelButton
+                type="button"
+                onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
+              >
+                Previous
+              </EditorialCancelButton>
+            )}
             {hasMore && (
               <EditorialSubmitButton
                 type="button"
                 onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
               >
-                Load more
+                Next
               </EditorialSubmitButton>
-            )}
-            {offset > 0 && (
-              <EditorialCancelButton type="button" onClick={() => setOffset(0)}>
-                Show less
-              </EditorialCancelButton>
             )}
           </div>
         )}
@@ -138,63 +214,92 @@ export default function CustomersPage() {
   );
 }
 
-function CustomerRow({ customer }: { customer: CustomerListItem }) {
+// ── Row ───────────────────────────────────────────────────────────
+
+function CustomerRow({ customer, first }: { customer: CustomerListItem; first: boolean }) {
   const displayName = customer.name?.trim() || customer.phone || customer.email || 'Anonymous';
-  const contactBits: string[] = [];
-  if (customer.phone) contactBits.push(customer.phone);
-  if (customer.email) contactBits.push(customer.email);
-  if (customer.instagramId) contactBits.push(`@${customer.instagramId}`);
+  const kicker = customer.isSandbox ? 'Sandbox' : sourceLabel(customer.provider);
+
+  // Prefer phone, fall back to email, then Instagram.
+  const contact =
+    customer.phone ?? customer.email ?? (customer.instagramId ? `@${customer.instagramId}` : null);
+
+  const bookingLabel = `${customer.bookingCount} ${
+    customer.bookingCount === 1 ? 'booking' : 'bookings'
+  }`;
+  const lastSeen = formatRelativeDays(customer.lastSeenAt);
+
+  const segment = segmentOf(customer);
 
   return (
-    <div className="flex items-center justify-between gap-6 py-5">
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-center gap-3">
-          <p
-            className={cn(
-              'text-[14px] font-medium truncate',
-              customer.isSandbox ? 'italic text-muted-foreground' : 'text-foreground',
-            )}
-          >
-            {displayName}
-          </p>
-          {customer.isSandbox && (
-            <span className="inline-flex items-center gap-2 text-[9px] font-medium uppercase tracking-[0.22em] text-accent/70">
-              <span
-                aria-hidden="true"
-                className="block h-[6px] w-[6px] rounded-full bg-accent/40"
-              />
-              Sandbox
-            </span>
-          )}
-        </div>
-        {contactBits.length > 0 && (
-          <p className="text-[12px] text-muted-foreground truncate">{contactBits.join(' · ')}</p>
+    <Link
+      to={`/dashboard/customers/${customer.id}`}
+      className={cn(
+        'group relative flex flex-col items-stretch gap-3 bg-background px-8 py-6 text-left transition-colors',
+        !first && 'border-t border-border',
+        'hover:bg-accent/[0.03]',
+        'focus:outline-none focus-visible:bg-accent/[0.05] focus-visible:ring-1 focus-visible:ring-accent/40',
+      )}
+    >
+      {/* Left-edge accent bar reveals on hover */}
+      <span
+        aria-hidden
+        className="absolute left-0 top-0 h-full w-[2px] origin-top scale-y-0 bg-accent transition-transform duration-200 group-hover:scale-y-100"
+      />
+
+      {/* Source kicker + optional Sandbox pill */}
+      <div className="flex min-h-[12px] items-center gap-3">
+        {kicker && !customer.isSandbox && (
+          <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            {kicker}
+          </span>
+        )}
+        {customer.isSandbox && (
+          <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-accent/70">
+            <span aria-hidden="true" className="block h-[6px] w-[6px] rounded-full bg-accent/40" />
+            Playground
+          </span>
         )}
       </div>
-      <div className="flex items-center gap-8 shrink-0">
+
+      {/* Name + segmentation chip */}
+      <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-baseline sm:gap-6">
         <span
           className={cn(
-            'text-[10px] font-medium uppercase tracking-[0.22em]',
-            customer.bookingCount > 0 ? 'text-foreground' : 'text-muted-foreground',
+            'min-w-0 truncate font-display text-[22px] font-light italic leading-[1.1]',
+            customer.isSandbox ? 'text-muted-foreground' : 'text-foreground',
           )}
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 330" }}
         >
-          {customer.bookingCount} {customer.bookingCount === 1 ? 'booking' : 'bookings'}
+          {displayName}
         </span>
-        <span className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-          {formatRelative(new Date(customer.lastSeenAt))}
-        </span>
+        {segment && (
+          <span
+            className={cn(
+              'shrink-0 self-start text-[10px] font-medium uppercase tracking-[0.28em] sm:self-auto',
+              segmentClass(segment),
+            )}
+          >
+            {segment}
+          </span>
+        )}
       </div>
-    </div>
-  );
-}
 
-function formatRelative(date: Date): string {
-  const diffMs = Date.now() - date.getTime();
-  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  if (days < 1) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days}d ago`;
-  if (days < 30) return `${Math.floor(days / 7)}w ago`;
-  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-  return `${Math.floor(days / 365)}y ago`;
+      {/* Champagne hairline */}
+      <div className="h-px w-8 bg-accent/60" />
+
+      {/* Contact + booking count + last visit */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-relaxed text-muted-foreground">
+        {contact && <span className="truncate">{contact}</span>}
+        {contact && <span className="text-muted-foreground/40">·</span>}
+        <span>{bookingLabel}</span>
+        {lastSeen && (
+          <>
+            <span className="text-muted-foreground/40">·</span>
+            <span>{lastSeen}</span>
+          </>
+        )}
+      </div>
+    </Link>
+  );
 }

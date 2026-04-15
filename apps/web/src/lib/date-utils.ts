@@ -159,3 +159,38 @@ export function dateOfBooking(isoStr: string, tz: string): string {
 
 /** Weekday labels for US-convention calendar headers (Sun-Sat). */
 export const WEEKDAY_LABELS_US = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// ── Relative time ──────────────────────────────────────────────────
+
+/**
+ * Format a UTC ISO string as a humanized relative time, e.g. "today",
+ * "yesterday", "3 days ago", "2 weeks ago", "4 months ago", "2 years ago".
+ *
+ * Uses Luxon — never call `new Date(isoStr)` for this.
+ */
+export function formatRelativeDays(isoStr: string): string {
+  const then = DateTime.fromISO(isoStr);
+  if (!then.isValid) return '';
+  const now = DateTime.now();
+  const days = Math.floor(now.diff(then, 'days').days);
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 30) {
+    const weeks = Math.floor(days / 7);
+    return `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`;
+  }
+  if (days < 365) {
+    const months = Math.floor(days / 30);
+    return `${months} ${months === 1 ? 'month' : 'months'} ago`;
+  }
+  const years = Math.floor(days / 365);
+  return `${years} ${years === 1 ? 'year' : 'years'} ago`;
+}
+
+/** Days between now and a UTC ISO string (positive = past). */
+export function daysSince(isoStr: string): number {
+  const then = DateTime.fromISO(isoStr);
+  if (!then.isValid) return Number.POSITIVE_INFINITY;
+  return Math.floor(DateTime.now().diff(then, 'days').days);
+}
