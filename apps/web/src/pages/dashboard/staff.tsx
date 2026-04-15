@@ -293,32 +293,59 @@ function StaffListRow({
   first: boolean;
   onClick: () => void;
 }) {
+  const services = staff.serviceAssignments
+    .map((a) => a.salonService.name)
+    .sort((a, b) => a.localeCompare(b));
+
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full flex-col items-start gap-2 bg-background p-5 text-left transition-colors',
+        'group relative flex w-full flex-col items-stretch gap-3 bg-background px-8 py-6 text-left transition-colors',
         !first && 'border-t border-border',
-        'hover:bg-accent/[0.04]',
+        'hover:bg-accent/[0.03]',
         !staff.isActive && 'opacity-50',
       )}
     >
-      <div className="flex w-full items-baseline justify-between gap-4">
-        <span className="text-[14px] font-medium text-foreground">{staff.name}</span>
-        {staff.role && <span className="text-[12px] text-muted-foreground">{staff.role}</span>}
-      </div>
-      <div className="flex w-full items-center justify-between gap-4 text-[12px] text-muted-foreground">
-        <span>
-          {staff.serviceAssignments.length === 0
-            ? 'No services assigned'
-            : staff.serviceAssignments
-                .map((a) => a.salonService.name)
-                .sort((a, b) => a.localeCompare(b))
-                .join(' · ')}
+      {/* Left-edge accent bar reveals on hover */}
+      <span
+        aria-hidden
+        className="absolute left-0 top-0 h-full w-[2px] scale-y-0 bg-accent transition-transform duration-200 group-hover:scale-y-100"
+      />
+
+      {staff.role && (
+        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+          {staff.role}
         </span>
-        {staff.instagramHandle && <span>@{staff.instagramHandle}</span>}
+      )}
+
+      <div className="flex items-baseline justify-between gap-6">
+        <span
+          className="font-display text-[22px] font-light italic leading-[1.1] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 330" }}
+        >
+          {staff.name}
+        </span>
+        {staff.instagramHandle && (
+          <span
+            className="shrink-0 font-display text-[13px] font-light italic text-muted-foreground"
+            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+          >
+            @{staff.instagramHandle}
+          </span>
+        )}
       </div>
+
+      <div className="h-px w-8 bg-accent/60" />
+
+      <span className="text-[12px] leading-relaxed text-muted-foreground">
+        {services.length === 0 ? (
+          <span className="italic text-muted-foreground/60">No services assigned</span>
+        ) : (
+          services.join('  ·  ')
+        )}
+      </span>
     </button>
   );
 }
