@@ -81,19 +81,28 @@ model StripeEvent {
   @@map("stripe_events")
 }
 
+enum StaffAssignmentPolicy {
+  ASK_CUSTOMER
+  LEAVE_UNASSIGNED
+  AUTO_LEAST_BOOKED
+
+  @@map("staff_assignment_policy")
+}
+
 model Salon {
-  id                    String          @id @default(uuid()) @map("id")
-  name                  String          @map("name")
-  description           String?         @map("description")
-  phone                 String?         @map("phone")
-  address               String?         @map("address")
-  timezone              String          @default("UTC") @map("timezone")
-  tone                  String?         @map("tone")
-  businessHours         Json?           @map("business_hours")
-  activeBookingProvider BookingProvider @default(BUILT_IN) @map("active_booking_provider")
-  userId                String          @unique @map("user_id")
-  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  id                     String                @id @default(uuid()) @map("id")
+  name                   String                @map("name")
+  description            String?               @map("description")
+  phone                  String?               @map("phone")
+  address                String?               @map("address")
+  timezone               String                @default("UTC") @map("timezone")
+  tone                   String?               @map("tone")
+  businessHours          Json?                 @map("business_hours")
+  activeBookingProvider  BookingProvider       @default(BUILT_IN) @map("active_booking_provider")
+  staffAssignmentPolicy  StaffAssignmentPolicy @default(ASK_CUSTOMER) @map("staff_assignment_policy")
+  userId                 String                @unique @map("user_id")
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
   user                       User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
   services                   SalonService[]
@@ -106,6 +115,7 @@ model Salon {
   importJobs                 ImportJob[]
   customIntegrationRequests  CustomIntegrationRequest[]
   leads                      Lead[]
+  staffMembers               StaffMember[]
 
   @@map("salons")
 }
@@ -131,10 +141,45 @@ model SalonService {
 
   salon             Salon            @relation(fields: [salonId], references: [id], onDelete: Cascade)
   bookings          Booking[]
+  staffAssignments  StaffServiceAssignment[]
 
   @@unique([salonId, provider, externalServiceId], name: "external_service_idempotency")
   @@index([salonId])
   @@map("salon_services")
+}
+
+model StaffMember {
+  id              String    @id @default(uuid()) @map("id")
+  salonId         String    @map("salon_id")
+  name            String    @map("name")
+  role            String?   @map("role")
+  instagramHandle String?   @map("instagram_handle")
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  salon             Salon                    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  serviceAssignments StaffServiceAssignment[]
+  bookings          Booking[]
+
+  // Case-insensitive name uniqueness enforced via raw-SQL expression index
+  // on (salon_id, lower(trim(name))) — see migration.
+  @@index([salonId])
+  @@map("staff_members")
+}
+
+model StaffServiceAssignment {
+  id              String   @id @default(uuid()) @map("id")
+  staffMemberId   String   @map("staff_member_id")
+  salonServiceId  String   @map("salon_service_id")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  staffMember     StaffMember  @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  salonService    SalonService @relation(fields: [salonServiceId], references: [id], onDelete: Cascade)
+
+  @@unique([staffMemberId, salonServiceId])
+  @@index([salonServiceId])
+  @@map("staff_service_assignments")
 }
 
 enum ConversationChannel {
@@ -367,6 +412,11 @@ model Booking {
   // Sandbox bookings are created by the Playground — excluded from the
   // real calendar view + overview stats by default.
   isSandbox          Boolean           @default(false) @map("is_sandbox")
+  // Staff assignment — nullable, optional. staffMemberName snapshot
+  // preserves attribution after StaffMember hard-delete (same pattern as
+  // serviceName).
+  staffMemberId      String?           @map("staff_member_id")
+  staffMemberName    String?           @map("staff_member_name")
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz
@@ -374,16 +424,19 @@ model Booking {
   salon              Salon             @relation(fields: [salonId], references: [id], onDelete: Cascade)
   customer           Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
   service            SalonService?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  staffMember        StaffMember?      @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
   conversation       Conversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   // double_booking_guard: partial unique index created via raw SQL migration
-  // Only applies to active bookings (status IN ('PENDING','CONFIRMED') AND deleted_at IS NULL)
-  // See migration: add_partial_double_booking_guard
+  // Only applies to active bookings (status IN ('PENDING','CONFIRMED') AND deleted_at IS NULL).
+  // Per-staff scoped: the guard index includes staff_member_id so two
+  // different staff can book the same slot. See migration.
   @@unique([salonId, provider, externalBookingId], name: "external_booking_idempotency")
   @@index([salonId, startTime])
   @@index([salonId, status])
   @@index([customerId])
   @@index([salonId, isSandbox])
+  @@index([salonId, staffMemberId])
   @@map("bookings")
 }
 
