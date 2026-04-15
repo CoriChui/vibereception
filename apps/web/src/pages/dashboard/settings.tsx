@@ -222,7 +222,7 @@ export default function SettingsPage() {
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            Switch booking providers, re-import historical data, and review past Smart Imports.
+            Connect your calendar and re-import booking history.
           </p>
           <BookingProviderPanel tz={salon?.timezone} />
 
