@@ -405,28 +405,48 @@ function StaffFormSheet({
 
             <EditorialField label="Services">
               {activeServices.length === 0 ? (
-                <p className="text-[12px] text-muted-foreground">
+                <p className="text-[12px] italic text-muted-foreground">
                   No active services yet. Add them in Settings → Services first.
                 </p>
               ) : (
-                <div className="flex flex-col gap-px bg-border">
-                  {activeServices.map((svc) => (
-                    <label
-                      key={svc.id}
-                      className={cn(
-                        'flex cursor-pointer items-center gap-3 bg-background p-3',
-                        assignedIds.has(svc.id) ? 'bg-accent/[0.08]' : 'hover:bg-accent/[0.04]',
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={assignedIds.has(svc.id)}
-                        onChange={() => toggleService(svc.id)}
-                        className="h-3 w-3"
-                      />
-                      <span className="text-[13px] text-foreground">{svc.name}</span>
-                    </label>
-                  ))}
+                <div className="border border-border">
+                  {activeServices.map((svc, idx) => {
+                    const assigned = assignedIds.has(svc.id);
+                    return (
+                      <label
+                        key={svc.id}
+                        className={cn(
+                          'flex cursor-pointer items-center justify-between gap-4 py-3.5 pl-5 pr-4 transition-colors',
+                          idx > 0 && 'border-t border-border',
+                          assigned ? 'bg-accent/[0.06]' : 'hover:bg-accent/[0.03]',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={assigned}
+                          onChange={() => toggleService(svc.id)}
+                          className="sr-only"
+                        />
+                        <span
+                          className={cn(
+                            'text-[13px] tracking-[0.005em] transition-colors',
+                            assigned ? 'text-foreground' : 'text-muted-foreground',
+                          )}
+                        >
+                          {svc.name}
+                        </span>
+                        <span
+                          aria-hidden
+                          className={cn(
+                            'text-[10px] font-medium uppercase tracking-[0.25em] transition-colors',
+                            assigned ? 'text-accent' : 'text-muted-foreground/40',
+                          )}
+                        >
+                          {assigned ? '— assigned' : 'assign'}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               )}
             </EditorialField>
