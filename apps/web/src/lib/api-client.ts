@@ -513,10 +513,14 @@ export const bookingApi = {
   cancelBooking(bookingId: string): Promise<{ cancelled: boolean }> {
     return apiClient<{ cancelled: boolean }>(`/booking/${bookingId}/cancel`, { method: 'PATCH' });
   },
-  rescheduleBooking(bookingId: string, newStartTime: string): Promise<{ rescheduled: boolean }> {
+  rescheduleBooking(
+    bookingId: string,
+    newStartTime: string,
+    staffMemberId?: string | null,
+  ): Promise<{ rescheduled: boolean }> {
     return apiClient<{ rescheduled: boolean }>(`/booking/${bookingId}/reschedule`, {
       method: 'PATCH',
-      body: { newStartTime },
+      body: { newStartTime, ...(staffMemberId !== undefined && { staffMemberId }) },
     });
   },
   listBookings(start: string, end: string): Promise<{ bookings: BookingRecord[] }> {

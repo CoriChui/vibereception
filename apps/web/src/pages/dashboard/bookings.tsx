@@ -115,6 +115,8 @@ type DetailView =
   | { kind: 'day'; dateStr: string; bookings: BookingRecord[] }
   | null;
 
+type CalendarView = 'month' | 'staff';
+
 export default function BookingsPage() {
   const [[curYear, curMonth], setCursor] = useState(() =>
     currentMonth(Intl.DateTimeFormat().resolvedOptions().timeZone),
@@ -122,6 +124,7 @@ export default function BookingsPage() {
   const [detail, setDetail] = useState<DetailView>(null);
   const [newBookingOpen, setNewBookingOpen] = useState(false);
   const [newBookingDate, setNewBookingDate] = useState('');
+  const [calendarView, setCalendarView] = useState<CalendarView>('month');
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -143,6 +146,40 @@ export default function BookingsPage() {
   });
 
   const bookings = data?.bookings ?? [];
+
+  // Active staff — used for the "By staff" week view toggle. If the
+  // salon has zero active staff, we hide the toggle entirely and always
+  // show the month view.
+  const { data: staffData } = useQuery({
+    queryKey: ['staff', 'active'],
+    queryFn: () => staffApi.list(true),
+  });
+  const activeStaff: StaffMemberRow[] = staffData?.staff ?? [];
+  const hasStaff = activeStaff.length > 0;
+  const effectiveView: CalendarView = hasStaff ? calendarView : 'month';
+
+  // Week-view window: today + next 6 days (7 total) in the salon timezone.
+  const weekDays = useMemo(() => {
+    const start = DateTime.now().setZone(tz).startOf('day');
+    return Array.from({ length: 7 }, (_, i) => start.plus({ days: i }).toISODate()!);
+  }, [tz]);
+
+  const weekRange = useMemo(() => {
+    const startISO = DateTime.now().setZone(tz).startOf('day').toUTC().toISO()!;
+    const endISO = DateTime.now().setZone(tz).plus({ days: 7 }).startOf('day').toUTC().toISO()!;
+    return { start: startISO, end: endISO };
+  }, [tz]);
+
+  const { data: weekData } = useQuery({
+    queryKey: ['bookings', 'week', weekRange.start, weekRange.end],
+    queryFn: () => bookingApi.listBookings(weekRange.start, weekRange.end),
+    enabled: effectiveView === 'staff',
+  });
+  const weekBookings = weekData?.bookings ?? [];
+  const activeWeekBookings = useMemo(() => {
+    const active = ['CONFIRMED', 'PENDING'];
+    return weekBookings.filter((b) => active.includes(displayStatus(b)) && !b.isSandbox);
+  }, [weekBookings]);
 
   // Group bookings by yyyy-mm-dd in the salon's timezone for fast cell lookup
   // Only show active bookings on the calendar grid. Terminal statuses
@@ -182,40 +219,99 @@ export default function BookingsPage() {
         <TabsContent value="calendar" className="mt-8 space-y-6">
           <p className="text-[12px] text-muted-foreground">{description}</p>
 
-          {/* Month nav */}
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div className="flex items-center gap-3">
+          {/* View toggle — only rendered when the salon has staff.
+              Lives above the nav so the nav stays visually anchored to
+              whichever mode is active. */}
+          {hasStaff && (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-                aria-label="Previous month"
+                onClick={() => setCalendarView('month')}
+                className={cn(
+                  'px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] transition-colors',
+                  effectiveView === 'month'
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
               >
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                Month
               </button>
               <button
                 type="button"
-                onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-                aria-label="Next month"
+                onClick={() => setCalendarView('staff')}
+                className={cn(
+                  'px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] transition-colors',
+                  effectiveView === 'staff'
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
               >
-                <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                By staff
               </button>
             </div>
-            <p
-              className="font-display text-[24px] font-light italic tracking-tight text-foreground"
-              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-            >
-              {monthLabel}
-            </p>
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setCursor(currentMonth(tz))}
-                className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+          )}
+
+          {/* Month nav — hidden in staff view (week window is auto: today + 6) */}
+          {effectiveView === 'month' && (
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                  aria-label="Previous month"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                  aria-label="Next month"
+                >
+                  <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+              </div>
+              <p
+                className="font-display text-[24px] font-light italic tracking-tight text-foreground"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
               >
-                Today
-              </button>
+                {monthLabel}
+              </p>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setCursor(currentMonth(tz))}
+                  className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Today
+                </button>
+                {canCreateBooking && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewBookingDate('');
+                      setNewBookingOpen(true);
+                    }}
+                    className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                  >
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    New booking
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Staff-view header — simple label + New booking */}
+          {effectiveView === 'staff' && (
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <p
+                className="font-display text-[24px] font-light italic tracking-tight text-foreground"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+              >
+                Next 7 days
+              </p>
               {canCreateBooking && (
                 <button
                   type="button"
@@ -230,16 +326,16 @@ export default function BookingsPage() {
                 </button>
               )}
             </div>
-          </div>
+          )}
 
           {/* Calendar grid */}
-          {isLoading && (
+          {effectiveView === 'month' && isLoading && (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
             </div>
           )}
 
-          {isError && (
+          {effectiveView === 'month' && isError && (
             <div className="flex items-center justify-center py-16 text-sm text-destructive">
               Failed to load bookings.
             </div>
@@ -250,7 +346,7 @@ export default function BookingsPage() {
           "empty grid with floating text." The month nav above still
           shows which month we're on, so spatial context is preserved
           and the user can paginate with the chevrons. */}
-          {!isLoading && !isError && !hasBookings && (
+          {effectiveView === 'month' && !isLoading && !isError && !hasBookings && (
             <div className="flex min-h-[360px] flex-col items-center justify-center border border-dashed border-border/60 px-8 py-20 text-center">
               <p
                 className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
@@ -266,7 +362,7 @@ export default function BookingsPage() {
             </div>
           )}
 
-          {!isLoading && !isError && hasBookings && (
+          {effectiveView === 'month' && !isLoading && !isError && hasBookings && (
             <div>
               <div className="grid grid-cols-7 border-b border-border">
                 {WEEKDAY_LABELS_US.map((label) => (
@@ -343,6 +439,17 @@ export default function BookingsPage() {
                 })}
               </div>
             </div>
+          )}
+
+          {/* ── Staff week view ── */}
+          {effectiveView === 'staff' && (
+            <StaffWeekView
+              staff={activeStaff}
+              bookings={activeWeekBookings}
+              weekDays={weekDays}
+              tz={tz}
+              onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
+            />
           )}
         </TabsContent>
 
@@ -454,9 +561,20 @@ function SingleBookingSheet({
   });
 
   const rescheduleMutation = useMutation({
-    mutationFn: (startTime: string) => bookingApi.rescheduleBooking(booking.id, startTime),
+    mutationFn: (args: { startTime: string; staffMemberId: string | null }) =>
+      bookingApi.rescheduleBooking(booking.id, args.startTime, args.staffMemberId),
     onSuccess: () => invalidateAndClose(`${booking.serviceName} rescheduled.`),
   });
+
+  // Active staff for the reschedule dropdown — fetched lazily so the
+  // query only fires when the detail sheet is open. Same filtering as
+  // NewBookingSheet: qualified staff for the booked service, fall back
+  // to all active staff if no matches.
+  const { data: staffData } = useQuery({
+    queryKey: ['staff', 'active'],
+    queryFn: () => staffApi.list(true),
+  });
+  const activeStaff: StaffMemberRow[] = staffData?.staff ?? [];
 
   const statusMutation = useMutation({
     mutationFn: (status: 'COMPLETED' | 'NO_SHOW') =>
@@ -556,10 +674,15 @@ function SingleBookingSheet({
         {/* Inline reschedule form — replaces the actions menu when active */}
         {canReschedule && showReschedule && (
           <RescheduleForm
-            onConfirm={(iso) => rescheduleMutation.mutate(iso)}
+            onConfirm={(iso, staffMemberId) =>
+              rescheduleMutation.mutate({ startTime: iso, staffMemberId })
+            }
             onCancel={() => setShowReschedule(false)}
             isPending={rescheduleMutation.isPending}
             tz={tz}
+            serviceName={booking.serviceName}
+            currentStaffMemberId={booking.staffMemberId ?? ''}
+            activeStaff={activeStaff}
           />
         )}
 
@@ -1418,21 +1541,46 @@ function RescheduleForm({
   onCancel,
   isPending,
   tz,
+  serviceName,
+  currentStaffMemberId,
+  activeStaff,
 }: {
-  onConfirm: (iso: string) => void;
+  onConfirm: (iso: string, staffMemberId: string | null) => void;
   onCancel: () => void;
   isPending: boolean;
   tz: string;
+  serviceName: string;
+  currentStaffMemberId: string;
+  activeStaff: StaffMemberRow[];
 }) {
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedTime, setSelectedTime] = useState('');
   const [[calYear, calMonth], setCalCursor] = useState(() => currentMonth(tz));
+  const [staffMemberId, setStaffMemberId] = useState<string>(currentStaffMemberId);
 
   const calGrid = useMemo(() => buildMonthGrid(calYear, calMonth), [calYear, calMonth]);
 
   const timeSlots = useMemo(() => generateTimeSlots(), []);
 
   const calMonthLabel = formatMonth(calYear, calMonth);
+
+  // Qualified staff for this service — same logic as NewBookingSheet.
+  // Name-match is case-insensitive; if no staff match, show all active
+  // staff. The currently assigned staff member is always included so the
+  // dropdown can always reflect the booking's existing state.
+  const qualifiedStaff = useMemo(() => {
+    const normalized = serviceName.trim().toLowerCase();
+    if (!normalized) return activeStaff;
+    const matching = activeStaff.filter((s) =>
+      s.serviceAssignments.some((a) => a.salonService.name.toLowerCase() === normalized),
+    );
+    const base = matching.length > 0 ? matching : activeStaff;
+    if (currentStaffMemberId && !base.some((s) => s.id === currentStaffMemberId)) {
+      const current = activeStaff.find((s) => s.id === currentStaffMemberId);
+      return current ? [...base, current] : base;
+    }
+    return base;
+  }, [activeStaff, serviceName, currentStaffMemberId]);
 
   return (
     <div className="space-y-6 border border-border p-6">
@@ -1538,11 +1686,30 @@ function RescheduleForm({
         </div>
       )}
 
+      {/* Staff — only shown when the salon has at least one active staff member */}
+      {activeStaff.length > 0 && (
+        <EditorialField label="Staff" optional>
+          <EditorialSelect
+            value={staffMemberId}
+            onChange={setStaffMemberId}
+            placeholder="Unassigned"
+            options={[
+              { value: '', label: 'Unassigned' },
+              ...qualifiedStaff.map((s) => ({
+                value: s.id,
+                label: s.name,
+                sublabel: s.role ?? undefined,
+              })),
+            ]}
+          />
+        </EditorialField>
+      )}
+
       {/* Confirm */}
       {selectedDate && selectedTime && (
         <EditorialSubmitButton
           type="button"
-          onClick={() => onConfirm(toUTCISO(selectedDate, selectedTime, tz))}
+          onClick={() => onConfirm(toUTCISO(selectedDate, selectedTime, tz), staffMemberId || null)}
           loading={isPending}
           loadingText="Saving"
         >
@@ -1551,6 +1718,148 @@ function RescheduleForm({
         </EditorialSubmitButton>
       )}
     </div>
+  );
+}
+
+// ── Staff week view ───────────────────────────────────────────────
+//
+// One column per active staff + an "Unassigned" column at the end.
+// Each column lists the staff member's bookings chronologically for
+// the next 7 days. Clicking a booking opens the existing detail sheet.
+
+function StaffWeekView({
+  staff,
+  bookings,
+  weekDays,
+  tz,
+  onSelectBooking,
+}: {
+  staff: StaffMemberRow[];
+  bookings: BookingRecord[];
+  weekDays: string[];
+  tz: string;
+  onSelectBooking: (b: BookingRecord) => void;
+}) {
+  // Bucket bookings by staff id (null bucket for unassigned), keeping
+  // each list sorted chronologically. Bookings outside the week window
+  // were already filtered upstream via the query range.
+  const byStaff = useMemo(() => {
+    const map = new Map<string, BookingRecord[]>();
+    const push = (key: string, b: BookingRecord) => {
+      const list = map.get(key) ?? [];
+      list.push(b);
+      map.set(key, list);
+    };
+    for (const b of bookings) {
+      push(b.staffMemberId ?? '__unassigned__', b);
+    }
+    for (const list of map.values()) {
+      list.sort((a, z) => a.startTime.localeCompare(z.startTime));
+    }
+    return map;
+  }, [bookings]);
+
+  const columns: Array<{ key: string; name: string; role?: string | null }> = [
+    ...staff.map((s) => ({ key: s.id, name: s.name, role: s.role })),
+    { key: '__unassigned__', name: 'Unassigned', role: null },
+  ];
+
+  const weekRangeLabel = `${formatDateShort(weekDays[0])} – ${formatDateShort(weekDays[weekDays.length - 1])}`;
+
+  return (
+    <div className="space-y-4">
+      <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+        {weekRangeLabel}
+      </p>
+      <div className="overflow-x-auto">
+        <div
+          className="grid min-w-full border-t border-border"
+          style={{
+            gridTemplateColumns: `repeat(${columns.length}, minmax(180px, 1fr))`,
+          }}
+        >
+          {/* Column headers */}
+          {columns.map((col) => (
+            <div
+              key={`h-${col.key}`}
+              className="border-b border-r border-border px-4 py-4 last:border-r-0"
+            >
+              <p
+                className="font-display text-[18px] font-light leading-tight text-foreground"
+                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+              >
+                {col.name}
+              </p>
+              {col.role && (
+                <p className="mt-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
+                  {col.role}
+                </p>
+              )}
+            </div>
+          ))}
+
+          {/* Column bodies */}
+          {columns.map((col) => {
+            const list = byStaff.get(col.key) ?? [];
+            return (
+              <div
+                key={`b-${col.key}`}
+                className="min-h-[220px] border-b border-r border-border p-2 last:border-r-0"
+              >
+                {list.length === 0 ? (
+                  <p className="py-6 text-center text-[10px] uppercase tracking-[0.22em] text-muted-foreground/40">
+                    —
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {list.map((b) => (
+                      <li key={b.id}>
+                        <StaffWeekCell booking={b} tz={tz} onClick={() => onSelectBooking(b)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StaffWeekCell({
+  booking,
+  tz,
+  onClick,
+}: {
+  booking: BookingRecord;
+  tz: string;
+  onClick: () => void;
+}) {
+  const dateLabel = formatDateShort(dateOfBooking(booking.startTime, tz));
+  const time = fmtTime(booking.startTime, tz);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-full flex-col gap-1 border-l-2 border-transparent px-3 py-2 text-left transition-colors hover:border-accent/60 hover:bg-accent/[0.03]"
+    >
+      <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
+        <span
+          className={cn('h-[5px] w-[5px] rounded-full', STATUS_DOT_CLASSES[displayStatus(booking)])}
+        />
+        <span className="tabular-nums">{dateLabel}</span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">{time}</span>
+      </span>
+      <span className="truncate text-[13px] text-foreground transition-colors group-hover:text-accent">
+        {booking.serviceName}
+      </span>
+      {booking.customerName && (
+        <span className="truncate text-[11px] text-muted-foreground">{booking.customerName}</span>
+      )}
+    </button>
   );
 }
 
