@@ -8,7 +8,13 @@ import {
   EditorialCancelButton,
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
-import { bookingApi, salonApi, type SwitchProviderResult } from '@/lib/api-client';
+import {
+  bookingApi,
+  salonApi,
+  type EnabledProviderInfo,
+  type HistoryWindow,
+  type SwitchProviderResult,
+} from '@/lib/api-client';
 import { useToast } from '@/components/ui/editorial-toast';
 import { cn } from '@/lib/utils';
 import {
@@ -18,66 +24,24 @@ import {
 } from './business-hours-editor';
 
 /*
- * BookingProviderStep — onboarding step where the salon picks ONE booking
- * provider. Five first-class tiles + Built-in default + Smart Import
- * fallback + Fresha docs flow.
+ * BookingProviderStep — onboarding step where the salon connects a calendar.
  *
- * Calendly / Google Calendar / Square: OAuth redirect (uses
- * bookingApi.getAuthUrl, then full-page navigation back to onboarding).
- * Apple: inline ASP form (the wizard with screenshots is intentionally
- * minimal per HANDOFF.md — guided walkthrough can be a polish pass later).
- * Built-in: just calls bookingApi.switchProvider('BUILT_IN').
- * Fresha: documentation flow that captures the public booking URL +
- * routes the user to Google Calendar OAuth (Fresha → Google sync).
- * Smart Import: paste-text or CSV-text fallback for unsupported systems.
+ * Behavior is driven by GET /api/booking/providers which returns only the
+ * providers enabled via BOOKING_ENABLED_PROVIDERS. In the common MVP
+ * configuration this is Google Calendar only, and the UI collapses into a
+ * single "Connect with Google" card (no picker). If multiple providers are
+ * enabled the picker grid renders as a fallback.
+ *
+ * Apple and Built-in retain their inline forms for the multi-provider mode.
+ * The "Why Google?" bottom sheet explains the Fresha/Apple/Outlook
+ * sync story so users understand why one calendar is enough.
  */
 
 const ONBOARDING_FLAG = 'onboarding-in-progress';
 
 type ProviderId = 'CALENDLY' | 'GOOGLE_CALENDAR' | 'SQUARE' | 'APPLE_CALENDAR' | 'BUILT_IN';
 
-interface ProviderTile {
-  id: ProviderId | 'FRESHA';
-  title: string;
-  blurb: string;
-}
-
-const TILES: ProviderTile[] = [
-  {
-    id: 'CALENDLY',
-    title: 'Calendly',
-    blurb: 'Send self-serve booking links from every conversation.',
-  },
-  {
-    id: 'GOOGLE_CALENDAR',
-    title: 'Google Calendar',
-    blurb: 'Direct API booking with full availability sync.',
-  },
-  {
-    id: 'SQUARE',
-    title: 'Square Appointments',
-    blurb: 'Two-way sync with Square Bookings + Customers.',
-  },
-  {
-    id: 'APPLE_CALENDAR',
-    title: 'Apple Calendar',
-    blurb: 'iCloud sync via app-specific password.',
-  },
-  {
-    id: 'FRESHA',
-    title: 'Fresha',
-    blurb: 'Bridge through Google Calendar (no Fresha API).',
-  },
-  {
-    id: 'BUILT_IN',
-    title: 'Built-in scheduler',
-    blurb: 'Use VibeReception as your only calendar.',
-  },
-];
-
-const PROVIDER_LABELS: Record<string, string> = Object.fromEntries(
-  TILES.filter((t) => t.id !== 'FRESHA').map((t) => [t.id, t.title]),
-);
+const OAUTH_PROVIDERS: ReadonlySet<ProviderId> = new Set(['CALENDLY', 'GOOGLE_CALENDAR', 'SQUARE']);
 
 interface BookingProviderStepProps {
   onCompleted: () => void;
@@ -92,24 +56,37 @@ interface BookingProviderStepProps {
 export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStepProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [pickedTile, setPickedTile] = useState<ProviderTile['id'] | null>(null);
+  const [pickedTile, setPickedTile] = useState<ProviderId | null>(null);
+  const [showWhyGoogle, setShowWhyGoogle] = useState(false);
+
+  const { data: enabledData, isLoading: isProvidersLoading } = useQuery({
+    queryKey: ['booking-enabled-providers'],
+    queryFn: () => bookingApi.listEnabledProviders(),
+  });
+  const enabled: EnabledProviderInfo[] = enabledData?.providers ?? [];
 
   const { data: status, isLoading: isStatusLoading } = useQuery({
     queryKey: ['booking-status'],
     queryFn: () => bookingApi.getStatus(),
   });
 
-  // Auto-advance if a non-BUILT_IN provider is already connected.
-  // Only in onboarding mode (no onBack handler) — in Settings the user
-  // explicitly asked to switch providers, so we must render the grid
-  // even when a connection already exists. Otherwise Switch/Disconnect
-  // become inert (the step immediately fires onCompleted and unmounts).
+  // In single-provider onboarding mode, if already connected to that
+  // provider, show the post-connect window picker instead of re-connecting.
+  const singleProvider = enabled.length === 1 ? enabled[0] : null;
+  const alreadyConnectedSingle =
+    singleProvider &&
+    status?.connection &&
+    status.activeProvider === singleProvider.slug &&
+    status.connection.provider === singleProvider.slug;
+
+  // In settings mode (onBack present) and multi-provider mode, auto-advance
+  // when a non-BUILT_IN provider is connected — same as the old behavior.
   useEffect(() => {
     if (onBack) return;
-    if (status?.connection && status.activeProvider !== 'BUILT_IN') {
+    if (!singleProvider && status?.connection && status.activeProvider !== 'BUILT_IN') {
       onCompleted();
     }
-  }, [status?.connection, status?.activeProvider, onCompleted, onBack]);
+  }, [singleProvider, status?.connection, status?.activeProvider, onCompleted, onBack]);
 
   const oauthMutation = useMutation({
     mutationFn: async (provider: ProviderId) => {
@@ -124,7 +101,8 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
     onSuccess: (result: SwitchProviderResult) => {
       void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
       void queryClient.invalidateQueries({ queryKey: ['salon'] });
-      const label = PROVIDER_LABELS[result.activeProvider] ?? result.activeProvider;
+      const label =
+        enabled.find((p) => p.slug === result.activeProvider)?.displayName ?? result.activeProvider;
       if (result.reactivatedCount > 0) {
         toast({
           message: `Your ${result.reactivatedCount} ${label} service${result.reactivatedCount === 1 ? '' : 's'} are active again.`,
@@ -139,8 +117,8 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
     },
   });
 
-  function handleTileClick(id: ProviderTile['id']) {
-    if (id === 'CALENDLY' || id === 'GOOGLE_CALENDAR' || id === 'SQUARE') {
+  function handleTileClick(id: ProviderId) {
+    if (OAUTH_PROVIDERS.has(id)) {
       oauthMutation.mutate(id);
       return;
     }
@@ -148,44 +126,87 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
       switchMutation.mutate('BUILT_IN');
       return;
     }
-    // APPLE_CALENDAR / FRESHA use inline forms
     setPickedTile(id);
   }
 
-  const isLoading = isStatusLoading || oauthMutation.isPending || switchMutation.isPending;
+  const isLoading =
+    isProvidersLoading || isStatusLoading || oauthMutation.isPending || switchMutation.isPending;
 
+  // ── Single-provider connected: show history-window picker ────────
+  if (alreadyConnectedSingle && singleProvider) {
+    return (
+      <PostConnectWindow
+        provider={singleProvider}
+        accountEmail={status?.connection?.externalDisplayName ?? null}
+        onCompleted={onCompleted}
+      />
+    );
+  }
+
+  // ── Single-provider not-yet-connected: single connect card ───────
+  if (singleProvider && singleProvider.slug === 'GOOGLE_CALENDAR') {
+    return (
+      <div className="space-y-10">
+        <StepHeader
+          title="Connect your calendar"
+          blurb="VibeReception books appointments directly into your Google Calendar. No new tool to learn."
+        />
+
+        {oauthMutation.isError && (
+          <EditorialFormError>Couldn't start the connection — try again.</EditorialFormError>
+        )}
+
+        <ConnectCard
+          title={singleProvider.displayName}
+          blurb="We'll redirect you to Google. After you approve, we come back here."
+          ctaLabel="Continue with Google"
+          disabled={isLoading}
+          onClick={() => oauthMutation.mutate('GOOGLE_CALENDAR')}
+        />
+
+        <button
+          type="button"
+          onClick={() => setShowWhyGoogle(true)}
+          className="text-[12px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Why Google?
+        </button>
+
+        {showWhyGoogle && <WhyGoogleSheet onClose={() => setShowWhyGoogle(false)} />}
+
+        {onBack && (
+          <div className="flex items-center justify-start border-t border-border pt-8">
+            <EditorialCancelButton type="button" onClick={onBack}>
+              ← Back
+            </EditorialCancelButton>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Fallback: multi-provider picker (single non-Google provider, or
+  //    multiple enabled providers). Renders tiles for whatever the API
+  //    returned — disabled providers never show up here. ───────────
   return (
     <div className="space-y-10">
-      <header className="space-y-3">
-        <h2
-          className="font-display text-[28px] font-light leading-tight tracking-[-0.02em] text-foreground"
-          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
-        >
-          Pick your booking system
-        </h2>
-        <div className="h-px w-8 bg-accent" />
-        <p
-          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
-          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
-        >
-          VibeReception books appointments through whichever calendar you already use. Pick one. You
-          can switch later from settings.
-        </p>
-      </header>
+      <StepHeader
+        title="Connect your calendar"
+        blurb="Pick the calendar you already use. You can switch later from settings."
+      />
 
       {oauthMutation.isError && (
         <EditorialFormError>
-          Could not start the connection — try again or pick a different provider.
+          Couldn't start the connection — try again or pick a different calendar.
         </EditorialFormError>
       )}
 
-      {/* Provider tile grid */}
       <div className="grid grid-cols-2 gap-px bg-border">
-        {TILES.map((tile) => (
+        {enabled.map((p) => (
           <button
-            key={tile.id}
+            key={p.slug}
             type="button"
-            onClick={() => handleTileClick(tile.id)}
+            onClick={() => handleTileClick(p.slug)}
             disabled={isLoading}
             className={cn(
               'group flex flex-col items-start gap-2 bg-background p-6 text-left transition-colors',
@@ -193,31 +214,23 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
             )}
           >
             <div className="flex w-full items-start justify-between gap-4">
-              <span className="text-[14px] font-medium text-foreground">{tile.title}</span>
-              {onBack && status?.activeProvider === tile.id && (
+              <span className="text-[14px] font-medium text-foreground">{p.displayName}</span>
+              {onBack && status?.activeProvider === p.slug && (
                 <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
               )}
             </div>
-            <p className="text-[12px] leading-relaxed text-muted-foreground">{tile.blurb}</p>
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
+              {providerBlurb(p.slug)}
+            </p>
           </button>
         ))}
       </div>
 
-      {/* Inline forms for picked tiles */}
       {pickedTile === 'APPLE_CALENDAR' && (
         <AppleConnectForm
           onSuccess={() => {
             void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
             onCompleted();
-          }}
-          onCancel={() => setPickedTile(null)}
-        />
-      )}
-      {pickedTile === 'FRESHA' && (
-        <FreshaConnectForm
-          onSuccess={() => {
-            // Fresha routes through Google Calendar OAuth — kick that off after capture
-            oauthMutation.mutate('GOOGLE_CALENDAR');
           }}
           onCancel={() => setPickedTile(null)}
         />
@@ -234,6 +247,207 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
   );
 }
 
+// ── Shared primitives ─────────────────────────────────────────────
+
+function StepHeader({ title, blurb }: { title: string; blurb: string }) {
+  return (
+    <header className="space-y-3">
+      <h2
+        className="font-display text-[28px] font-light leading-tight tracking-[-0.02em] text-foreground"
+        style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+      >
+        {title}
+      </h2>
+      <div className="h-px w-8 bg-accent" />
+      <p
+        className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+        style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+      >
+        {blurb}
+      </p>
+    </header>
+  );
+}
+
+function ConnectCard({
+  title,
+  blurb,
+  ctaLabel,
+  disabled,
+  onClick,
+}: {
+  title: string;
+  blurb: string;
+  ctaLabel: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="border border-border bg-background p-8">
+      <div className="space-y-2">
+        <h3 className="text-[16px] font-medium text-foreground">{title}</h3>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">{blurb}</p>
+      </div>
+      <div className="mt-6">
+        <EditorialSubmitButton type="button" onClick={onClick} loading={disabled}>
+          {ctaLabel}
+        </EditorialSubmitButton>
+      </div>
+    </div>
+  );
+}
+
+function providerBlurb(slug: ProviderId): string {
+  switch (slug) {
+    case 'CALENDLY':
+      return 'Send self-serve booking links from every conversation.';
+    case 'GOOGLE_CALENDAR':
+      return 'Direct API booking with full availability sync.';
+    case 'SQUARE':
+      return 'Two-way sync with Square Bookings + Customers.';
+    case 'APPLE_CALENDAR':
+      return 'iCloud sync via app-specific password.';
+    case 'BUILT_IN':
+      return 'Use VibeReception as your only calendar.';
+  }
+}
+
+// ── Post-connect history window picker ───────────────────────────
+
+const WINDOW_OPTIONS: { value: HistoryWindow; label: string }[] = [
+  { value: 30, label: 'Last 30 days' },
+  { value: 90, label: 'Last 90 days' },
+  { value: 180, label: 'Last 180 days' },
+  { value: 'all', label: 'All history' },
+];
+
+function PostConnectWindow({
+  provider,
+  accountEmail,
+  onCompleted,
+}: {
+  provider: EnabledProviderInfo;
+  accountEmail: string | null;
+  onCompleted: () => void;
+}) {
+  const [window, setWindow] = useState<HistoryWindow>(90);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const importMutation = useMutation({
+    mutationFn: () => bookingApi.refreshBookings(window),
+    onSuccess: (result) => {
+      toast({ message: `Importing ${result.imported} bookings from your calendar.` });
+      void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
+      onCompleted();
+    },
+  });
+
+  return (
+    <div className="space-y-10">
+      <StepHeader
+        title="Calendar connected"
+        blurb={
+          accountEmail
+            ? `Connected as ${accountEmail}. Choose how much history to bring in.`
+            : 'Choose how much history to bring in.'
+        }
+      />
+
+      <div className="border border-border bg-background p-8">
+        <div className="space-y-2">
+          <h3 className="text-[16px] font-medium text-foreground">
+            Import history from {provider.displayName}
+          </h3>
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
+            Past appointments become customer records your AI can use. You can re-run this anytime.
+          </p>
+        </div>
+
+        <fieldset className="mt-6 grid grid-cols-2 gap-px bg-border md:grid-cols-4">
+          {WINDOW_OPTIONS.map((opt) => (
+            <label
+              key={String(opt.value)}
+              className={cn(
+                'cursor-pointer bg-background p-4 text-center transition-colors',
+                window === opt.value
+                  ? 'bg-accent/[0.08] text-foreground'
+                  : 'text-muted-foreground hover:bg-accent/[0.04]',
+              )}
+            >
+              <input
+                type="radio"
+                name="history-window"
+                value={String(opt.value)}
+                checked={window === opt.value}
+                onChange={() => setWindow(opt.value)}
+                className="sr-only"
+              />
+              <span className="text-[13px] font-medium">{opt.label}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        {importMutation.isError && (
+          <div className="mt-6">
+            <EditorialFormError>Couldn't start the import — try again.</EditorialFormError>
+          </div>
+        )}
+
+        <div className="mt-6 flex items-center justify-end gap-6">
+          <EditorialCancelButton type="button" onClick={onCompleted}>
+            Skip for now
+          </EditorialCancelButton>
+          <EditorialSubmitButton
+            type="button"
+            onClick={() => importMutation.mutate()}
+            loading={importMutation.isPending}
+            loadingText="Starting"
+          >
+            Start import
+          </EditorialSubmitButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── "Why Google?" bottom sheet ───────────────────────────────────
+
+function WhyGoogleSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md border border-border bg-background p-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-[16px] font-medium text-foreground">Why Google Calendar?</h3>
+        <div className="mt-4 space-y-3 text-[13px] leading-relaxed text-muted-foreground">
+          <p>Your calendar doesn't need to be Google-native. Most other tools sync to it:</p>
+          <ul className="ml-4 list-disc space-y-1">
+            <li>Fresha → enable "Sync to Google" in Fresha settings</li>
+            <li>Apple Calendar → add your Google account in Settings</li>
+            <li>Outlook → Microsoft provides a two-way Google sync</li>
+          </ul>
+          <p>
+            We write appointments to Google once; everything else follows. One calendar, everywhere.
+          </p>
+        </div>
+        <div className="mt-6 flex justify-end">
+          <EditorialCancelButton type="button" onClick={onClose}>
+            Got it
+          </EditorialCancelButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Built-in inline business hours form ───────────────────────────
 
 /**
@@ -241,12 +455,6 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
  * instead of switching immediately. The built-in scheduler needs working
  * hours to compute free slots — without them, availability queries
  * return empty and the AI can never offer a time.
- *
- * On submit we:
- *   1. PATCH the salon with the new businessHours
- *   2. call /api/booking/switch with provider='BUILT_IN' (which now
- *      validates that businessHours is set — step 1 must happen first)
- *   3. fire onSuccess() which invalidates queries + advances the step
  *
  * Exported because the Settings → Booking panel renders it directly as
  * the Disconnect flow: clicking Disconnect should land the user on the
@@ -261,8 +469,6 @@ export function BuiltInConnectForm({
 }) {
   const [hours, setHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
 
-  // Prefill from the salon row if hours were already set previously
-  // (e.g. user went through this flow before and is revisiting).
   const { data: salon } = useQuery({
     queryKey: ['salon', 'me'],
     queryFn: () => salonApi.getSalon(),
@@ -407,71 +613,6 @@ function AppleConnectForm({
         <EditorialSubmitButton type="submit" loading={mutation.isPending} loadingText="Connecting">
           Connect Apple
         </EditorialSubmitButton>
-      </div>
-    </form>
-  );
-}
-
-// ── Fresha capture form ────────────────────────────────────────────
-
-function FreshaConnectForm({
-  onSuccess,
-  onCancel,
-}: {
-  onSuccess: () => void;
-  onCancel: () => void;
-}) {
-  // Fresha doesn't expose a public API for third parties — the connection is
-  // a documentation flow. We capture the user's public booking URL so the AI
-  // can hand off to it, then we redirect them through Google Calendar OAuth
-  // (Fresha → native Google sync → us).
-  const [bookingUrl, setBookingUrl] = useState('');
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!bookingUrl.trim()) return;
-    // We deliberately don't persist the Fresha URL for MVP — Settings has a
-    // dedicated panel for that. Just chain into Google OAuth so the user
-    // ends up on the correct provider.
-    onSuccess();
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6 border border-border bg-transparent p-8">
-      <div className="space-y-2">
-        <h3
-          className="font-display text-[22px] font-light italic leading-tight text-foreground"
-          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-        >
-          Connect Fresha
-        </h3>
-        <p className="text-[12px] leading-relaxed text-muted-foreground">
-          Fresha doesn't have a public API for third parties. To use it with VibeReception:
-        </p>
-        <ol className="ml-4 list-decimal space-y-1 text-[12px] text-muted-foreground">
-          <li>Open Fresha → Settings → Integrations → Google Calendar</li>
-          <li>Enable two-way sync to your business Google account</li>
-          <li>Paste your Fresha public booking page URL below</li>
-          <li>Then click Continue — we'll connect Google Calendar next</li>
-        </ol>
-      </div>
-
-      <EditorialField label="Fresha booking URL" htmlFor="fresha-url">
-        <EditorialInput
-          id="fresha-url"
-          type="url"
-          value={bookingUrl}
-          onChange={(e) => setBookingUrl(e.target.value)}
-          placeholder="https://www.fresha.com/your-salon"
-          required
-        />
-      </EditorialField>
-
-      <div className="flex items-center justify-end gap-6 pt-2">
-        <EditorialCancelButton type="button" onClick={onCancel}>
-          Cancel
-        </EditorialCancelButton>
-        <EditorialSubmitButton type="submit">Continue → Google Calendar</EditorialSubmitButton>
       </div>
     </form>
   );
