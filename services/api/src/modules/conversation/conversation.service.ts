@@ -39,6 +39,52 @@ type ConversationWithMessages = Prisma.ConversationGetPayload<{
 /** The holding DM sent to the customer when the AI escalates to a human. */
 const HANDOFF_HOLDING_MESSAGE = 'Thanks for your patience! A team member will be with you shortly.';
 
+/**
+ * Phrases that signal the customer doesn't care which staff member books them.
+ * Used as a server-side backstop for the ASK_CUSTOMER policy — once the
+ * customer says any of these, the AI is allowed to book without a staff id.
+ */
+const NO_PREFERENCE_PATTERN =
+  /\b(anyone|any (?:stylist|one|staff|person|tech)|doesn'?t matter|no preference|whoever|don'?t care|don'?t mind|whatever|indifferent)\b/i;
+
+/**
+ * Server-side enforcement for ASK_CUSTOMER policy.
+ *
+ * When the salon has staffAssignmentPolicy=ASK_CUSTOMER and at least two
+ * qualified staff for the requested service, the AI must ask the customer
+ * which stylist they prefer before calling book_appointment. Prompt-level
+ * instructions aren't reliable in all conversational patterns (Claude
+ * sometimes prioritises perceived user intent to book). This guard returns
+ * a structured tool-result that forces the AI to reply with a question on
+ * this turn and try again on the next.
+ *
+ * Returns null when booking may proceed. Returns a tool-result string when
+ * the AI must ask first — the caller returns this directly from the
+ * book_appointment handler.
+ */
+function enforceAskCustomerPolicy(params: {
+  policy: 'ASK_CUSTOMER' | 'LEAVE_UNASSIGNED' | 'AUTO_LEAST_BOOKED' | null | undefined;
+  staffMemberId: string | null | undefined;
+  qualifiedStaff: Array<{ id: string; name: string }>;
+  conversationHistory: Pick<Message, 'role' | 'content'>[];
+}): string | null {
+  if (params.policy !== 'ASK_CUSTOMER') return null;
+  if (params.staffMemberId) return null;
+  if (params.qualifiedStaff.length < 2) return null;
+
+  const userSaidNoPreference = params.conversationHistory.some(
+    (m) => m.role === MessageRole.USER && NO_PREFERENCE_PATTERN.test(m.content),
+  );
+  if (userSaidNoPreference) return null;
+
+  return JSON.stringify({
+    type: 'ask_staff_first',
+    message:
+      "Under this salon's ASK_CUSTOMER policy, you must ask the customer which stylist they prefer BEFORE booking. Do not call book_appointment this turn. Reply with a plain-text question listing the qualified stylists below, then stop and wait for their reply.",
+    qualifiedStaff: params.qualifiedStaff.map((s) => s.name),
+  });
+}
+
 const salonWithActiveServicesInclude = {
   services: {
     where: { isActive: true },
@@ -337,6 +383,20 @@ export class ConversationService {
           const service = salon.services.find(
             (s) => s.name.toLowerCase() === serviceName.toLowerCase(),
           );
+
+          // Server-side backstop for ASK_CUSTOMER policy (AI prompt-adherence
+          // is fragile when user intent reads as an immediate book request).
+          const qualifiedStaff = staffMembers.filter((s) =>
+            service ? s.services.includes(service.name) : s.services.length > 0,
+          );
+          const askFirst = enforceAskCustomerPolicy({
+            policy: salon.staffAssignmentPolicy,
+            staffMemberId: input.staff_member_id as string | undefined,
+            qualifiedStaff,
+            conversationHistory: history,
+          });
+          if (askFirst) return askFirst;
+
           const result = await this.bookingService.createBookingOrLink(salonId, {
             serviceId: service?.id,
             serviceName,
@@ -795,6 +855,18 @@ export class ConversationService {
           const service = salon.services.find(
             (s) => s.name.toLowerCase() === serviceName.toLowerCase(),
           );
+
+          const qualifiedStaff = staffCtx2.filter((s) =>
+            service ? s.services.includes(service.name) : s.services.length > 0,
+          );
+          const askFirst = enforceAskCustomerPolicy({
+            policy: salon.staffAssignmentPolicy,
+            staffMemberId: input.staff_member_id as string | undefined,
+            qualifiedStaff,
+            conversationHistory: history,
+          });
+          if (askFirst) return askFirst;
+
           const result = await this.bookingService.createBookingOrLink(salonId, {
             serviceId: service?.id,
             serviceName,

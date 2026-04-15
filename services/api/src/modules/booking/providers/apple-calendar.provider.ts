@@ -318,6 +318,7 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
           createdVia: BookingCreatedVia.AI_BOT,
           notes: params.notes ?? null,
           conversationId: params.conversationId ?? null,
+          isSandbox: params.isSandbox ?? false,
         },
       });
 
