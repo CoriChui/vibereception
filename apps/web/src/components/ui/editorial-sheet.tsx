@@ -764,6 +764,15 @@ interface EditorialSelectProps {
   'aria-labelledby'?: string;
 }
 
+// Radix's <Select.Item /> forbids empty-string values (it reserves '' for
+// "clear the selection"). Some callers legitimately want an option whose
+// semantic value is '' (e.g. "Unassigned" staff). We transparently swap in a
+// sentinel token on the way into Radix, and swap it back on the way out — so
+// the public API of EditorialSelect keeps accepting ''.
+const EDITORIAL_SELECT_EMPTY_SENTINEL = '__editorial_select_empty__';
+const toRadixValue = (v: string) => (v === '' ? EDITORIAL_SELECT_EMPTY_SENTINEL : v);
+const fromRadixValue = (v: string) => (v === EDITORIAL_SELECT_EMPTY_SENTINEL ? '' : v);
+
 function EditorialSelect({
   value,
   onChange,
@@ -776,7 +785,11 @@ function EditorialSelect({
   'aria-labelledby': ariaLabelledBy,
 }: EditorialSelectProps) {
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onChange} disabled={disabled}>
+    <SelectPrimitive.Root
+      value={toRadixValue(value)}
+      onValueChange={(next) => onChange(fromRadixValue(next))}
+      disabled={disabled}
+    >
       <SelectPrimitive.Trigger
         id={id}
         aria-label={ariaLabel}
@@ -804,7 +817,7 @@ function EditorialSelect({
             {options.map((opt) => (
               <SelectPrimitive.Item
                 key={opt.value}
-                value={opt.value}
+                value={toRadixValue(opt.value)}
                 disabled={opt.disabled}
                 className="group/item relative flex w-full cursor-pointer select-none items-center gap-3 py-3 pl-6 pr-8 text-[13px] tracking-[0.005em] text-muted-foreground outline-none transition-colors data-[highlighted]:bg-accent/[0.06] data-[state=checked]:bg-accent/[0.05] data-[state=checked]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
               >
