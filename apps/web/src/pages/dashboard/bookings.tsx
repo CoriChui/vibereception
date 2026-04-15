@@ -30,9 +30,11 @@ import { useToast } from '@/components/ui/editorial-toast';
 import {
   bookingApi,
   salonApi,
+  staffApi,
   type BookingCreatedVia,
   type BookingRecord,
   type BookingStatus,
+  type StaffMemberRow,
 } from '@/lib/api-client';
 import {
   DropdownMenu,
@@ -130,7 +132,7 @@ export default function BookingsPage() {
     queryKey: ['booking-status'],
     queryFn: () => bookingApi.getStatus(),
   });
-  const isBuiltIn = bookingStatus?.activeProvider === 'BUILT_IN';
+  const canCreateBooking = bookingStatus?.capabilities?.canCreateBooking ?? false;
 
   const grid = useMemo(() => buildMonthGrid(curYear, curMonth), [curYear, curMonth]);
 
@@ -213,7 +215,7 @@ export default function BookingsPage() {
               >
                 Today
               </button>
-              {isBuiltIn && (
+              {canCreateBooking && (
                 <button
                   type="button"
                   onClick={() => {
@@ -288,10 +290,10 @@ export default function BookingsPage() {
                       className={cn(
                         'min-h-[120px] border-b border-r border-border p-2 transition-colors',
                         inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
-                        isBuiltIn && inMonth && 'cursor-pointer hover:bg-accent/[0.02]',
+                        canCreateBooking && inMonth && 'cursor-pointer hover:bg-accent/[0.02]',
                       )}
                       onClick={() => {
-                        if (!isBuiltIn || !inMonth) return;
+                        if (!canCreateBooking || !inMonth) return;
                         setNewBookingDate(dayStr);
                         setNewBookingOpen(true);
                       }}
@@ -360,7 +362,7 @@ export default function BookingsPage() {
           <SingleBookingSheet
             booking={detail.booking}
             tz={tz}
-            isBuiltIn={isBuiltIn}
+            isBuiltIn={canCreateBooking}
             onSelectRelated={(b) => setDetail({ kind: 'single', booking: b })}
             onCancelled={() => setDetail(null)}
           />
@@ -725,6 +727,25 @@ function NewBookingSheet({
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [customerName, setCustomerName] = useState('');
   const [notes, setNotes] = useState('');
+  const [staffMemberId, setStaffMemberId] = useState<string>('');
+
+  // Active staff for the dropdown. Hidden entirely when the salon has no staff.
+  const { data: staffData } = useQuery({
+    queryKey: ['staff', 'active'],
+    queryFn: () => staffApi.list(true),
+  });
+  const activeStaff: StaffMemberRow[] = staffData?.staff ?? [];
+  // When a service is typed, filter to staff assigned to a matching service.
+  // Name-match is case-insensitive; if no staff match, show all active staff
+  // (the owner may be booking a service that's not yet in any roster).
+  const qualifiedStaff = useMemo(() => {
+    const normalized = serviceName.trim().toLowerCase();
+    if (!normalized) return activeStaff;
+    const matching = activeStaff.filter((s) =>
+      s.serviceAssignments.some((a) => a.salonService.name.toLowerCase() === normalized),
+    );
+    return matching.length > 0 ? matching : activeStaff;
+  }, [activeStaff, serviceName]);
 
   // Calendar state
   const [[calYear, calMonth], setCalCursor] = useState(() =>
@@ -747,6 +768,7 @@ function NewBookingSheet({
         durationMinutes,
         ...(customerName.trim() && { customerName: customerName.trim() }),
         ...(notes.trim() && { notes: notes.trim() }),
+        ...(staffMemberId && { staffMemberId }),
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
@@ -880,6 +902,24 @@ function NewBookingSheet({
               onChange={(e) => setCustomerName(e.target.value)}
             />
           </EditorialField>
+
+          {activeStaff.length > 0 && (
+            <EditorialField label="Staff" optional>
+              <select
+                value={staffMemberId}
+                onChange={(e) => setStaffMemberId(e.target.value)}
+                className="w-full border-b border-border bg-transparent py-2 text-[14px] text-foreground outline-none transition-colors focus:border-accent"
+              >
+                <option value="">Unassigned</option>
+                {qualifiedStaff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {s.role ? ` — ${s.role}` : ''}
+                  </option>
+                ))}
+              </select>
+            </EditorialField>
+          )}
 
           <EditorialField label="Notes" optional>
             <EditorialTextarea

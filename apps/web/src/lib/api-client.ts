@@ -492,6 +492,7 @@ export const bookingApi = {
     customerPhone?: string;
     customerEmail?: string;
     notes?: string;
+    staffMemberId?: string | null;
   }): Promise<unknown> {
     return apiClient('/booking', { method: 'POST', body: data });
   },
