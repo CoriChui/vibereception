@@ -7,6 +7,7 @@ import { BookingService } from './booking.service.js';
 import { CustomersController } from './customers.controller.js';
 import { ImportJobRunner } from './import/import-job-runner.service.js';
 import { ExtractorService } from './import/extractor.service.js';
+import { ImageNormalizerService } from './import/normalizers/image.normalizer.js';
 import { SmartImportService } from './import/smart-import.service.js';
 import { SmartImportController } from './import/smart-import.controller.js';
 import { AppleCalendarBookingProvider } from './providers/apple-calendar.provider.js';
@@ -42,6 +43,7 @@ import { WatchChannelRenewalService } from './watch-channel-renewal.service.js';
     BookingProviderRegistry,
     ImportJobRunner,
     ExtractorService,
+    ImageNormalizerService,
     SmartImportService,
     BuiltInBookingProvider,
     CalendlyBookingProvider,

@@ -23,7 +23,18 @@ import { bookingApi } from '@/lib/api-client';
  */
 
 const ACCEPTED_EXTENSIONS =
-  '.csv,.xlsx,.xls,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
+  '.csv,.xlsx,.xls,.txt,.pdf,.png,.jpg,.jpeg,.webp,.gif,' +
+  'text/csv,text/plain,' +
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,' +
+  'application/pdf,image/*';
+
+const SUPPORTED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 interface SmartImportFormProps {
   onSuccess: () => void;
@@ -34,13 +45,21 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
+  const [fileSize, setFileSize] = useState<number | null>(null);
+  /** When set, submit uploads the raw binary file via /upload/file. */
+  const [binaryFile, setBinaryFile] = useState<File | null>(null);
   const [source, setSource] = useState<'SMART_IMPORT_CSV' | 'SMART_IMPORT_PASTE'>(
     'SMART_IMPORT_PASTE',
   );
   const [jobId, setJobId] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const uploadMutation = useMutation({
-    mutationFn: () => bookingApi.smartImportUpload({ source, rawText: text }),
+    mutationFn: () =>
+      binaryFile
+        ? bookingApi.smartImportUploadFile(binaryFile)
+        : bookingApi.smartImportUpload({ source, rawText: text }),
     onSuccess: (job) => setJobId(job.jobId),
   });
 
@@ -65,13 +84,31 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
     },
   });
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  function selectFile(file: File) {
     const ext = file.name.split('.').pop()?.toLowerCase();
+    const mime = (file.type || '').toLowerCase();
     setFileName(file.name);
+    setFileSize(file.size);
+    setLocalError(null);
 
+    if (mime === 'application/pdf' || ext === 'pdf') {
+      // PDF → send binary to server
+      setBinaryFile(file);
+      setText('');
+      return;
+    }
+    if (mime.startsWith('image/') || SUPPORTED_IMAGE_MIME.has(`image/${ext}`)) {
+      if (!SUPPORTED_IMAGE_MIME.has(mime)) {
+        setLocalError(`Unsupported image type: ${mime || ext}`);
+        return;
+      }
+      setBinaryFile(file);
+      setText('');
+      return;
+    }
+
+    // Text-based uploads are parsed client-side as before.
+    setBinaryFile(null);
     if (ext === 'xlsx' || ext === 'xls') {
       // Parse Excel → CSV on the client
       const reader = new FileReader();
@@ -94,6 +131,19 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
     }
   }
 
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    selectFile(file);
+  }
+
+  function handleDrop(e: React.DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) selectFile(file);
+  }
+
   const previewBookings = (job?.preview as { bookings?: unknown[] } | null)?.bookings ?? [];
 
   return (
@@ -101,16 +151,44 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
       {!jobId && (
         <>
           <EditorialField label="Upload file" htmlFor="import-file" optional>
-            <input
-              id="import-file"
-              type="file"
-              accept={ACCEPTED_EXTENSIONS}
-              onChange={handleFileChange}
-              className="block text-[12px] text-muted-foreground file:mr-4 file:border-0 file:bg-transparent file:text-[10px] file:font-medium file:uppercase file:tracking-[0.22em] file:text-foreground hover:file:text-accent"
-            />
-            <p className="mt-1 text-[10px] text-muted-foreground/60">
-              CSV, Excel (.xlsx, .xls), or plain text
-            </p>
+            <label
+              htmlFor="import-file"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={`flex cursor-pointer flex-col items-start gap-1 border border-dashed px-4 py-3 text-[12px] transition-colors ${
+                isDragging
+                  ? 'border-accent bg-accent/5 text-foreground'
+                  : 'border-border text-muted-foreground hover:border-accent hover:text-foreground'
+              }`}
+            >
+              <input
+                id="import-file"
+                type="file"
+                accept={ACCEPTED_EXTENSIONS}
+                onChange={handleFileChange}
+                className="sr-only"
+              />
+              {fileName ? (
+                <>
+                  <span className="truncate text-foreground">{fileName}</span>
+                  <span className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                    {fileSize !== null ? formatBytes(fileSize) : ''}
+                    {binaryFile ? ' — sent as file' : ' — parsed as text'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Click or drop a file here</span>
+                  <span className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground/60">
+                    CSV, Excel, PDF, or image (JPG, PNG, WebP, GIF)
+                  </span>
+                </>
+              )}
+            </label>
           </EditorialField>
           <EditorialField label="Or paste appointments" htmlFor="paste">
             <EditorialTextarea
@@ -119,14 +197,21 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
               onChange={(e) => {
                 setText(e.target.value);
                 setFileName(null);
+                setFileSize(null);
+                setBinaryFile(null);
                 setSource('SMART_IMPORT_PASTE');
               }}
               placeholder="Sarah Smith, haircut, Thursday 2pm, sarah@example.com&#10;..."
               rows={6}
             />
           </EditorialField>
+          {localError && <EditorialFormError>{localError}</EditorialFormError>}
           {uploadMutation.isError && (
-            <EditorialFormError>Upload failed — please try again.</EditorialFormError>
+            <EditorialFormError>
+              {uploadMutation.error instanceof Error
+                ? uploadMutation.error.message
+                : 'Upload failed — please try again.'}
+            </EditorialFormError>
           )}
           <div className="flex items-center justify-end gap-6">
             <EditorialCancelButton type="button" onClick={onCancel}>
@@ -137,7 +222,7 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
               onClick={() => uploadMutation.mutate()}
               loading={uploadMutation.isPending}
               loadingText="Uploading"
-              disabled={!text.trim()}
+              disabled={!binaryFile && !text.trim()}
             >
               Upload{fileName ? ` "${fileName}"` : ''}
             </EditorialSubmitButton>

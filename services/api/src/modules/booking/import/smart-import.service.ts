@@ -20,6 +20,11 @@ import type { ImportJobContext, ImportJobHandler, ImportJobResult } from './impo
 import { ExtractorService, type ExtractedBooking } from './extractor.service.js';
 import { normalizeCsv } from './normalizers/csv.normalizer.js';
 import { normalizePasteText } from './normalizers/paste-text.normalizer.js';
+import { normalizePdf, PdfHasNoTextError } from './normalizers/pdf.normalizer.js';
+import {
+  ImageNormalizerService,
+  isSupportedImageMediaType,
+} from './normalizers/image.normalizer.js';
 
 /*
  * SmartImportService — orchestrates the universal "Smart Import" pipeline
@@ -38,16 +43,32 @@ import { normalizePasteText } from './normalizers/paste-text.normalizer.js';
  *      commits or cancels. commit() merges the records into the live
  *      Customer + Booking tables and marks the job COMPLETED.
  *
- * MVP scope: only CSV and paste-text sources are supported. XLSX, PDF,
- * and image sources are deferred to a follow-up feature — see
- * .planning HANDOFF.md.
+ * Supported sources: CSV, paste-text, PDF (text-layer), and image (via
+ * Claude vision OCR). For PDF + image the raw upload is persisted on the
+ * job as a base64 payload so the runner can pick it up asynchronously —
+ * same contract as the text sources, just a different phase shape.
  */
 
-const SUPPORTED_SOURCES: ImportJobSource[] = ['SMART_IMPORT_CSV', 'SMART_IMPORT_PASTE'];
+const SUPPORTED_SOURCES: ImportJobSource[] = [
+  'SMART_IMPORT_CSV',
+  'SMART_IMPORT_PASTE',
+  'SMART_IMPORT_PDF',
+  'SMART_IMPORT_IMAGE',
+];
 
 interface InputPhasePayload {
   phase: 'input';
   rawText: string;
+}
+
+interface BinaryInputPayload {
+  phase: 'binary-input';
+  /** Base64-encoded upload — decoded back to Buffer on pickup. */
+  base64: string;
+  /** MIME type (e.g. application/pdf, image/png). */
+  mediaType: string;
+  /** Original filename for logging — never used as a URL. */
+  filename?: string;
 }
 
 interface StagedPhasePayload {
@@ -57,7 +78,7 @@ interface StagedPhasePayload {
   tokenUsage: { inputTokens: number; outputTokens: number };
 }
 
-type StagedDataValue = InputPhasePayload | StagedPhasePayload;
+type StagedDataValue = InputPhasePayload | BinaryInputPayload | StagedPhasePayload;
 
 @Injectable()
 export class SmartImportService implements OnModuleInit, ImportJobHandler {
@@ -70,6 +91,7 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
     private readonly prisma: PrismaService,
     private readonly runner: ImportJobRunner,
     private readonly extractor: ExtractorService,
+    private readonly imageNormalizer: ImageNormalizerService,
   ) {}
 
   onModuleInit(): void {
@@ -122,6 +144,57 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
       },
     });
     this.logger.log(`Smart Import enqueued: job=${job.id} source=${params.source}`);
+    return job;
+  }
+
+  /**
+   * Stage a binary Smart Import job (PDF or image upload). We persist the
+   * raw bytes as base64 on the job row so the background runner can pick it
+   * up independently of this request. Logged as type + size only — never
+   * the bytes themselves.
+   */
+  async enqueueBinary(params: {
+    salonId: string;
+    source: ImportJobSource;
+    buffer: Buffer;
+    mediaType: string;
+    filename?: string;
+  }): Promise<ImportJob> {
+    if (params.source !== 'SMART_IMPORT_PDF' && params.source !== 'SMART_IMPORT_IMAGE') {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.BOOKING.IMPORT_FAILED,
+            message: `Binary upload is not supported for source ${params.source}`,
+          },
+        ],
+      });
+    }
+    if (!params.buffer || params.buffer.length === 0) {
+      throw new BadRequestException({
+        errors: [
+          { code: ErrorCodes.BOOKING.IMPORT_FAILED, message: 'No file content provided to import' },
+        ],
+      });
+    }
+
+    const payload: BinaryInputPayload = {
+      phase: 'binary-input',
+      base64: params.buffer.toString('base64'),
+      mediaType: params.mediaType,
+      filename: params.filename,
+    };
+    const job = await this.prisma.importJob.create({
+      data: {
+        salonId: params.salonId,
+        source: params.source,
+        status: 'PENDING',
+        stagedData: payload as unknown as Prisma.InputJsonValue,
+      },
+    });
+    this.logger.log(
+      `Smart Import binary enqueued: job=${job.id} source=${params.source} mediaType=${params.mediaType} bytes=${params.buffer.length}`,
+    );
     return job;
   }
 
@@ -260,7 +333,7 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
 
   async run(job: ImportJob, ctx: ImportJobContext): Promise<ImportJobResult> {
     const staged = job.stagedData as unknown as StagedDataValue | null;
-    if (!staged || staged.phase !== 'input') {
+    if (!staged || (staged.phase !== 'input' && staged.phase !== 'binary-input')) {
       throw new Error('Smart Import job has no input payload');
     }
 
@@ -277,10 +350,7 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
     }
 
     // Normalize: route by source to the right normalizer.
-    const normalized =
-      job.source === 'SMART_IMPORT_CSV'
-        ? normalizeCsv(staged.rawText).rawText
-        : normalizePasteText(staged.rawText).rawText;
+    const normalized = await this.normalizeForSource(job.source, staged);
 
     await ctx.updateProgress(0, 1);
 
@@ -314,6 +384,52 @@ export class SmartImportService implements OnModuleInit, ImportJobHandler {
   }
 
   // ── Helpers ──────────────────────────────────────────────────────
+
+  /**
+   * Route a staged input payload to the correct normalizer based on the
+   * job source. Returns plain text suitable for the Haiku extractor.
+   */
+  private async normalizeForSource(
+    source: ImportJobSource,
+    staged: InputPhasePayload | BinaryInputPayload,
+  ): Promise<string> {
+    if (staged.phase === 'input') {
+      return source === 'SMART_IMPORT_CSV'
+        ? normalizeCsv(staged.rawText).rawText
+        : normalizePasteText(staged.rawText).rawText;
+    }
+
+    const buffer = Buffer.from(staged.base64, 'base64');
+
+    if (source === 'SMART_IMPORT_PDF') {
+      try {
+        const result = await normalizePdf(buffer);
+        return result.rawText;
+      } catch (err) {
+        if (err instanceof PdfHasNoTextError) {
+          throw new Error(
+            'PDF has no extractable text layer. Re-upload each page as an image for OCR.',
+          );
+        }
+        throw err;
+      }
+    }
+
+    if (source === 'SMART_IMPORT_IMAGE') {
+      if (!isSupportedImageMediaType(staged.mediaType)) {
+        throw new Error(
+          `Unsupported image media type: ${staged.mediaType} (expected image/jpeg, image/png, image/gif, or image/webp)`,
+        );
+      }
+      const result = await this.imageNormalizer.normalize({
+        buffer,
+        mediaType: staged.mediaType,
+      });
+      return result.rawText;
+    }
+
+    throw new Error(`Unsupported binary source: ${source}`);
+  }
 
   /**
    * Upsert a Customer row keyed by the same fuzzy dedupe logic as

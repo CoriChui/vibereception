@@ -14,8 +14,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "stripe:seed": "ts-node prisma/seed-stripe.ts",
-    "test": "TZ=UTC jest",
-    "test:cov": "TZ=UTC jest --coverage",
+    "test": "NODE_OPTIONS=--experimental-vm-modules TZ=UTC jest",
+    "test:cov": "NODE_OPTIONS=--experimental-vm-modules TZ=UTC jest --coverage",
     "migrate:encrypt-tokens": "ts-node prisma/migrate-encrypt-tokens.ts"
   },
   "prisma": {
@@ -46,6 +46,7 @@
     "luxon": "^3.7.2",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdf-parse": "^2.4.5",
     "reflect-metadata": "^0.2.2",
     "resend": "^6.10.0",
     "rxjs": "^7.8.1",
@@ -65,7 +66,9 @@
     "@types/http-proxy": "^1.17.17",
     "@types/jest": "^30.0.0",
     "@types/luxon": "^3.7.1",
+    "@types/multer": "^2.1.0",
     "@types/passport-jwt": "^4.0.1",
+    "@types/pdf-parse": "^1.1.5",
     "@types/ws": "^8.18.1",
     "jest": "^30.2.0",
     "prisma": "^6.4.1",
