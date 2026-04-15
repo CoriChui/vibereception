@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { BookingProvider, Prisma, SalonService as PrismaSalonService } from '@prisma/client';
+import {
+  BookingProvider,
+  Prisma,
+  SalonService as PrismaSalonService,
+  StaffAssignmentPolicy,
+} from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -68,6 +73,7 @@ export class SalonService {
       timezone?: string;
       tone?: string;
       businessHours?: unknown;
+      staffAssignmentPolicy?: StaffAssignmentPolicy;
     },
   ): Promise<SalonWithServices> {
     const salon = await this.findByUserId(userId);

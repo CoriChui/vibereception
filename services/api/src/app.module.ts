@@ -12,6 +12,7 @@ import { InstagramModule } from './modules/instagram/instagram.module.js';
 import { BookingModule } from './modules/booking/booking.module.js';
 import { LeadModule } from './modules/lead/lead.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { StaffModule } from './modules/staff/staff.module.js';
 import { configuration } from './config/configuration.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { configuration } from './config/configuration.js';
     BookingModule,
     LeadModule,
     OnboardingModule,
+    StaffModule,
   ],
 })
 export class AppModule {}
