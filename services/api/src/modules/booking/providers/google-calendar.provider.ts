@@ -412,6 +412,36 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
   // ── Writes (api-tier — direct events.insert) ─────────────────────
 
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
+    // ── Guard pre-check (defense in depth) ───────────────────────────
+    // BookingService runs a service-layer conflict check BEFORE dispatching
+    // to us, but concurrent attempts can race past it and the DB-level
+    // `double_booking_guard` partial unique index (see migration) would
+    // otherwise only trip AFTER we've already POSTed the event to Google.
+    // That leaked a phantom Google Calendar event on P2002. Running the
+    // check before the OAuth + fetch dance keeps the external calendar
+    // clean and avoids unnecessary token decryption.
+    const guardCollision = await this.prisma.booking.findFirst({
+      where: {
+        salonId,
+        startTime: params.startTime,
+        serviceName: params.serviceName,
+        staffMemberId: params.staffMemberId ?? null,
+        isSandbox: params.isSandbox ?? false,
+        deletedAt: null,
+        status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+      },
+      select: { serviceName: true, startTime: true, staffMemberName: true },
+    });
+    if (guardCollision) {
+      const staffSuffix = guardCollision.staffMemberName
+        ? ` with ${guardCollision.staffMemberName}`
+        : '';
+      return {
+        type: 'handoff',
+        reason: `Time slot conflicts with existing ${guardCollision.serviceName} booking${staffSuffix}. Suggest a different time.`,
+      };
+    }
+
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });

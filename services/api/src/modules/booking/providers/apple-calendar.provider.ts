@@ -303,6 +303,32 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
    * dashboard. Customer dedup uses the same fuzzy key as every other adapter.
    */
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
+    // ── Guard pre-check (defense in depth) ───────────────────────────
+    // Mirrors the BookingService service-layer check so a race that slips
+    // through it can't push an event to iCloud CalDAV before the DB guard
+    // fires. See google-calendar.provider.ts for the full rationale.
+    const guardCollision = await this.prisma.booking.findFirst({
+      where: {
+        salonId,
+        startTime: params.startTime,
+        serviceName: params.serviceName,
+        staffMemberId: params.staffMemberId ?? null,
+        isSandbox: params.isSandbox ?? false,
+        deletedAt: null,
+        status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+      },
+      select: { serviceName: true, startTime: true, staffMemberName: true },
+    });
+    if (guardCollision) {
+      const staffSuffix = guardCollision.staffMemberName
+        ? ` with ${guardCollision.staffMemberName}`
+        : '';
+      return {
+        type: 'handoff',
+        reason: `Time slot conflicts with existing ${guardCollision.serviceName} booking${staffSuffix}. Suggest a different time.`,
+      };
+    }
+
     const connection = await this.requireConnection(salonId);
 
     const customer = await this.upsertCustomer(salonId, params);

@@ -556,6 +556,33 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
   // ── Writes ────────────────────────────────────────────────────────
 
   async createBookingOrLink(salonId: string, params: CreateBookingParams): Promise<BookingResult> {
+    // ── Guard pre-check (defense in depth) ───────────────────────────
+    // Mirrors the BookingService service-layer check; prevents an
+    // external-side call from racing past it only to trip the DB guard
+    // at prisma.booking.create. See google-calendar.provider.ts for the
+    // full rationale.
+    const guardCollision = await this.prisma.booking.findFirst({
+      where: {
+        salonId,
+        startTime: params.startTime,
+        serviceName: params.serviceName,
+        staffMemberId: params.staffMemberId ?? null,
+        isSandbox: params.isSandbox ?? false,
+        deletedAt: null,
+        status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+      },
+      select: { serviceName: true, startTime: true, staffMemberName: true },
+    });
+    if (guardCollision) {
+      const staffSuffix = guardCollision.staffMemberName
+        ? ` with ${guardCollision.staffMemberName}`
+        : '';
+      return {
+        type: 'handoff',
+        reason: `Time slot conflicts with existing ${guardCollision.serviceName} booking${staffSuffix}. Suggest a different time.`,
+      };
+    }
+
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });

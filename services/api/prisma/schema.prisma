@@ -468,8 +468,11 @@ model Booking {
 
   // double_booking_guard: partial unique index created via raw SQL migration
   // Only applies to active bookings (status IN ('PENDING','CONFIRMED') AND deleted_at IS NULL).
-  // Per-staff scoped: the guard index includes staff_member_id so two
-  // different staff can book the same slot. See migration.
+  // Per-staff scoped and sandbox-partitioned: the guard index includes
+  // staff_member_id AND is_sandbox so (a) two different staff can book the
+  // same slot and (b) sandbox (Playground) bookings don't collide with real
+  // ones at the DB layer — mirrors the service-layer conflict check. See
+  // migration 20260415174424_double_booking_guard_sandbox_isolation.
   @@unique([salonId, provider, externalBookingId], name: "external_booking_idempotency")
   @@index([salonId, startTime])
   @@index([salonId, status])
