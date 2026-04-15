@@ -16,6 +16,8 @@ import type {
   ResolveHandoffRequest,
   Lead,
   UpdateLeadRequest,
+  CustomerDetail,
+  UpdateCustomerRequest,
 } from '@receptionist/shared';
 
 export type { PaymentMethodInfo };
@@ -527,6 +529,38 @@ export const bookingApi = {
     const params = new URLSearchParams({ start, end });
     return apiClient<{ bookings: BookingRecord[] }>(`/booking/bookings?${params.toString()}`);
   },
+  /**
+   * Fetch bookings linked to a specific conversation.
+   *
+   * The backend doesn't yet accept a `conversationId` filter on the
+   * bookings endpoint and the `BookingRecord` shape doesn't expose
+   * `conversationId` today, so this helper pulls a wide ±365-day
+   * window of bookings and filters client-side by matching the
+   * customer's identifying fields (name / phone / email) to the
+   * conversation's external user. Imperfect for duplicate names but a
+   * reasonable MVP until the backend surfaces conversationId on the
+   * BookingRecord shape.
+   */
+  async listByConversation(opts: {
+    externalUserName?: string | null;
+    externalUserId?: string | null;
+  }): Promise<BookingRecord[]> {
+    const now = new Date();
+    const start = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
+    const end = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const { bookings } = await this.listBookings(start, end);
+    const needle = (opts.externalUserName ?? '').trim().toLowerCase();
+    const idNeedle = (opts.externalUserId ?? '').trim().toLowerCase();
+    if (!needle && !idNeedle) return [];
+    return bookings.filter((b) => {
+      const name = (b.customerName ?? '').trim().toLowerCase();
+      const phone = (b.customerPhone ?? '').trim().toLowerCase();
+      const email = (b.customerEmail ?? '').trim().toLowerCase();
+      if (needle && name && name === needle) return true;
+      if (idNeedle && (phone === idNeedle || email === idNeedle)) return true;
+      return false;
+    });
+  },
   getAuthUrl(provider: string): Promise<{ url: string }> {
     return apiClient<{ url: string }>(`/booking/auth-url/${provider}`);
   },
@@ -690,6 +724,20 @@ export const customerApi = {
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
     const qs = query.toString();
     return apiClientPaginated<CustomerListItem[]>(`/customers${qs ? `?${qs}` : ''}`);
+  },
+
+  getById(id: string): Promise<CustomerDetail> {
+    return apiClient<CustomerDetail>(`/customers/${id}`);
+  },
+
+  update(
+    id: string,
+    body: UpdateCustomerRequest,
+  ): Promise<{ id: string; attributes: Record<string, unknown> | null }> {
+    return apiClient<{ id: string; attributes: Record<string, unknown> | null }>(
+      `/customers/${id}`,
+      { method: 'PATCH', body },
+    );
   },
 };
 

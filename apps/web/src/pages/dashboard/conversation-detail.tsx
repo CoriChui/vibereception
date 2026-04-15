@@ -1,23 +1,34 @@
-import { useEffect, useRef, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { conversationApi, salonApi } from '@/lib/api-client';
-import { Textarea } from '@/components/ui/textarea';
+import { DateTime } from 'luxon';
+import { bookingApi, conversationApi, salonApi, type BookingRecord } from '@/lib/api-client';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-} from '@/components/ui/dialog';
-import { EditorialSubmitButton, EditorialCancelButton } from '@/components/ui/editorial-sheet';
+  EditorialSheet,
+  EditorialSheetContent,
+  EditorialSheetBody,
+  EditorialSheetFooter,
+  EditorialSubmitButton,
+  EditorialCancelButton,
+  EditorialField,
+  EditorialTextarea,
+} from '@/components/ui/editorial-sheet';
+import { useToast } from '@/components/ui/editorial-toast';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { MessageBubble } from '@/components/dashboard/message-bubble';
+import {
+  TimelineMarker,
+  extractToolCalls,
+  toolCallSegments,
+} from '@/components/dashboard/timeline-marker';
 import { ReplyForm } from '@/components/dashboard/reply-form';
+import { formatTime, formatDateLong, formatTimelineMoment } from '@/lib/date-utils';
+import { cn } from '@/lib/utils';
+import type { Message } from '@receptionist/shared';
+
+type ConfirmAction = 'close' | 'return' | null;
 
 export default function ConversationDetailPage() {
   // The route is declared as `conversations/:id` in routes.tsx, so the URL
@@ -26,9 +37,12 @@ export default function ConversationDetailPage() {
   // false) and renders a blank detail page with just a back link.
   const { id: conversationId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { toast } = useToast();
 
-  const [handoffDialogOpen, setHandoffDialogOpen] = useState(false);
+  const [handoffSheetOpen, setHandoffSheetOpen] = useState(false);
   const [handoffReason, setHandoffReason] = useState('');
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -38,6 +52,7 @@ export default function ConversationDetailPage() {
   });
 
   const salonId = salon?.id ?? '';
+  const salonTz = salon?.timezone;
 
   const {
     data: conversation,
@@ -50,8 +65,13 @@ export default function ConversationDetailPage() {
     refetchInterval: 30_000,
   });
 
-  const messages = [...(conversation?.messages ?? [])].sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  const messages: Message[] = useMemo(
+    () =>
+      [...(conversation?.messages ?? [])].sort(
+        (a, b) =>
+          DateTime.fromISO(a.createdAt).toMillis() - DateTime.fromISO(b.createdAt).toMillis(),
+      ),
+    [conversation?.messages],
   );
 
   // Auto-scroll to bottom when messages change
@@ -59,30 +79,57 @@ export default function ConversationDetailPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
+  // Bookings tied to this conversation (filtered client-side by matching
+  // customer name / phone / email — see listByConversation helper).
+  const { data: bookings = [] } = useQuery({
+    queryKey: [
+      'conversation-bookings',
+      conversation?.externalUserName,
+      conversation?.externalUserId,
+    ],
+    queryFn: () =>
+      bookingApi.listByConversation({
+        externalUserName: conversation?.externalUserName ?? null,
+        externalUserId: conversation?.externalUserId ?? null,
+      }),
+    enabled: !!conversation,
+  });
+
   const { mutate: triggerHandoff, isPending: isHandoffPending } = useMutation({
     mutationFn: () =>
       conversationApi.triggerHandoff(salonId, conversationId!, { reason: handoffReason }),
     onSuccess: () => {
-      setHandoffDialogOpen(false);
+      setHandoffSheetOpen(false);
       setHandoffReason('');
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: () => {
+      toast({ message: "Couldn't hand off. Try again." });
     },
   });
 
   const { mutate: returnToAi, isPending: isReturnPending } = useMutation({
     mutationFn: () => conversationApi.resolve(salonId, conversationId!, { action: 'return_to_ai' }),
     onSuccess: () => {
+      setConfirmAction(null);
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: () => {
+      toast({ message: "Couldn't return to AI. Try again." });
     },
   });
 
   const { mutate: closeConversation, isPending: isClosePending } = useMutation({
     mutationFn: () => conversationApi.resolve(salonId, conversationId!, { action: 'close' }),
     onSuccess: () => {
+      setConfirmAction(null);
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: () => {
+      toast({ message: "Couldn't close conversation. Try again." });
     },
   });
 
@@ -102,7 +149,7 @@ export default function ConversationDetailPage() {
       {/* Back link */}
       <Link
         to="/dashboard/conversations"
-        className="group mb-8 inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
+        className="group mb-8 inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:text-foreground"
       >
         <ArrowLeft className="h-3 w-3" strokeWidth={1.5} />
         Conversations
@@ -155,19 +202,37 @@ export default function ConversationDetailPage() {
       {/* Message thread */}
       {!isLoading && !isError && conversation && (
         <>
+          {bookings.length > 0 && (
+            <div className="mt-10 space-y-4">
+              <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                Bookings from this conversation
+              </p>
+              <div className="border border-border">
+                {bookings.map((b, idx) => (
+                  <BookingContextRow
+                    key={b.id}
+                    booking={b}
+                    tz={salonTz}
+                    first={idx === 0}
+                    onClick={() => navigate(`/dashboard/bookings?id=${b.id}`)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mt-10 border-t border-border" />
-          <ScrollArea className="flex-1 py-6">
-            <div className="flex flex-col gap-4">
+          <ScrollArea className="flex-1 py-2">
+            <div className="flex flex-col">
               {messages.length === 0 && (
                 <p
-                  className="text-center font-display text-[14px] font-light italic text-muted-foreground"
+                  className="py-10 text-center font-display text-[14px] font-light italic text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
                   No messages yet.
                 </p>
               )}
               {messages.map((msg) => (
-                <MessageBubble key={msg.id} message={msg} tz={salon?.timezone} />
+                <MessageWithMarkers key={msg.id} message={msg} tz={salonTz} />
               ))}
               <div ref={messagesEndRef} />
             </div>
@@ -188,7 +253,7 @@ export default function ConversationDetailPage() {
               <div className="flex justify-center">
                 <EditorialSubmitButton
                   type="button"
-                  onClick={() => setHandoffDialogOpen(true)}
+                  onClick={() => setHandoffSheetOpen(true)}
                   loading={isHandoffPending}
                 >
                   Take over
@@ -206,14 +271,14 @@ export default function ConversationDetailPage() {
                 <div className="flex items-center justify-end gap-8">
                   <EditorialCancelButton
                     type="button"
-                    onClick={() => returnToAi()}
+                    onClick={() => setConfirmAction('return')}
                     disabled={isReturnPending || isClosePending}
                   >
                     Return to AI
                   </EditorialCancelButton>
                   <EditorialCancelButton
                     type="button"
-                    onClick={() => closeConversation()}
+                    onClick={() => setConfirmAction('close')}
                     disabled={isClosePending || isReturnPending}
                     className="text-destructive hover:text-destructive"
                   >
@@ -226,41 +291,192 @@ export default function ConversationDetailPage() {
         </>
       )}
 
-      {/* Handoff dialog */}
-      <Dialog open={handoffDialogOpen} onOpenChange={setHandoffDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Take over conversation</DialogTitle>
-            <DialogDescription>
-              Provide a reason for taking over this conversation from the AI. The AI will stop
-              responding until you return control.
-            </DialogDescription>
-          </DialogHeader>
-
-          <Textarea
-            value={handoffReason}
-            onChange={(e) => setHandoffReason(e.target.value)}
-            placeholder="e.g. Customer has a complex request requiring human judgement"
-            rows={3}
-            className="resize-none"
-          />
-
-          <DialogFooter className="gap-8 sm:gap-8">
-            <DialogClose asChild>
-              <EditorialCancelButton disabled={isHandoffPending}>Cancel</EditorialCancelButton>
-            </DialogClose>
+      {/* Handoff editorial sheet */}
+      <EditorialSheet open={handoffSheetOpen} onOpenChange={setHandoffSheetOpen}>
+        <EditorialSheetContent
+          title="Take over"
+          subtitle="Reason shown on the timeline — the AI will stop responding until you return control."
+        >
+          <EditorialSheetBody>
+            <EditorialField label="Reason" htmlFor="handoff-reason">
+              <EditorialTextarea
+                id="handoff-reason"
+                value={handoffReason}
+                onChange={(e) => setHandoffReason(e.target.value)}
+                placeholder="e.g. Customer has a complex request requiring human judgement"
+                rows={4}
+              />
+            </EditorialField>
+          </EditorialSheetBody>
+          <EditorialSheetFooter>
+            <div className="flex-1" />
+            <EditorialCancelButton
+              type="button"
+              onClick={() => setHandoffSheetOpen(false)}
+              disabled={isHandoffPending}
+            >
+              Cancel
+            </EditorialCancelButton>
             <EditorialSubmitButton
               type="button"
               onClick={() => triggerHandoff()}
-              disabled={!handoffReason.trim()}
+              disabled={!handoffReason.trim() || isHandoffPending}
               loading={isHandoffPending}
               loadingText="Taking over"
             >
               Take over
             </EditorialSubmitButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </EditorialSheetFooter>
+        </EditorialSheetContent>
+      </EditorialSheet>
+
+      {/* Confirm close / return-to-AI editorial sheet */}
+      <EditorialSheet
+        open={confirmAction !== null}
+        onOpenChange={(open) => !open && setConfirmAction(null)}
+      >
+        <EditorialSheetContent
+          title={confirmAction === 'close' ? 'Close conversation?' : 'Return to AI?'}
+          subtitle={
+            confirmAction === 'close'
+              ? 'The customer cannot reach you through this thread after it closes.'
+              : 'The AI will resume responding on your behalf from the next message.'
+          }
+        >
+          <EditorialSheetBody>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">
+              {confirmAction === 'close'
+                ? 'Use this when the issue is resolved — closed conversations are read-only and surface in the Closed filter.'
+                : 'Use this when you want the AI to handle follow-ups again. Your reply history stays visible to the customer.'}
+            </p>
+          </EditorialSheetBody>
+          <EditorialSheetFooter>
+            <div className="flex-1" />
+            <EditorialCancelButton
+              type="button"
+              onClick={() => setConfirmAction(null)}
+              disabled={isClosePending || isReturnPending}
+            >
+              Cancel
+            </EditorialCancelButton>
+            <EditorialSubmitButton
+              type="button"
+              onClick={() => (confirmAction === 'close' ? closeConversation() : returnToAi())}
+              loading={confirmAction === 'close' ? isClosePending : isReturnPending}
+              loadingText={confirmAction === 'close' ? 'Closing' : 'Returning'}
+              className={cn(
+                confirmAction === 'close' &&
+                  'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+              )}
+            >
+              {confirmAction === 'close' ? 'Confirm close' : 'Confirm return to AI'}
+            </EditorialSubmitButton>
+          </EditorialSheetFooter>
+        </EditorialSheetContent>
+      </EditorialSheet>
     </div>
+  );
+}
+
+// ─── Message + inline tool-call markers ────────────────────────────────
+
+function MessageWithMarkers({ message, tz }: { message: Message; tz?: string }) {
+  const calls = message.role === 'ASSISTANT' ? extractToolCalls(message.metadata) : [];
+  const markers = calls
+    .map((c) =>
+      toolCallSegments(c, {
+        formatMoment: (iso) => formatTimelineMoment(iso, tz),
+      }),
+    )
+    .filter((segs): segs is string[] => segs !== null && segs.length > 0);
+
+  return (
+    <>
+      {markers.map((segs, idx) => (
+        <TimelineMarker key={`marker-${message.id}-${idx}`} segments={segs} />
+      ))}
+      <MessageBubble message={message} tz={tz} />
+    </>
+  );
+}
+
+// ─── Booking context row ───────────────────────────────────────────────
+
+function BookingContextRow({
+  booking,
+  tz,
+  first,
+  onClick,
+}: {
+  booking: BookingRecord;
+  tz?: string;
+  first: boolean;
+  onClick: () => void;
+}) {
+  const effectiveTz = tz ?? 'UTC';
+  const dateLabel = formatDateLong(booking.startTime, effectiveTz);
+  const timeLabel = formatTime(booking.startTime, effectiveTz);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'group relative flex w-full flex-col items-stretch gap-3 bg-background px-8 py-5 text-left transition-colors focus:outline-none focus-visible:bg-accent/[0.03]',
+        !first && 'border-t border-border',
+        'hover:bg-accent/[0.03]',
+      )}
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-0 top-0 h-full w-[2px] origin-center scale-y-0 bg-accent transition-transform duration-200 group-hover:scale-y-100"
+      />
+      <div className="flex items-baseline justify-between gap-6">
+        <span
+          className="font-display text-[20px] font-light italic leading-[1.15] text-foreground"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 330" }}
+        >
+          {booking.serviceName}
+        </span>
+        <BookingStatusChip status={booking.status} />
+      </div>
+      <div className="h-px w-8 bg-accent/60" />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-muted-foreground">
+        <span className="tabular-nums">{dateLabel}</span>
+        <span className="text-muted-foreground/40">·</span>
+        <span className="tabular-nums">{timeLabel}</span>
+        {booking.staffMemberName && (
+          <>
+            <span className="text-muted-foreground/40">·</span>
+            <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em]">
+              <span
+                aria-hidden
+                className="block h-[6px] w-[6px] rounded-full border border-muted-foreground/40"
+              />
+              {booking.staffMemberName}
+            </span>
+          </>
+        )}
+      </div>
+    </button>
+  );
+}
+
+// Inline status chip for bookings — StatusBadge is keyed to conversation
+// statuses only, so we render a tiny editorial dot + label directly
+// instead of extending the badge component.
+function BookingStatusChip({ status }: { status: BookingRecord['status'] }) {
+  const label = status.replace(/_/g, ' ').toLowerCase();
+  const dot =
+    status === 'CONFIRMED' || status === 'PENDING'
+      ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
+      : status === 'CANCELLED' || status === 'NO_SHOW'
+        ? 'border border-destructive'
+        : 'border border-muted-foreground/40';
+  return (
+    <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-foreground">
+      <span aria-hidden="true" className={cn('block h-[6px] w-[6px] rounded-full', dot)} />
+      {label}
+    </span>
   );
 }

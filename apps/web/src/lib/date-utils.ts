@@ -194,3 +194,35 @@ export function daysSince(isoStr: string): number {
   if (!then.isValid) return Number.POSITIVE_INFINITY;
   return Math.floor(DateTime.now().diff(then, 'days').days);
 }
+
+/**
+ * Format a UTC ISO string as a short relative time used in list rows:
+ * "just now", "5m ago", "3h ago", "2d ago", or "Apr 13" when older than a week.
+ */
+export function formatRelativeShort(isoStr: string, tz?: string): string {
+  const then = DateTime.fromISO(isoStr);
+  if (!then.isValid) return '';
+  const diffSec = Math.floor(DateTime.now().diff(then, 'seconds').seconds);
+  const diffMin = Math.floor(diffSec / 60);
+  const diffHr = Math.floor(diffMin / 60);
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffSec < 60) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return (tz ? then.setZone(tz) : then).toFormat('MMM d');
+}
+
+/** Format a UTC ISO string as "HH:mm" in the given timezone (24-hour, tabular). */
+export function formatClock(isoStr: string, tz?: string): string {
+  const dt = DateTime.fromISO(isoStr);
+  if (!dt.isValid) return '';
+  return (tz ? dt.setZone(tz) : dt).toFormat('HH:mm');
+}
+
+/** Format a UTC ISO string for timeline markers, e.g. "APR 23 10:00 AM". */
+export function formatTimelineMoment(isoStr: string, tz?: string): string {
+  const dt = DateTime.fromISO(isoStr);
+  if (!dt.isValid) return '';
+  return (tz ? dt.setZone(tz) : dt).toFormat('MMM d h:mm a').toUpperCase();
+}

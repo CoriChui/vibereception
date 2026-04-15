@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
@@ -13,11 +13,11 @@ const PAGE_SIZE = 20;
 
 type FilterStatus = 'ALL' | ConversationStatus;
 
-const FILTER_TABS: { value: FilterStatus; label: string }[] = [
+const FILTER_TABS: { value: FilterStatus; label: string; apiStatus?: ConversationStatus }[] = [
   { value: 'ALL', label: 'All' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'HANDOFF', label: 'Handoff' },
-  { value: 'CLOSED', label: 'Closed' },
+  { value: 'ACTIVE', label: 'Active', apiStatus: 'ACTIVE' },
+  { value: 'HANDOFF', label: 'Handoff', apiStatus: 'HANDOFF' },
+  { value: 'CLOSED', label: 'Closed', apiStatus: 'CLOSED' },
 ];
 
 export default function ConversationsPage() {
@@ -43,6 +43,25 @@ export default function ConversationsPage() {
     refetchInterval: 30_000,
   });
 
+  // Per-tab counts — run a parallel query per filter with limit=1 and
+  // read the pagination.total off the meta envelope. A dedicated
+  // aggregate endpoint would be preferable at scale, but at MVP volumes
+  // four cached count calls cost roughly nothing and keep the
+  // conversations controller untouched.
+  const countQueries = useQueries({
+    queries: FILTER_TABS.map((tab) => ({
+      queryKey: ['conversations-count', salonId, tab.value],
+      queryFn: () =>
+        conversationApi.list(salonId, {
+          status: tab.apiStatus,
+          limit: 1,
+          offset: 0,
+        }),
+      enabled: !!salonId,
+      refetchInterval: 30_000,
+    })),
+  });
+
   const conversations = data?.data ?? [];
   const total = data?.pagination.total ?? 0;
   const hasMore = offset + PAGE_SIZE < total;
@@ -60,9 +79,10 @@ export default function ConversationsPage() {
     setOffset(0);
   }
 
+  const allCount = countQueries[0]?.data?.pagination.total ?? 0;
   const description =
-    total > 0
-      ? `${total} conversation${total !== 1 ? 's' : ''} handled by VibeReception.`
+    allCount > 0
+      ? `${allCount} conversation${allCount !== 1 ? 's' : ''} handled by VibeReception.`
       : 'Every message VibeReception handles on your behalf lives here.';
 
   return (
@@ -71,22 +91,34 @@ export default function ConversationsPage() {
 
       {/* Filter rail */}
       <div className="flex items-center gap-10 border-b border-border overflow-x-auto">
-        {FILTER_TABS.map(({ value, label }) => {
+        {FILTER_TABS.map(({ value, label }, idx) => {
           const active = activeFilter === value;
+          const countQuery = countQueries[idx];
+          const count = countQuery?.data?.pagination.total;
           return (
             <button
               key={value}
               type="button"
               onClick={() => handleFilterChange(value)}
               className={cn(
-                'relative -mb-px pb-4 pt-2 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors focus:outline-none',
+                'relative -mb-px inline-flex items-center gap-3 pb-4 pt-2 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors focus:outline-none focus-visible:text-foreground',
                 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-accent after:opacity-0 after:transition-opacity after:content-[""]',
                 active
                   ? 'text-foreground after:opacity-100'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {label}
+              <span>{label}</span>
+              {count !== undefined && count > 0 && (
+                <span
+                  className={cn(
+                    'tabular-nums text-[10px] tracking-[0.2em] transition-colors',
+                    active ? 'text-accent' : 'text-muted-foreground/60',
+                  )}
+                >
+                  · {count}
+                </span>
+              )}
             </button>
           );
         })}

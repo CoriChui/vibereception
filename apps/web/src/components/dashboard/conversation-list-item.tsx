@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
-import type { Conversation } from '@receptionist/shared';
+import type { Conversation, Message } from '@receptionist/shared';
 import { cn } from '@/lib/utils';
+import { formatRelativeShort } from '@/lib/date-utils';
+import { DateTime } from 'luxon';
 import { StatusBadge } from './status-badge';
 
 interface ConversationListItemProps {
@@ -9,31 +11,13 @@ interface ConversationListItemProps {
   tz?: string;
 }
 
-function formatRelativeTime(dateStr: string, tz?: string): string {
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffSec = Math.floor(diffMs / 1000);
-  const diffMin = Math.floor(diffSec / 60);
-  const diffHr = Math.floor(diffMin / 60);
-  const diffDay = Math.floor(diffHr / 24);
-
-  if (diffSec < 60) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay < 7) return `${diffDay}d ago`;
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(tz && { timeZone: tz }),
-  });
-}
-
 function getLastMessagePreview(conversation: Conversation): string {
   if (!conversation.messages || conversation.messages.length === 0) return '';
-  const sorted = [...conversation.messages].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
+  const sorted = [...conversation.messages].sort((a: Message, b: Message) => {
+    const ta = DateTime.fromISO(b.createdAt).toMillis();
+    const tb = DateTime.fromISO(a.createdAt).toMillis();
+    return ta - tb;
+  });
   const last = sorted[0];
   if (!last) return '';
   const prefix = last.role === 'ASSISTANT' ? 'AI: ' : last.role === 'USER' ? '' : '';
@@ -49,10 +33,16 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
     <Link
       to={`/dashboard/conversations/${conversation.id}`}
       className={cn(
-        'flex items-start gap-4 border-b border-border px-2 py-5 transition-colors hover:bg-muted/40',
+        'group relative flex items-start gap-4 border-b border-border px-2 py-5 transition-colors hover:bg-accent/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40',
         isHandoff && 'border-l border-l-destructive pl-4',
       )}
     >
+      {/* Left-edge accent bar reveals on hover — matches staff row */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-0 top-0 h-full w-[2px] origin-center scale-y-0 bg-accent transition-transform duration-200 group-hover:scale-y-100"
+      />
+
       {/* Monogram — hairline ring circle */}
       <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-border/70 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
         {userName.slice(0, 2)}
@@ -63,7 +53,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
         <div className="flex items-baseline justify-between gap-3">
           <span className="truncate text-[15px] font-medium text-foreground">{userName}</span>
           <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            {formatRelativeTime(conversation.updatedAt, tz)}
+            {formatRelativeShort(conversation.updatedAt, tz)}
           </span>
         </div>
 

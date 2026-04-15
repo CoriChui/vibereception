@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { EditorialTextarea, EditorialSubmitButton } from '@/components/ui/editorial-sheet';
+import { useToast } from '@/components/ui/editorial-toast';
 import { conversationApi } from '@/lib/api-client';
 
 interface ReplyFormProps {
@@ -12,12 +13,16 @@ interface ReplyFormProps {
 export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFormProps) {
   const [content, setContent] = useState('');
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { mutate: sendReply, isPending } = useMutation({
     mutationFn: () => conversationApi.sendReply(salonId, conversationId, { content }),
     onSuccess: () => {
       setContent('');
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
+    },
+    onError: () => {
+      toast({ message: "Couldn't send reply. Try again." });
     },
   });
 
