@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client';
 import { BookingService } from '../booking.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BookingProviderRegistry } from '../providers/booking-provider.registry';
+import { StaffService } from '../../staff/staff.service';
 import type { BookingProvider } from '../providers/booking-provider.interface';
 import type {
   BookingCapabilities,
@@ -321,6 +322,7 @@ describe('BookingService (integration)', () => {
         BookingService,
         { provide: PrismaService, useValue: prisma },
         { provide: BookingProviderRegistry, useValue: registry },
+        StaffService,
       ],
     }).compile();
 
@@ -904,6 +906,101 @@ describe('BookingService (integration)', () => {
 
     it('should throw NotFoundException for non-existent salon', async () => {
       await expect(bookingService.getActiveProvider(testId())).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════
+  // Per-staff conflict detection
+  // ════════════════════════════════════════════════════════════════════
+
+  // Mock adapters don't persist to Booking, so these tests seed the DB
+  // directly and then verify the conflict check runs correctly before
+  // dispatch. The real per-persistence e2e is covered in e2e-booking-flows.
+  describe('createBookingOrLink — per-staff conflict detection', () => {
+    async function seedConflictingBooking(
+      salonId: string,
+      startTime: Date,
+      staffMemberId: string | null,
+    ) {
+      return prisma.booking.create({
+        data: {
+          salonId,
+          serviceName: 'Haircut',
+          durationMinutes: 30,
+          startTime,
+          endTime: new Date(startTime.getTime() + 30 * 60_000),
+          status: 'CONFIRMED',
+          createdVia: 'AI_BOT',
+          provider: 'BUILT_IN',
+          staffMemberId,
+          staffMemberName: staffMemberId ? 'Existing' : null,
+        },
+      });
+    }
+
+    it('allows a different staff to book the same slot', async () => {
+      const { salonId } = await createTestSalon();
+      const staffA = await prisma.staffMember.create({ data: { salonId, name: 'Alice' } });
+      const staffB = await prisma.staffMember.create({ data: { salonId, name: 'Beth' } });
+      const startTime = new Date('2026-06-01T10:00:00Z');
+
+      await seedConflictingBooking(salonId, startTime, staffA.id);
+
+      const result = await bookingService.createBookingOrLink(
+        salonId,
+        { serviceName: 'Haircut', startTime, durationMinutes: 30, staffMemberId: staffB.id },
+        { skipSubscriptionCheck: true },
+      );
+      expect(result.type).toBe('booking');
+    });
+
+    it('rejects same-staff double-booking as handoff', async () => {
+      const { salonId } = await createTestSalon();
+      const staff = await prisma.staffMember.create({ data: { salonId, name: 'Carlos' } });
+      const startTime = new Date('2026-06-02T10:00:00Z');
+
+      await seedConflictingBooking(salonId, startTime, staff.id);
+
+      const result = await bookingService.createBookingOrLink(
+        salonId,
+        { serviceName: 'Haircut', startTime, durationMinutes: 30, staffMemberId: staff.id },
+        { skipSubscriptionCheck: true },
+      );
+      expect(result.type).toBe('handoff');
+    });
+
+    it('salon-wide conflict still applies when no staff is assigned', async () => {
+      const { salonId } = await createTestSalon();
+      const startTime = new Date('2026-06-03T10:00:00Z');
+
+      await seedConflictingBooking(salonId, startTime, null);
+
+      const result = await bookingService.createBookingOrLink(
+        salonId,
+        { serviceName: 'Haircut', startTime, durationMinutes: 30 },
+        { skipSubscriptionCheck: true },
+      );
+      expect(result.type).toBe('handoff');
+    });
+
+    it('assigning staff does NOT conflict with a pre-existing unassigned booking', async () => {
+      // Because NULL is distinct in UNIQUE indexes and our per-staff scope
+      // restricts to matching staffMemberId, an unassigned legacy booking
+      // doesn't block a new staff-assigned booking at the same time. This
+      // is intentional per the design — salon-wide conflicts only apply
+      // to new bookings that are also unassigned.
+      const { salonId } = await createTestSalon();
+      const staff = await prisma.staffMember.create({ data: { salonId, name: 'Dana' } });
+      const startTime = new Date('2026-06-04T10:00:00Z');
+
+      await seedConflictingBooking(salonId, startTime, null);
+
+      const result = await bookingService.createBookingOrLink(
+        salonId,
+        { serviceName: 'Haircut', startTime, durationMinutes: 30, staffMemberId: staff.id },
+        { skipSubscriptionCheck: true },
+      );
+      expect(result.type).toBe('booking');
     });
   });
 });

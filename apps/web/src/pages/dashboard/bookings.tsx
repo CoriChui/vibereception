@@ -587,6 +587,7 @@ function SingleBookingSheet({
           {booking.customerName && <DetailRow label="Customer" value={booking.customerName} />}
           {booking.customerPhone && <DetailRow label="Phone" value={booking.customerPhone} />}
           {booking.customerEmail && <DetailRow label="Email" value={booking.customerEmail} />}
+          {booking.staffMemberName && <DetailRow label="Staff" value={booking.staffMemberName} />}
           {booking.notes && <DetailRow label="Notes" value={booking.notes} multiline />}
         </div>
 

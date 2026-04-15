@@ -78,6 +78,25 @@ export { InstagramConnectionSchema } from './schemas/instagram.js';
 export type { InstagramConnection } from './schemas/instagram.js';
 
 export {
+  StaffAssignmentPolicySchema,
+  StaffMemberSchema,
+  StaffServiceAssignmentSchema,
+  CreateStaffMemberSchema,
+  UpdateStaffMemberSchema,
+  AssignServicesSchema,
+  StaffMemberRefSchema,
+} from './schemas/staff.js';
+export type {
+  StaffAssignmentPolicy,
+  StaffMember,
+  StaffServiceAssignment,
+  CreateStaffMemberRequest,
+  UpdateStaffMemberRequest,
+  AssignServicesRequest,
+  StaffMemberRef,
+} from './schemas/staff.js';
+
+export {
   BookingProviderSchema,
   BookingCapabilitiesSchema,
   BookingConnectionStatusSchema,

@@ -399,6 +399,8 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       createdVia: b.createdVia,
       rescheduleUrl: b.rescheduleUrl,
       cancelUrl: b.cancelUrl,
+      staffMemberId: b.staffMemberId,
+      staffMemberName: b.staffMemberName,
     }));
   }
 
@@ -468,6 +470,8 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
           createdVia: BookingCreatedVia.AI_BOT,
           notes: params.notes ?? null,
           conversationId: params.conversationId ?? null,
+          staffMemberId: params.staffMemberId ?? null,
+          staffMemberName: params.staffMemberName ?? null,
         },
       });
       localBookingId = localBooking.id;

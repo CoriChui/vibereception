@@ -30,6 +30,7 @@ import { AnthropicService } from '../../conversation/anthropic.service';
 import { AiLoggerService } from '../../conversation/ai-logger.service';
 import { BookingService } from '../booking.service';
 import { BookingProviderRegistry } from '../providers/booking-provider.registry';
+import { StaffService } from '../../staff/staff.service';
 import { BuiltInBookingProvider } from '../providers/built-in.provider';
 import { LeadService } from '../../lead/lead.service';
 import { InstagramService } from '../../instagram/instagram.service';
@@ -330,6 +331,7 @@ describe('E2E Booking Flows (full pipeline)', () => {
         BookingService,
         LeadService,
         ConversationService,
+        StaffService,
       ],
     }).compile();
 

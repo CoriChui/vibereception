@@ -425,6 +425,10 @@ export interface BookingRecord {
   rescheduleUrl: string | null;
   /** Provider-managed self-serve cancel URL (Calendly). */
   cancelUrl: string | null;
+  /** Assigned staff member, if any. staffMemberName is the snapshot from
+   *  assignment time and survives hard-delete of the staff row. */
+  staffMemberId: string | null;
+  staffMemberName: string | null;
 }
 
 export interface ImportableService {
@@ -788,5 +792,58 @@ export const billingApi = {
   },
   getPaymentMethods(): Promise<PaymentMethodInfo[]> {
     return apiClient<PaymentMethodInfo[]>('/billing/payment-methods');
+  },
+};
+
+// ── Staff ───────────────────────────────────────────────────────────
+
+export type StaffAssignmentPolicy = 'ASK_CUSTOMER' | 'LEAVE_UNASSIGNED' | 'AUTO_LEAST_BOOKED';
+
+export interface StaffMemberRow {
+  id: string;
+  salonId: string;
+  name: string;
+  role: string | null;
+  instagramHandle: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  serviceAssignments: Array<{
+    id: string;
+    staffMemberId: string;
+    salonServiceId: string;
+    salonService: { id: string; name: string };
+  }>;
+}
+
+export const staffApi = {
+  list(isActive?: boolean): Promise<{ staff: StaffMemberRow[] }> {
+    const query = isActive === undefined ? '' : `?isActive=${isActive ? 'true' : 'false'}`;
+    return apiClient<{ staff: StaffMemberRow[] }>(`/staff${query}`);
+  },
+  get(id: string): Promise<{ staff: StaffMemberRow }> {
+    return apiClient<{ staff: StaffMemberRow }>(`/staff/${id}`);
+  },
+  create(body: {
+    name: string;
+    role?: string;
+    instagramHandle?: string;
+  }): Promise<{ staff: StaffMemberRow }> {
+    return apiClient<{ staff: StaffMemberRow }>('/staff', { method: 'POST', body });
+  },
+  update(
+    id: string,
+    body: { name?: string; role?: string; instagramHandle?: string; isActive?: boolean },
+  ): Promise<{ staff: StaffMemberRow }> {
+    return apiClient<{ staff: StaffMemberRow }>(`/staff/${id}`, { method: 'PATCH', body });
+  },
+  softDelete(id: string): Promise<{ staff: StaffMemberRow }> {
+    return apiClient<{ staff: StaffMemberRow }>(`/staff/${id}`, { method: 'DELETE' });
+  },
+  assignServices(id: string, serviceIds: string[]): Promise<{ staff: StaffMemberRow }> {
+    return apiClient<{ staff: StaffMemberRow }>(`/staff/${id}/services`, {
+      method: 'PUT',
+      body: { serviceIds },
+    });
   },
 };

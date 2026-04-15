@@ -18,6 +18,18 @@ interface SalonContext {
     price: string;
     durationMinutes: number;
   }>;
+  /** Active staff members with service assignments (omit or empty = solo mode). */
+  staffMembers?: Array<{
+    id: string;
+    name: string;
+    role: string | null;
+    instagramHandle: string | null;
+    services: string[];
+  }>;
+  /** Assignment policy — only meaningful when staffMembers has entries. */
+  staffAssignmentPolicy?: 'ASK_CUSTOMER' | 'LEAVE_UNASSIGNED' | 'AUTO_LEAST_BOOKED';
+  /** Precomputed suggestion for AUTO_LEAST_BOOKED; keyed by staff id. */
+  staffLeastBookedSuggestion?: { staffId: string; staffName: string } | null;
 }
 
 interface ConversationMessage {
@@ -111,6 +123,11 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
         notes: {
           type: 'string',
           description: 'Any additional notes about the booking',
+        },
+        staff_member_id: {
+          type: 'string',
+          description:
+            'Optional UUID of the staff member to assign. Only use IDs from the staffMembers list in the system prompt. Leave unset when no staff is requested or qualified.',
         },
       },
       required: ['service_name', 'duration_minutes', 'start_time'],
@@ -261,6 +278,54 @@ export class AnthropicService {
       for (const svc of salon.services) {
         const desc = svc.description ? ` — ${svc.description}` : '';
         cacheableLines.push(`- ${svc.name}: $${svc.price} (${svc.durationMinutes} min)${desc}`);
+      }
+    }
+
+    // ── Staff block ──
+    // Only emitted when the salon has at least one active staff member with
+    // ≥1 service assignment. Zero-staff salons stay in "solo mode" — the AI
+    // never mentions or asks about staff.
+    const staff = (salon.staffMembers ?? []).filter((s) => s.services.length > 0);
+    if (staff.length > 0) {
+      cacheableLines.push('', 'Staff members:');
+      for (const s of staff) {
+        const role = s.role ? ` (${s.role})` : '';
+        const ig = s.instagramHandle ? ` · @${s.instagramHandle}` : '';
+        cacheableLines.push(
+          `- ${s.name}${role} [id: ${s.id}]${ig} — does: ${s.services.join(', ')}`,
+        );
+      }
+
+      const policy = salon.staffAssignmentPolicy ?? 'ASK_CUSTOMER';
+      cacheableLines.push(
+        '',
+        'Staff assignment rules (universal, apply to every policy):',
+        '- If the customer requests a specific staff member by name, assign them via `staff_member_id` as long as that person is in the list above AND handles the requested service.',
+        '- If the requested staff does NOT handle the requested service, explain politely and suggest the staff who do (from the list above).',
+        "- If only one staff member handles the requested service, assign them automatically — don't ask.",
+        '- If no staff in the list handles the requested service, pass `staff_member_id` as unset (no assignment) — the salon will assign later.',
+        '- Use the exact UUID from the `[id: ...]` markers above. Never invent or guess a staff id.',
+      );
+
+      if (policy === 'ASK_CUSTOMER') {
+        cacheableLines.push(
+          '',
+          'Staff policy for this salon: ASK_CUSTOMER. Before calling `book_appointment`, ask the customer which staff member they prefer (list qualified names). If they say "anyone"/"doesn\'t matter"/"no preference", leave `staff_member_id` unset — do NOT auto-pick.',
+        );
+      } else if (policy === 'LEAVE_UNASSIGNED') {
+        cacheableLines.push(
+          '',
+          "Staff policy for this salon: LEAVE_UNASSIGNED. Don't ask about staff. Only set `staff_member_id` when the customer explicitly requests a specific person. Otherwise leave it unset — the salon owner assigns later.",
+        );
+      } else if (policy === 'AUTO_LEAST_BOOKED') {
+        const suggestion = salon.staffLeastBookedSuggestion;
+        const suggestionLine = suggestion
+          ? `Default suggestion (if customer makes no request): assign "${suggestion.staffName}" [id: ${suggestion.staffId}].`
+          : 'No default suggestion available right now — if the customer makes no request, leave `staff_member_id` unset.';
+        cacheableLines.push(
+          '',
+          `Staff policy for this salon: AUTO_LEAST_BOOKED. Don't ask about staff. ${suggestionLine} If the customer requests a specific staff, honor their request instead.`,
+        );
       }
     }
 

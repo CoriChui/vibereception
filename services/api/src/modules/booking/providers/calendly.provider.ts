@@ -637,6 +637,8 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
       createdVia: b.createdVia,
       rescheduleUrl: b.rescheduleUrl,
       cancelUrl: b.cancelUrl,
+      staffMemberId: b.staffMemberId,
+      staffMemberName: b.staffMemberName,
     }));
   }
 

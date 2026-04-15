@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { StaffAssignmentPolicySchema } from './staff.js';
+
 export const SalonServiceSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(100),
@@ -25,6 +27,7 @@ export const SalonSchema = z.object({
   timezone: z.string(),
   tone: z.string().max(500).nullable(),
   businessHours: z.unknown().nullable(),
+  staffAssignmentPolicy: StaffAssignmentPolicySchema.optional(),
   userId: z.string().uuid(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -53,6 +56,7 @@ export const UpdateSalonRequestSchema = z.object({
   timezone: z.string().optional(),
   tone: z.string().max(500).optional(),
   businessHours: z.unknown().optional(),
+  staffAssignmentPolicy: StaffAssignmentPolicySchema.optional(),
 });
 
 export type UpdateSalonRequest = z.infer<typeof UpdateSalonRequestSchema>;

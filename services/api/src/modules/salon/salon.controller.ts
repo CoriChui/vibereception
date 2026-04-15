@@ -15,6 +15,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -25,6 +26,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { StaffAssignmentPolicy } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ErrorCodes } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
@@ -100,6 +102,10 @@ class UpdateSalonDto {
 
   @IsOptional()
   businessHours?: unknown;
+
+  @IsEnum(StaffAssignmentPolicy)
+  @IsOptional()
+  staffAssignmentPolicy?: StaffAssignmentPolicy;
 }
 
 class CreateSalonServiceDto {
