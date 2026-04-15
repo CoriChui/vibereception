@@ -9,6 +9,7 @@ import {
 import type { BookingProvider as BookingProviderEnum } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StaffService } from '../staff/staff.service.js';
 import { BookingProviderRegistry } from './providers/booking-provider.registry.js';
 import type {
   BookingRecord,
@@ -43,6 +44,7 @@ export class BookingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: BookingProviderRegistry,
+    private readonly staff: StaffService,
   ) {}
 
   // ── Active provider resolution ────────────────────────────────────
@@ -140,6 +142,7 @@ export class BookingService {
       limit?: number;
       cursor?: string;
       sandbox?: boolean;
+      staffMemberId?: string;
     },
   ): Promise<{ bookings: BookingRecord[]; total: number; nextCursor: string | null }> {
     const limit = params.limit ?? 20;
@@ -164,6 +167,10 @@ export class BookingService {
 
     if (params.provider) {
       where.provider = params.provider;
+    }
+
+    if (params.staffMemberId) {
+      where.staffMemberId = params.staffMemberId;
     }
 
     // Date range filters
@@ -251,6 +258,8 @@ export class BookingService {
       createdVia: b.createdVia,
       rescheduleUrl: b.rescheduleUrl,
       cancelUrl: b.cancelUrl,
+      staffMemberId: b.staffMemberId,
+      staffMemberName: b.staffMemberName,
     }));
 
     return { bookings, total, nextCursor };
@@ -270,6 +279,7 @@ export class BookingService {
       to?: Date;
       sort?: 'asc' | 'desc';
       sandbox?: boolean;
+      staffMemberId?: string;
     },
   ): Promise<BookingRecord[]> {
     const sort = params.sort ?? 'desc';
@@ -292,6 +302,10 @@ export class BookingService {
 
     if (params.provider) {
       where.provider = params.provider;
+    }
+
+    if (params.staffMemberId) {
+      where.staffMemberId = params.staffMemberId;
     }
 
     const startTimeFilter: Record<string, Date> = {};
@@ -328,6 +342,8 @@ export class BookingService {
       createdVia: b.createdVia,
       rescheduleUrl: b.rescheduleUrl,
       cancelUrl: b.cancelUrl,
+      staffMemberId: b.staffMemberId,
+      staffMemberName: b.staffMemberName,
     }));
   }
 
@@ -382,25 +398,45 @@ export class BookingService {
       await this.assertActiveSubscription(salonId);
     }
 
-    // Cross-provider conflict detection: check if any existing booking
-    // (from any provider) overlaps the requested time slot.
-    if (params.startTime) {
-      const endTime = new Date(params.startTime.getTime() + params.durationMinutes * 60_000);
+    // Staff validation + name snapshot. assertAssignable throws with
+    // CROSS_SALON_ASSIGNMENT / INACTIVE_CANNOT_ASSIGN / STAFF.NOT_FOUND.
+    let staffParams = params;
+    if (params.staffMemberId) {
+      const staff = await this.staff.assertAssignable(salonId, params.staffMemberId);
+      staffParams = { ...params, staffMemberName: staff.name };
+    }
+
+    // Conflict detection. Per-staff scope when a staff is assigned;
+    // salon-wide when unassigned (preserves backward-compat for
+    // provider-side bookings with no staff metadata).
+    if (staffParams.startTime) {
+      const endTime = new Date(
+        staffParams.startTime.getTime() + staffParams.durationMinutes * 60_000,
+      );
       const conflict = await this.prisma.booking.findFirst({
         where: {
           salonId,
           deletedAt: null,
           status: { in: ['PENDING', 'CONFIRMED'] },
-          isSandbox: params.isSandbox ?? false,
+          isSandbox: staffParams.isSandbox ?? false,
           startTime: { lt: endTime },
-          endTime: { gt: params.startTime },
+          endTime: { gt: staffParams.startTime },
+          ...(staffParams.staffMemberId
+            ? { staffMemberId: staffParams.staffMemberId }
+            : { staffMemberId: null }),
         },
-        select: { serviceName: true, startTime: true, provider: true },
+        select: {
+          serviceName: true,
+          startTime: true,
+          provider: true,
+          staffMemberName: true,
+        },
       });
       if (conflict) {
+        const staffSuffix = conflict.staffMemberName ? ` with ${conflict.staffMemberName}` : '';
         return {
           type: 'handoff' as const,
-          reason: `Time slot conflicts with an existing ${conflict.serviceName} booking at ${conflict.startTime.toISOString()}. Please suggest a different time.`,
+          reason: `Time slot conflicts with an existing ${conflict.serviceName} booking${staffSuffix} at ${conflict.startTime.toISOString()}. Please suggest a different time.`,
         };
       }
     }
@@ -412,7 +448,7 @@ export class BookingService {
         reason: `${adapter.displayName} doesn't support booking creation`,
       };
     }
-    return adapter.createBookingOrLink(salonId, params);
+    return adapter.createBookingOrLink(salonId, staffParams);
   }
 
   /**
@@ -500,7 +536,31 @@ export class BookingService {
       );
     }
 
-    // Cross-provider conflict detection for the new time slot
+    // Resolve new staff assignment (explicit change, or existing on booking).
+    let effectiveStaffId: string | null = null;
+    let effectiveStaffName: string | null = null;
+    if (ref.kind === 'internal') {
+      const current = await this.prisma.booking.findFirst({
+        where: { id: ref.id, salonId, deletedAt: null },
+        select: { staffMemberId: true, staffMemberName: true },
+      });
+      // undefined = keep existing, null = explicitly unassign
+      if (params.staffMemberId === undefined) {
+        effectiveStaffId = current?.staffMemberId ?? null;
+        effectiveStaffName = current?.staffMemberName ?? null;
+      } else if (params.staffMemberId === null) {
+        effectiveStaffId = null;
+        effectiveStaffName = null;
+      } else {
+        const staff = await this.staff.assertAssignable(salonId, params.staffMemberId);
+        effectiveStaffId = staff.id;
+        effectiveStaffName = staff.name;
+      }
+    }
+
+    // Cross-provider conflict detection for the new time slot.
+    // Per-staff scope when the (post-reschedule) booking is staff-assigned;
+    // salon-wide scope otherwise.
     if (ref.kind === 'internal') {
       const booking = await this.prisma.booking.findFirst({
         where: { id: ref.id, salonId, deletedAt: null },
@@ -518,17 +578,32 @@ export class BookingService {
             isSandbox: booking.isSandbox,
             startTime: { lt: endTime },
             endTime: { gt: params.newStartTime },
+            ...(effectiveStaffId ? { staffMemberId: effectiveStaffId } : { staffMemberId: null }),
           },
-          select: { serviceName: true, startTime: true },
+          select: { serviceName: true, startTime: true, staffMemberName: true },
         });
         if (conflict) {
+          const staffSuffix = conflict.staffMemberName ? ` with ${conflict.staffMemberName}` : '';
           throw new ConflictException({
             errors: [
               {
                 code: ErrorCodes.BOOKING.DOUBLE_BOOKING,
-                message: `Conflicts with ${conflict.serviceName} at ${conflict.startTime.toISOString()}`,
+                message: `Conflicts with ${conflict.serviceName}${staffSuffix} at ${conflict.startTime.toISOString()}`,
               },
             ],
+          });
+        }
+
+        // Persist the staff change on our local row before adapter dispatch.
+        // Adapter-side providers (Google, Square) don't carry our staff
+        // metadata, so this is a local-only update.
+        if (params.staffMemberId !== undefined) {
+          await this.prisma.booking.update({
+            where: { id: booking.id },
+            data: {
+              staffMemberId: effectiveStaffId,
+              staffMemberName: effectiveStaffName,
+            },
           });
         }
       }

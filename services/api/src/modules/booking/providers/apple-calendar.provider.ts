@@ -284,6 +284,8 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
       createdVia: b.createdVia,
       rescheduleUrl: b.rescheduleUrl,
       cancelUrl: b.cancelUrl,
+      staffMemberId: b.staffMemberId,
+      staffMemberName: b.staffMemberName,
     }));
   }
 

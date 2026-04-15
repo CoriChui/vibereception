@@ -263,6 +263,7 @@ export class BookingController {
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
     @Query('sandbox') sandbox?: string,
+    @Query('staffMemberId') staffMemberId?: string,
   ) {
     const salon = await this.getSalonForUser(user.id);
     const result = await this.bookingService.getHistory(salon.id, {
@@ -275,6 +276,7 @@ export class BookingController {
       limit: limit ? parseInt(limit, 10) : undefined,
       cursor: cursor || undefined,
       sandbox: sandbox === 'true',
+      staffMemberId: staffMemberId || undefined,
     });
     return ApiResponseDto.ok(result);
   }
@@ -294,6 +296,7 @@ export class BookingController {
     @Query('to') to?: string,
     @Query('sort') sort?: 'asc' | 'desc',
     @Query('sandbox') sandbox?: string,
+    @Query('staffMemberId') staffMemberId?: string,
     @Res() res?: Response,
   ) {
     const salon = await this.getSalonForUser(user.id);
@@ -305,6 +308,7 @@ export class BookingController {
       to: to ? new Date(to) : undefined,
       sort: sort === 'asc' ? 'asc' : sort === 'desc' ? 'desc' : undefined,
       sandbox: sandbox === 'true',
+      staffMemberId: staffMemberId || undefined,
     });
 
     const csv = buildBookingsCsv(bookings);
@@ -384,6 +388,7 @@ export class BookingController {
       customerPhone?: string;
       customerEmail?: string;
       notes?: string;
+      staffMemberId?: string | null;
     },
   ) {
     const salon = await this.getSalonForUser(user.id);
@@ -397,6 +402,7 @@ export class BookingController {
         customerPhone: body.customerPhone,
         customerEmail: body.customerEmail,
         notes: body.notes,
+        staffMemberId: body.staffMemberId ?? null,
       },
       { skipSubscriptionCheck: true },
     );
@@ -458,13 +464,22 @@ export class BookingController {
   async rescheduleBooking(
     @CurrentUser() user: User,
     @Param('id') bookingId: string,
-    @Body() body: { newStartTime: string; newDurationMinutes?: number },
+    @Body()
+    body: {
+      newStartTime: string;
+      newDurationMinutes?: number;
+      staffMemberId?: string | null;
+    },
   ) {
     const salon = await this.getSalonForUser(user.id);
     await this.bookingService.rescheduleBooking(
       salon.id,
       { kind: 'internal', id: bookingId },
-      { newStartTime: new Date(body.newStartTime), newDurationMinutes: body.newDurationMinutes },
+      {
+        newStartTime: new Date(body.newStartTime),
+        newDurationMinutes: body.newDurationMinutes,
+        staffMemberId: body.staffMemberId,
+      },
       { skipSubscriptionCheck: true },
     );
     return ApiResponseDto.ok({ rescheduled: true });

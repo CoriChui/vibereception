@@ -67,6 +67,12 @@ export type CreateBookingParams = {
   customerPhone?: string;
   customerEmail?: string;
   customerInstagramId?: string;
+  /** Optional staff assignment — null/undefined for salon-wide bookings.
+   *  BookingService validates same-salon + isActive before dispatch. */
+  staffMemberId?: string | null;
+  /** Snapshot set server-side from staff.name at assignment time;
+   *  adapters can ignore this field. */
+  staffMemberName?: string | null;
   /** Conversation that produced the booking, if any */
   conversationId?: string;
   notes?: string;
@@ -135,6 +141,10 @@ export type BookingRecord = {
   rescheduleUrl: string | null;
   /** Provider-managed self-serve cancel URL (Calendly). */
   cancelUrl: string | null;
+  /** Assigned staff member, if any. staffMemberName is the snapshot
+   *  from assignment time and survives hard-delete of the staff row. */
+  staffMemberId: string | null;
+  staffMemberName: string | null;
 };
 
 /** Identifies a specific booking by either internal id or external id. */
@@ -145,6 +155,8 @@ export type BookingRef =
 export type RescheduleParams = {
   newStartTime: Date;
   newDurationMinutes?: number;
+  /** Change staff assignment during reschedule. Pass null to unassign. */
+  staffMemberId?: string | null;
 };
 
 /** Standardised webhook event shape used by all provider adapters. */

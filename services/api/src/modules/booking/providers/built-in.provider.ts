@@ -262,6 +262,8 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       createdVia: b.createdVia,
       rescheduleUrl: b.rescheduleUrl,
       cancelUrl: b.cancelUrl,
+      staffMemberId: b.staffMemberId,
+      staffMemberName: b.staffMemberName,
     }));
   }
 
@@ -329,6 +331,8 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
           notes: params.notes ?? null,
           conversationId: params.conversationId ?? null,
           isSandbox: params.isSandbox ?? false,
+          staffMemberId: params.staffMemberId ?? null,
+          staffMemberName: params.staffMemberName ?? null,
         },
       });
       return {
