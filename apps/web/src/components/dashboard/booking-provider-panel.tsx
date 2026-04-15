@@ -80,7 +80,7 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
   });
 
   const disconnectMutation = useMutation({
-    mutationFn: () => bookingApi.switchProvider('BUILT_IN'),
+    mutationFn: () => bookingApi.disconnect(),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
       toast({ message: 'Calendar disconnected.' });

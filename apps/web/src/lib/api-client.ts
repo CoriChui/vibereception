@@ -469,6 +469,9 @@ export const bookingApi = {
       body: { provider },
     });
   },
+  disconnect(): Promise<{ disconnected: boolean }> {
+    return apiClient<{ disconnected: boolean }>('/booking/disconnect', { method: 'POST' });
+  },
   /**
    * Fetch the active provider's importable service catalog (Calendly
    * event types, Square catalog items). Returns `supportsImport: false`

@@ -156,6 +156,16 @@ export class BookingController {
     return ApiResponseDto.ok(result);
   }
 
+  @Post('disconnect')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Disconnect the active booking connection' })
+  async disconnect(@CurrentUser() user: User) {
+    const salon = await this.getSalonForUser(user.id);
+    await this.bookingService.disconnect(salon.id);
+    return ApiResponseDto.ok({ disconnected: true });
+  }
+
   // ── Importable services (provider catalog) ──────────────────────
 
   /**

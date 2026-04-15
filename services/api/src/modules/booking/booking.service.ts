@@ -688,6 +688,48 @@ export class BookingService {
     return ref.provider;
   }
 
+  // ── Disconnect (Settings UI) ───────────────────────────────────────
+
+  /**
+   * Disconnect the salon's active booking provider.
+   *
+   * Marks the connection REVOKED (tokens retained only long enough for
+   * audit — the adapter's disconnect hook may wipe them) and resets the
+   * salon's activeBookingProvider to BUILT_IN as a neutral fallback.
+   *
+   * Does NOT gate on `isEnabled(BUILT_IN)` the way `switchProvider` does —
+   * disconnect has to work even when no provider is enabled, otherwise
+   * users get stuck on a legacy connection they can't remove.
+   */
+  async disconnect(salonId: string): Promise<void> {
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { activeBookingProvider: true },
+    });
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+
+    await this.prisma.bookingConnection.updateMany({
+      where: { salonId, status: 'ACTIVE' },
+      data: { status: 'REVOKED' },
+    });
+
+    if (salon.activeBookingProvider && salon.activeBookingProvider !== 'BUILT_IN') {
+      await this.prisma.salonService.updateMany({
+        where: { salonId, provider: salon.activeBookingProvider },
+        data: { isActive: false },
+      });
+    }
+
+    await this.prisma.salon.update({
+      where: { id: salonId },
+      data: { activeBookingProvider: 'BUILT_IN' },
+    });
+  }
+
   // ── Provider switching (used by Settings UI) ──────────────────────
 
   /**
