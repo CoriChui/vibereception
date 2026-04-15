@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { label: 'Leads', to: '/dashboard/leads', end: false },
   { label: 'Bookings', to: '/dashboard/bookings', end: false },
   { label: 'Customers', to: '/dashboard/customers', end: false },
+  { label: 'Staff', to: '/dashboard/staff', end: false },
   { label: 'Settings', to: '/dashboard/settings', end: false },
 ] as const;
 
