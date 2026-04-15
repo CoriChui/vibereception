@@ -69,18 +69,31 @@ export function enforceAskCustomerPolicy(params: {
   conversationHistory: Pick<Message, 'role' | 'content'>[];
 }): string | null {
   if (params.policy !== 'ASK_CUSTOMER') return null;
-  if (params.staffMemberId) return null;
   if (params.qualifiedStaff.length < 2) return null;
 
-  const userSaidNoPreference = params.conversationHistory.some(
-    (m) => m.role === MessageRole.USER && NO_PREFERENCE_PATTERN.test(m.content),
-  );
+  // Accept either "no preference" in user messages OR a direct mention of
+  // a qualified stylist's name as the "staff signal" required by the
+  // ASK_CUSTOMER policy. If signal is present, booking can proceed.
+  const userMessages = params.conversationHistory.filter((m) => m.role === MessageRole.USER);
+  const userSaidNoPreference = userMessages.some((m) => NO_PREFERENCE_PATTERN.test(m.content));
+  const userNamedQualifiedStaff = params.qualifiedStaff.some((s) => {
+    const bare = s.name.replace(/^TEST_/, '');
+    return userMessages.some(
+      (m) =>
+        new RegExp(`\\b${s.name}\\b`, 'i').test(m.content) ||
+        new RegExp(`\\b${bare}\\b`, 'i').test(m.content),
+    );
+  });
+
+  if (userNamedQualifiedStaff) return null;
   if (userSaidNoPreference) return null;
 
+  // No signal. Block the booking regardless of whether the AI set a
+  // staff_member_id — the customer hasn't chosen.
   return JSON.stringify({
     type: 'ask_staff_first',
     message:
-      "Under this salon's ASK_CUSTOMER policy, you must ask the customer which stylist they prefer BEFORE booking. Do not call book_appointment this turn. Reply with a plain-text question listing the qualified stylists below, then stop and wait for their reply.",
+      "Under this salon's ASK_CUSTOMER policy, you must ask the customer which stylist they prefer BEFORE booking. Do not call book_appointment this turn — even if you set a staff_member_id, the customer has not yet chosen. Reply with a plain-text question listing the qualified stylists below, then stop and wait for their reply.",
     qualifiedStaff: params.qualifiedStaff.map((s) => s.name),
   });
 }

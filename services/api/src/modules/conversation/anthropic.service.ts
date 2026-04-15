@@ -308,12 +308,13 @@ export class AnthropicService {
           '⚠ STAFF POLICY: ASK_CUSTOMER — READ BEFORE EVERY BOOKING TOOL CALL',
           '',
           'Preflight check BEFORE calling `book_appointment`:',
-          '- Scan the conversation for a "staff signal": either (a) the customer named a specific stylist from the roster, OR (b) the customer said "anyone"/"doesn\'t matter"/"no preference"/"whoever"/equivalent.',
-          '- If NO staff signal is present in the conversation, you MUST NOT call `book_appointment` this turn. Instead: reply with plain text asking which stylist the customer prefers — list the qualified names — and stop. Do nothing else.',
+          '- **Exception**: if only ONE stylist in the roster handles the requested service, auto-assign that stylist immediately (pass their UUID as `staff_member_id`). Do NOT ask — asking is pointless when only one option exists.',
+          '- Otherwise, scan the conversation for a "staff signal": either (a) the customer named a specific stylist from the roster, OR (b) the customer said "anyone"/"doesn\'t matter"/"no preference"/"whoever"/equivalent.',
+          '- If NO staff signal is present AND 2+ stylists handle the service, you MUST NOT call `book_appointment` this turn. Instead: reply with plain text asking which stylist the customer prefers — list the qualified names — and stop. Do nothing else.',
           '- If staff signal IS present:',
           "    · Named a stylist → call `book_appointment` with that stylist's UUID as `staff_member_id`.",
           '    · Said "anyone"/equivalent → call `book_appointment` with `staff_member_id` UNSET.',
-          '- Violating this preflight (calling `book_appointment` without a staff signal) is a policy failure.',
+          '- Violating this preflight (calling `book_appointment` without a staff signal when 2+ are qualified) is a policy failure.',
         );
       } else if (policy === 'LEAVE_UNASSIGNED') {
         cacheableLines.push(

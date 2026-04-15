@@ -188,12 +188,37 @@ describe('enforceAskCustomerPolicy', () => {
     expect(r).toBeNull();
   });
 
-  it('returns null when staffMemberId is set', () => {
+  it('blocks when staffMemberId is set but no user signal in history', () => {
+    // AI auto-picked without asking. Guard now blocks regardless of
+    // whether staff_member_id was provided.
     const r = enforceAskCustomerPolicy({
       policy: 'ASK_CUSTOMER',
       staffMemberId: 'maria',
       qualifiedStaff: twoStaff,
       conversationHistory: [],
+    });
+    expect(r).not.toBeNull();
+  });
+
+  it('passes when user named a qualified staff member', () => {
+    const r = enforceAskCustomerPolicy({
+      policy: 'ASK_CUSTOMER',
+      staffMemberId: 'maria',
+      qualifiedStaff: twoStaff,
+      conversationHistory: [{ role: MessageRole.USER, content: 'Book me with Maria please' }],
+    });
+    expect(r).toBeNull();
+  });
+
+  it('passes when user named a TEST_-prefixed qualified staff member (bare-name match)', () => {
+    const r = enforceAskCustomerPolicy({
+      policy: 'ASK_CUSTOMER',
+      staffMemberId: 'petya',
+      qualifiedStaff: [
+        { id: 'maria', name: 'TEST_Maria' },
+        { id: 'petya', name: 'TEST_Petya' },
+      ],
+      conversationHistory: [{ role: MessageRole.USER, content: 'Petya works for me' }],
     });
     expect(r).toBeNull();
   });
