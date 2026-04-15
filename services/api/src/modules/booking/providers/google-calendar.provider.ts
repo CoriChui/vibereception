@@ -314,7 +314,12 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
    * Slot duration defaults to 30 minutes (or the requested service's
    * duration when serviceId is provided).
    */
-  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+  async listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    _options?: { includeSandbox?: boolean; staffMemberId?: string },
+  ): Promise<Slot[]> {
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });

@@ -353,7 +353,7 @@ export class BookingService {
     salonId: string,
     range: DateRange,
     serviceId?: string,
-    options?: { includeSandbox?: boolean },
+    options?: { includeSandbox?: boolean; staffMemberId?: string },
   ): Promise<Slot[]> {
     const adapter = await this.getAdapter(salonId);
     if (!adapter.capabilities.canCheckAvailability) {

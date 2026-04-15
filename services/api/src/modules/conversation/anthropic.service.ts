@@ -83,6 +83,11 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
           type: 'string',
           description: 'Optional service name to scope availability to a specific service duration',
         },
+        staff_member_id: {
+          type: 'string',
+          description:
+            "Optional UUID of a staff member. When set, returned slots are narrowed to that stylist's schedule (weekly hours ∩ salon hours) and exclude their time-off windows. Only use IDs from the staffMembers list in the system prompt.",
+        },
       },
       required: ['start_time', 'end_time'],
     },
@@ -348,6 +353,7 @@ export class AnthropicService {
         "- If only one staff member handles the requested service, assign them automatically — don't ask.",
         '- If no staff in the list handles the requested service, pass `staff_member_id` as unset.',
         '- Use the exact UUID from the `[id: ...]` markers above. Never invent or guess a staff id.',
+        "- If you already know the customer wants a specific stylist, include that stylist's `staff_member_id` in `check_availability` calls so the returned slots match their schedule.",
       );
     }
 

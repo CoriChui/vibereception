@@ -474,7 +474,12 @@ export class CalendlyBookingProvider implements BookingProvider, OnModuleInit {
    * the Calendly event type URI. Otherwise we fall back to the first
    * active Calendly service for the salon.
    */
-  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+  async listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    _options?: { includeSandbox?: boolean; staffMemberId?: string },
+  ): Promise<Slot[]> {
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });

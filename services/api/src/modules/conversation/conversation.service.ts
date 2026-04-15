@@ -364,6 +364,9 @@ export class ConversationService {
           const service = serviceName
             ? salon.services.find((s) => s.name.toLowerCase() === serviceName.toLowerCase())
             : undefined;
+          // When the AI passes a staff_member_id, narrow slots to that
+          // stylist's schedule (weekly hours ∩ salon hours, minus time off).
+          const staffMemberId = input.staff_member_id as string | undefined;
           const slots = await this.bookingService.listAvailability(
             salonId,
             {
@@ -371,7 +374,7 @@ export class ConversationService {
               end: parseToolDate(input.end_time as string),
             },
             service?.id,
-            { includeSandbox: isSandbox },
+            { includeSandbox: isSandbox, staffMemberId },
           );
           return JSON.stringify({
             slots: slots.slice(0, 20).map((s) => ({
@@ -837,6 +840,9 @@ export class ConversationService {
           const service = serviceName
             ? salon.services.find((s) => s.name.toLowerCase() === serviceName.toLowerCase())
             : undefined;
+          // When the AI passes a staff_member_id, narrow slots to that
+          // stylist's schedule (weekly hours ∩ salon hours, minus time off).
+          const staffMemberId = input.staff_member_id as string | undefined;
           const slots = await this.bookingService.listAvailability(
             salonId,
             {
@@ -844,7 +850,7 @@ export class ConversationService {
               end: parseToolDate(input.end_time as string),
             },
             service?.id,
-            { includeSandbox: isSandbox },
+            { includeSandbox: isSandbox, staffMemberId },
           );
           return JSON.stringify({
             slots: slots.slice(0, 20).map((s) => ({

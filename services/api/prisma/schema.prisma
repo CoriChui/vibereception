@@ -161,11 +161,50 @@ model StaffMember {
   salon             Salon                    @relation(fields: [salonId], references: [id], onDelete: Cascade)
   serviceAssignments StaffServiceAssignment[]
   bookings          Booking[]
+  availability      StaffAvailability[]
+  timeOff           StaffTimeOff[]
 
   // Case-insensitive name uniqueness enforced via raw-SQL expression index
   // on (salon_id, lower(trim(name))) — see migration.
   @@index([salonId])
   @@map("staff_members")
+}
+
+/// Weekly recurring availability for a staff member. When a row exists for a
+/// given dayOfWeek, it narrows the salon-level businessHours for that day.
+/// Absence of a row for a day means "fall back to salon hours". An explicit
+/// row with open=false marks a weekly off-day even if the salon is open.
+model StaffAvailability {
+  id            String   @id @default(uuid()) @map("id")
+  staffMemberId String   @map("staff_member_id")
+  dayOfWeek     Int      @map("day_of_week") // 0=Sunday .. 6=Saturday (JS Date.getDay)
+  open          Boolean  @default(true) @map("open")
+  startTime     String   @map("start_time")   // "09:00"
+  endTime       String   @map("end_time")     // "17:00"
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  staffMember   StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+
+  @@unique([staffMemberId, dayOfWeek])
+  @@map("staff_availability")
+}
+
+/// Ad-hoc time-off window for a staff member — vacations, sick days, etc.
+/// The range is [startAt, endAt) (inclusive start, exclusive end), stored in
+/// UTC. Any booking slot overlapping the range is excluded from availability.
+model StaffTimeOff {
+  id            String   @id @default(uuid()) @map("id")
+  staffMemberId String   @map("staff_member_id")
+  startAt       DateTime @map("start_at") @db.Timestamptz
+  endAt         DateTime @map("end_at") @db.Timestamptz
+  reason        String?  @map("reason")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  staffMember   StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+
+  @@index([staffMemberId, startAt, endAt])
+  @@map("staff_time_off")
 }
 
 model StaffServiceAssignment {

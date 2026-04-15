@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
 import {
@@ -10,6 +10,7 @@ import {
   EditorialSheetFooter,
   EditorialField,
   EditorialInput,
+  EditorialSelect,
   EditorialSubmitButton,
   EditorialCancelButton,
   EditorialFormError,
@@ -23,8 +24,42 @@ import {
   staffApi,
   type StaffAssignmentPolicy,
   type StaffMemberRow,
+  type StaffAvailabilityInput,
+  type StaffTimeOffRow,
 } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+
+// ── Time options (15-min granularity) ────────────────────────────
+const TIME_OPTIONS: string[] = (() => {
+  const opts: string[] = [];
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      opts.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    }
+  }
+  return opts;
+})();
+
+// JS Date.getDay convention: 0=Sunday..6=Saturday
+const WEEKDAYS: Array<{ dow: number; label: string; short: string }> = [
+  { dow: 1, label: 'Monday', short: 'Mon' },
+  { dow: 2, label: 'Tuesday', short: 'Tue' },
+  { dow: 3, label: 'Wednesday', short: 'Wed' },
+  { dow: 4, label: 'Thursday', short: 'Thu' },
+  { dow: 5, label: 'Friday', short: 'Fri' },
+  { dow: 6, label: 'Saturday', short: 'Sat' },
+  { dow: 0, label: 'Sunday', short: 'Sun' },
+];
+
+type AvailabilityState = Record<number, { open: boolean; startTime: string; endTime: string }>;
+
+function defaultAvailabilityState(): AvailabilityState {
+  const s: AvailabilityState = {};
+  for (const { dow } of WEEKDAYS) {
+    s[dow] = { open: dow !== 0 && dow !== 6, startTime: '09:00', endTime: '17:00' };
+  }
+  return s;
+}
 
 type PolicyOption = { value: StaffAssignmentPolicy; title: string; blurb: string };
 
@@ -315,6 +350,35 @@ function StaffFormSheet({
   );
   const [error, setError] = useState<string | null>(null);
 
+  // Weekly hours state — loaded for existing staff, default for new.
+  const [availability, setAvailability] = useState<AvailabilityState>(defaultAvailabilityState());
+  const { data: availabilityData } = useQuery({
+    queryKey: ['staff', staff?.id, 'availability'],
+    queryFn: () => staffApi.getAvailability(staff!.id),
+    enabled: !!staff,
+  });
+  useEffect(() => {
+    if (!availabilityData) return;
+    if (availabilityData.availability.length === 0) return; // keep default
+    const next = defaultAvailabilityState();
+    for (const a of availabilityData.availability) {
+      next[a.dayOfWeek] = { open: a.open, startTime: a.startTime, endTime: a.endTime };
+    }
+    setAvailability(next);
+  }, [availabilityData]);
+
+  // Time off state — loaded for existing staff only.
+  const { data: timeOffData, refetch: refetchTimeOff } = useQuery({
+    queryKey: ['staff', staff?.id, 'time-off'],
+    queryFn: () => staffApi.listTimeOff(staff!.id),
+    enabled: !!staff,
+  });
+  const timeOffList: StaffTimeOffRow[] = timeOffData?.timeOff ?? [];
+
+  const [newTimeOffStart, setNewTimeOffStart] = useState('');
+  const [newTimeOffEnd, setNewTimeOffEnd] = useState('');
+  const [newTimeOffReason, setNewTimeOffReason] = useState('');
+
   const activeServices = services.filter((s) => s.isActive);
 
   const saveMutation = useMutation({
@@ -329,6 +393,16 @@ function StaffFormSheet({
         ? await staffApi.update(staff.id, { ...payload, isActive })
         : await staffApi.create(payload);
       await staffApi.assignServices(saved.staff.id, Array.from(assignedIds));
+
+      // Persist weekly hours alongside the save (7 rows, one per day).
+      const toSave: StaffAvailabilityInput[] = WEEKDAYS.map(({ dow }) => ({
+        dayOfWeek: dow,
+        open: availability[dow].open,
+        startTime: availability[dow].startTime,
+        endTime: availability[dow].endTime,
+      }));
+      await staffApi.saveAvailability(saved.staff.id, toSave);
+
       return saved.staff;
     },
     onSuccess: onSaved,
@@ -341,6 +415,33 @@ function StaffFormSheet({
         }
       }
       setError('Could not save. Try again.');
+    },
+  });
+
+  const addTimeOffMutation = useMutation({
+    mutationFn: async () => {
+      if (!staff) return;
+      await staffApi.createTimeOff(staff.id, {
+        startAt: new Date(newTimeOffStart).toISOString(),
+        endAt: new Date(newTimeOffEnd).toISOString(),
+        reason: newTimeOffReason.trim() || undefined,
+      });
+    },
+    onSuccess: () => {
+      setNewTimeOffStart('');
+      setNewTimeOffEnd('');
+      setNewTimeOffReason('');
+      void refetchTimeOff();
+    },
+  });
+
+  const removeTimeOffMutation = useMutation({
+    mutationFn: async (timeOffId: string) => {
+      if (!staff) return;
+      await staffApi.deleteTimeOff(staff.id, timeOffId);
+    },
+    onSuccess: () => {
+      void refetchTimeOff();
     },
   });
 
@@ -454,6 +555,32 @@ function StaffFormSheet({
               )}
             </EditorialField>
 
+            <EditorialField label="Weekly hours">
+              <WeeklyHoursEditor value={availability} onChange={setAvailability} />
+            </EditorialField>
+
+            {staff && (
+              <EditorialField label="Time off">
+                <TimeOffSection
+                  list={timeOffList}
+                  startValue={newTimeOffStart}
+                  endValue={newTimeOffEnd}
+                  reasonValue={newTimeOffReason}
+                  onStartChange={setNewTimeOffStart}
+                  onEndChange={setNewTimeOffEnd}
+                  onReasonChange={setNewTimeOffReason}
+                  onAdd={() => addTimeOffMutation.mutate()}
+                  onRemove={(id) => removeTimeOffMutation.mutate(id)}
+                  addDisabled={
+                    !newTimeOffStart ||
+                    !newTimeOffEnd ||
+                    new Date(newTimeOffStart).getTime() >= new Date(newTimeOffEnd).getTime() ||
+                    addTimeOffMutation.isPending
+                  }
+                />
+              </EditorialField>
+            )}
+
             {staff && (
               <EditorialField label="Status">
                 <EditorialToggle checked={isActive} onChange={setIsActive} label="Active" />
@@ -492,5 +619,186 @@ function StaffFormSheet({
         </form>
       </EditorialSheetContent>
     </EditorialSheet>
+  );
+}
+
+// ── Weekly hours editor (per-staff) ─────────────────────────────────
+
+function WeeklyHoursEditor({
+  value,
+  onChange,
+}: {
+  value: AvailabilityState;
+  onChange: (next: AvailabilityState) => void;
+}) {
+  function setDay(dow: number, patch: Partial<AvailabilityState[number]>) {
+    onChange({ ...value, [dow]: { ...value[dow], ...patch } });
+  }
+
+  return (
+    <div className="divide-y divide-border/60 border border-border">
+      {WEEKDAYS.map(({ dow, label }) => {
+        const day = value[dow];
+        const isOpen = day.open;
+        return (
+          <div key={dow} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={() => setDay(dow, { open: !isOpen })}
+              aria-pressed={isOpen}
+              aria-label={`${label} — ${isOpen ? 'working' : 'off'}`}
+              className="group flex shrink-0 items-center gap-4 focus:outline-none sm:w-[140px]"
+            >
+              <span
+                className={cn(
+                  'h-[7px] w-[7px] rounded-full transition-all duration-300 ease-out',
+                  isOpen
+                    ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
+                    : 'border border-muted-foreground/40 group-hover:border-muted-foreground',
+                )}
+              />
+              <span
+                className={cn(
+                  'text-left text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
+                  isOpen
+                    ? 'text-foreground'
+                    : 'text-muted-foreground/60 group-hover:text-muted-foreground',
+                )}
+              >
+                {label}
+              </span>
+            </button>
+
+            {isOpen ? (
+              <div className="flex flex-1 items-center gap-3">
+                <EditorialSelect
+                  value={day.startTime}
+                  onChange={(v) => setDay(dow, { startTime: v })}
+                  options={TIME_OPTIONS.map((t) => ({ value: t, label: t }))}
+                  className="w-[96px]"
+                />
+                <span className="text-[9px] uppercase tracking-[0.28em] text-muted-foreground/60">
+                  to
+                </span>
+                <EditorialSelect
+                  value={day.endTime}
+                  onChange={(v) => setDay(dow, { endTime: v })}
+                  options={TIME_OPTIONS.map((t) => ({ value: t, label: t }))}
+                  className="w-[96px]"
+                />
+              </div>
+            ) : (
+              <span className="flex-1 font-display text-[14px] italic text-muted-foreground/50">
+                Day off
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Time-off list + add-row ────────────────────────────────────────
+
+function TimeOffSection({
+  list,
+  startValue,
+  endValue,
+  reasonValue,
+  onStartChange,
+  onEndChange,
+  onReasonChange,
+  onAdd,
+  onRemove,
+  addDisabled,
+}: {
+  list: StaffTimeOffRow[];
+  startValue: string;
+  endValue: string;
+  reasonValue: string;
+  onStartChange: (v: string) => void;
+  onEndChange: (v: string) => void;
+  onReasonChange: (v: string) => void;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+  addDisabled: boolean;
+}) {
+  return (
+    <div className="space-y-4">
+      {list.length > 0 && (
+        <ul className="divide-y divide-border/60 border border-border">
+          {list.map((to) => {
+            const start = new Date(to.startAt);
+            const end = new Date(to.endAt);
+            const fmt = (d: Date) =>
+              d.toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              });
+            return (
+              <li key={to.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] text-foreground">
+                    {fmt(start)} — {fmt(end)}
+                  </p>
+                  {to.reason && (
+                    <p className="truncate text-[11px] italic text-muted-foreground/70">
+                      {to.reason}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemove(to.id)}
+                  aria-label="Remove time off"
+                  className="rounded p-1 text-muted-foreground/70 transition-colors hover:bg-accent/[0.08] hover:text-foreground"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="space-y-3 border border-dashed border-border p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="space-y-1.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+              Start
+            </span>
+            <EditorialInput
+              type="datetime-local"
+              value={startValue}
+              onChange={(e) => onStartChange(e.target.value)}
+            />
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+              End
+            </span>
+            <EditorialInput
+              type="datetime-local"
+              value={endValue}
+              onChange={(e) => onEndChange(e.target.value)}
+            />
+          </label>
+        </div>
+        <EditorialInput
+          placeholder="Reason (optional)"
+          value={reasonValue}
+          onChange={(e) => onReasonChange(e.target.value)}
+          maxLength={200}
+        />
+        <div className="flex justify-end">
+          <EditorialSubmitButton type="button" onClick={onAdd} disabled={addDisabled}>
+            Add time off
+          </EditorialSubmitButton>
+        </div>
+      </div>
+    </div>
   );
 }

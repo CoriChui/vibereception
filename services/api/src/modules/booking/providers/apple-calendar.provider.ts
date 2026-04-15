@@ -218,7 +218,12 @@ export class AppleCalendarBookingProvider implements BookingProvider, OnModuleIn
    * Apple-provider Booking rows (which now include events pulled from
    * iCloud via importHistoricalBookings / refresh).
    */
-  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+  async listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    _options?: { includeSandbox?: boolean; staffMemberId?: string },
+  ): Promise<Slot[]> {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
       select: { businessHours: true, timezone: true },

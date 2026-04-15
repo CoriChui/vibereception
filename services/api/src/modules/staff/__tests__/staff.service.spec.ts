@@ -135,4 +135,81 @@ describe('StaffService', () => {
     // Unknown id
     await expect(service.assertAssignable(a, randomUUID())).rejects.toThrow(NotFoundException);
   });
+
+  // ── Per-staff availability ────────────────────────────────────────
+
+  it('replaceAvailability stores and returns weekly rows atomically', async () => {
+    const { salonId } = await createUserAndSalon();
+    const staff = await service.create(salonId, { name: 'Rose' });
+
+    const rows = await service.replaceAvailability(salonId, staff.id, [
+      { dayOfWeek: 1, open: true, startTime: '09:00', endTime: '17:00' },
+      { dayOfWeek: 3, open: true, startTime: '10:00', endTime: '14:00' },
+      { dayOfWeek: 0, open: false, startTime: '09:00', endTime: '17:00' },
+    ]);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.dayOfWeek)).toEqual([0, 1, 3]);
+
+    // Replace with a smaller set — old rows must disappear.
+    const next = await service.replaceAvailability(salonId, staff.id, [
+      { dayOfWeek: 2, open: true, startTime: '08:00', endTime: '12:00' },
+    ]);
+    expect(next).toHaveLength(1);
+    expect(next[0].dayOfWeek).toBe(2);
+
+    // Empty set clears everything.
+    const cleared = await service.replaceAvailability(salonId, staff.id, []);
+    expect(cleared).toHaveLength(0);
+  });
+
+  it('replaceAvailability rejects invalid windows', async () => {
+    const { salonId } = await createUserAndSalon();
+    const staff = await service.create(salonId, { name: 'Sam' });
+
+    // start >= end
+    await expect(
+      service.replaceAvailability(salonId, staff.id, [
+        { dayOfWeek: 1, open: true, startTime: '17:00', endTime: '09:00' },
+      ]),
+    ).rejects.toThrow(BadRequestException);
+
+    // duplicate dayOfWeek
+    await expect(
+      service.replaceAvailability(salonId, staff.id, [
+        { dayOfWeek: 1, open: true, startTime: '09:00', endTime: '12:00' },
+        { dayOfWeek: 1, open: true, startTime: '13:00', endTime: '17:00' },
+      ]),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('createTimeOff + listTimeOff + deleteTimeOff roundtrip', async () => {
+    const { salonId } = await createUserAndSalon();
+    const staff = await service.create(salonId, { name: 'Tina' });
+
+    const start = new Date('2026-05-01T00:00:00Z');
+    const end = new Date('2026-05-02T00:00:00Z');
+    const created = await service.createTimeOff(salonId, staff.id, start, end, 'Vacation');
+    expect(created.reason).toBe('Vacation');
+
+    const list = await service.listTimeOff(salonId, staff.id);
+    expect(list).toHaveLength(1);
+    expect(list[0].id).toBe(created.id);
+
+    await service.deleteTimeOff(salonId, staff.id, created.id);
+    const after = await service.listTimeOff(salonId, staff.id);
+    expect(after).toHaveLength(0);
+  });
+
+  it('createTimeOff rejects inverted range', async () => {
+    const { salonId } = await createUserAndSalon();
+    const staff = await service.create(salonId, { name: 'Uma' });
+    await expect(
+      service.createTimeOff(
+        salonId,
+        staff.id,
+        new Date('2026-05-02T00:00:00Z'),
+        new Date('2026-05-01T00:00:00Z'),
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

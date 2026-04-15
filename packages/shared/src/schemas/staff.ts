@@ -57,3 +57,60 @@ export const StaffMemberRefSchema = z.object({
   name: z.string(),
 });
 export type StaffMemberRef = z.infer<typeof StaffMemberRefSchema>;
+
+// ── Per-staff availability ──────────────────────────────────────────
+
+// HH:MM 24h format, 15-min granularity enforced at the UI level.
+const TimeStringSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM');
+
+export const StaffAvailabilitySchema = z.object({
+  id: z.string().uuid(),
+  staffMemberId: z.string().uuid(),
+  dayOfWeek: z.number().int().min(0).max(6),
+  open: z.boolean(),
+  startTime: TimeStringSchema,
+  endTime: TimeStringSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type StaffAvailability = z.infer<typeof StaffAvailabilitySchema>;
+
+export const CreateStaffAvailabilitySchema = z
+  .object({
+    dayOfWeek: z.number().int().min(0).max(6),
+    open: z.boolean().default(true),
+    startTime: TimeStringSchema,
+    endTime: TimeStringSchema,
+  })
+  .refine((v) => !v.open || v.startTime < v.endTime, {
+    message: 'startTime must be earlier than endTime',
+    path: ['endTime'],
+  });
+export type CreateStaffAvailabilityRequest = z.infer<typeof CreateStaffAvailabilitySchema>;
+
+export const ReplaceStaffAvailabilitySchema = z.object({
+  availability: z.array(CreateStaffAvailabilitySchema).max(7),
+});
+export type ReplaceStaffAvailabilityRequest = z.infer<typeof ReplaceStaffAvailabilitySchema>;
+
+export const StaffTimeOffSchema = z.object({
+  id: z.string().uuid(),
+  staffMemberId: z.string().uuid(),
+  startAt: z.string().datetime(),
+  endAt: z.string().datetime(),
+  reason: z.string().nullable(),
+  createdAt: z.string().datetime(),
+});
+export type StaffTimeOff = z.infer<typeof StaffTimeOffSchema>;
+
+export const CreateStaffTimeOffSchema = z
+  .object({
+    startAt: z.string().datetime(),
+    endAt: z.string().datetime(),
+    reason: z.string().trim().max(200).optional(),
+  })
+  .refine((v) => new Date(v.startAt).getTime() < new Date(v.endAt).getTime(), {
+    message: 'startAt must be before endAt',
+    path: ['endAt'],
+  });
+export type CreateStaffTimeOffRequest = z.infer<typeof CreateStaffTimeOffSchema>;

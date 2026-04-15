@@ -101,7 +101,7 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     salonId: string,
     range: DateRange,
     serviceId?: string,
-    options?: { includeSandbox?: boolean },
+    options?: { includeSandbox?: boolean; staffMemberId?: string },
   ): Promise<Slot[]> {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
@@ -126,9 +126,42 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       if (service) slotMinutes = service.durationMinutes;
     }
 
+    // ── Per-staff narrowing (optional) ──────────────────────────────
+    // When staffMemberId is set: bookings by OTHER staff don't block slots
+    // for THIS staff (two stylists can hold the same slot). The daily open
+    // window is the intersection of salon hours and the staff's weekly
+    // availability row; time-off windows exclude any overlapping slot.
+    const staffMemberId = options?.staffMemberId;
+    const staffAvailability = staffMemberId
+      ? await this.prisma.staffAvailability.findMany({ where: { staffMemberId } })
+      : [];
+    const staffAvailabilityByDow = new Map<number, { open: boolean; start: string; end: string }>();
+    for (const row of staffAvailability) {
+      staffAvailabilityByDow.set(row.dayOfWeek, {
+        open: row.open,
+        start: row.startTime,
+        end: row.endTime,
+      });
+    }
+    const staffTimeOff = staffMemberId
+      ? await this.prisma.staffTimeOff.findMany({
+          where: {
+            staffMemberId,
+            startAt: { lt: range.end },
+            endAt: { gt: range.start },
+          },
+          select: { startAt: true, endAt: true },
+        })
+      : [];
+
     // Pull bookings in the range to exclude overlaps. By default only real
     // bookings block slots; when includeSandbox is true (Playground context),
     // sandbox bookings also block so double-booking prevention is testable.
+    //
+    // When scoped to a specific staff member, we only care about bookings
+    // assigned to THAT staff — other stylists' bookings never block this
+    // one's slot. Unassigned bookings (staffMemberId = null) still block
+    // because they represent a calendar-wide commitment.
     const bookings = await this.prisma.booking.findMany({
       where: {
         salonId,
@@ -137,6 +170,9 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
         status: { in: ['PENDING', 'CONFIRMED'] },
         startTime: { lt: range.end },
         endTime: { gt: range.start },
+        ...(staffMemberId && {
+          OR: [{ staffMemberId }, { staffMemberId: null }],
+        }),
       },
       select: { startTime: true, endTime: true },
     });
@@ -190,6 +226,22 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
       Fri: 'friday',
       Sat: 'saturday',
     };
+    // JS Date.getDay() convention — 0=Sunday through 6=Saturday. Matches
+    // the StaffAvailability.dayOfWeek column documentation.
+    const WEEKDAY_TO_DOW: Record<string, number> = {
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+    };
+
+    // Helpers for intersecting two HH:MM windows and testing overlap
+    // against a set of UTC time-off ranges.
+    const maxTime = (a: string, b: string): string => (a > b ? a : b);
+    const minTime = (a: string, b: string): string => (a < b ? a : b);
 
     const slots: Slot[] = [];
     // Iterate day-by-day in the salon's local timezone
@@ -199,10 +251,33 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
     for (let guard = 0; guard < 14 && cursor < range.end; guard++) {
       const local = toLocalParts(cursor);
       const dayKey = LOCAL_DAY_MAP[local.weekday];
+      const dow = WEEKDAY_TO_DOW[local.weekday];
       const day = businessHours[dayKey];
-      if (day?.open) {
-        const dayStartUtc = localToUtc(cursor, day.start);
-        const dayEndUtc = localToUtc(cursor, day.end);
+
+      // Narrow the open window by the staff member's weekly availability
+      // when one was requested. Rules:
+      //   - staff row with open=false → no slots that day
+      //   - staff row with open=true → intersect [start, end] with salon window
+      //   - no staff row at all → fall back to salon hours
+      let windowStart = day?.start;
+      let windowEnd = day?.end;
+      let openThisDay = !!day?.open;
+      if (staffMemberId && windowStart && windowEnd) {
+        const staffDay = staffAvailabilityByDow.get(dow);
+        if (staffDay) {
+          if (!staffDay.open || !openThisDay) {
+            openThisDay = false;
+          } else {
+            windowStart = maxTime(windowStart, staffDay.start);
+            windowEnd = minTime(windowEnd, staffDay.end);
+            if (windowStart >= windowEnd) openThisDay = false;
+          }
+        }
+      }
+
+      if (openThisDay && windowStart && windowEnd) {
+        const dayStartUtc = localToUtc(cursor, windowStart);
+        const dayEndUtc = localToUtc(cursor, windowEnd);
 
         const slotCursor = new Date(dayStartUtc);
         while (slotCursor.getTime() + slotMinutes * 60_000 <= dayEndUtc.getTime()) {
@@ -211,7 +286,8 @@ export class BuiltInBookingProvider implements BookingProvider, OnModuleInit {
 
           if (slotEnd > range.start && slotStart < range.end) {
             const overlaps = bookings.some((b) => b.startTime < slotEnd && b.endTime > slotStart);
-            if (!overlaps) {
+            const timeOff = staffTimeOff.some((t) => t.startAt < slotEnd && t.endAt > slotStart);
+            if (!overlaps && !timeOff) {
               slots.push({ start: slotStart, end: slotEnd });
             }
           }

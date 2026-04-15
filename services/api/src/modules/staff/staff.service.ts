@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, StaffMember } from '@prisma/client';
+import { Prisma, StaffMember, StaffAvailability, StaffTimeOff } from '@prisma/client';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -252,5 +252,143 @@ export class StaffService {
       });
     }
     return staff;
+  }
+
+  // ── Per-staff availability ─────────────────────────────────────────
+
+  async listAvailability(salonId: string, staffMemberId: string): Promise<StaffAvailability[]> {
+    await this.get(salonId, staffMemberId);
+    return this.prisma.staffAvailability.findMany({
+      where: { staffMemberId },
+      orderBy: { dayOfWeek: 'asc' },
+    });
+  }
+
+  /**
+   * Replace the full weekly availability set atomically.
+   *
+   * The input array may contain 0–7 rows, one per distinct dayOfWeek. We
+   * delete the existing set and re-create it in a single transaction so
+   * callers never observe a partial write. Duplicate dayOfWeek entries
+   * are rejected at the Zod layer; we add a defensive check here too.
+   */
+  async replaceAvailability(
+    salonId: string,
+    staffMemberId: string,
+    availability: Array<{
+      dayOfWeek: number;
+      open: boolean;
+      startTime: string;
+      endTime: string;
+    }>,
+  ): Promise<StaffAvailability[]> {
+    await this.get(salonId, staffMemberId);
+
+    const seen = new Set<number>();
+    for (const a of availability) {
+      if (a.dayOfWeek < 0 || a.dayOfWeek > 6) {
+        throw new BadRequestException({
+          errors: [
+            {
+              code: ErrorCodes.VALIDATION.INVALID_INPUT,
+              message: `dayOfWeek must be 0..6 (got ${a.dayOfWeek})`,
+              field: 'dayOfWeek',
+            },
+          ],
+        });
+      }
+      if (seen.has(a.dayOfWeek)) {
+        throw new BadRequestException({
+          errors: [
+            {
+              code: ErrorCodes.VALIDATION.INVALID_INPUT,
+              message: `Duplicate dayOfWeek entry: ${a.dayOfWeek}`,
+              field: 'dayOfWeek',
+            },
+          ],
+        });
+      }
+      seen.add(a.dayOfWeek);
+      if (a.open && a.startTime >= a.endTime) {
+        throw new BadRequestException({
+          errors: [
+            {
+              code: ErrorCodes.VALIDATION.INVALID_INPUT,
+              message: 'startTime must be earlier than endTime',
+              field: 'endTime',
+            },
+          ],
+        });
+      }
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.staffAvailability.deleteMany({ where: { staffMemberId } }),
+      ...(availability.length > 0
+        ? [
+            this.prisma.staffAvailability.createMany({
+              data: availability.map((a) => ({
+                staffMemberId,
+                dayOfWeek: a.dayOfWeek,
+                open: a.open,
+                startTime: a.startTime,
+                endTime: a.endTime,
+              })),
+            }),
+          ]
+        : []),
+    ]);
+
+    return this.prisma.staffAvailability.findMany({
+      where: { staffMemberId },
+      orderBy: { dayOfWeek: 'asc' },
+    });
+  }
+
+  async listTimeOff(salonId: string, staffMemberId: string): Promise<StaffTimeOff[]> {
+    await this.get(salonId, staffMemberId);
+    return this.prisma.staffTimeOff.findMany({
+      where: { staffMemberId },
+      orderBy: { startAt: 'asc' },
+    });
+  }
+
+  async createTimeOff(
+    salonId: string,
+    staffMemberId: string,
+    startAt: Date,
+    endAt: Date,
+    reason?: string | null,
+  ): Promise<StaffTimeOff> {
+    await this.get(salonId, staffMemberId);
+    if (startAt.getTime() >= endAt.getTime()) {
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.VALIDATION.INVALID_INPUT,
+            message: 'startAt must be before endAt',
+            field: 'endAt',
+          },
+        ],
+      });
+    }
+    const cleanReason = reason && reason.trim().length > 0 ? reason.trim() : null;
+    return this.prisma.staffTimeOff.create({
+      data: { staffMemberId, startAt, endAt, reason: cleanReason },
+    });
+  }
+
+  async deleteTimeOff(salonId: string, staffMemberId: string, timeOffId: string): Promise<void> {
+    await this.get(salonId, staffMemberId);
+    const row = await this.prisma.staffTimeOff.findFirst({
+      where: { id: timeOffId, staffMemberId },
+      select: { id: true },
+    });
+    if (!row) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.STAFF.NOT_FOUND, message: 'Time-off entry not found' }],
+      });
+    }
+    await this.prisma.staffTimeOff.delete({ where: { id: timeOffId } });
   }
 }

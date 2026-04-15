@@ -85,6 +85,11 @@ export {
   UpdateStaffMemberSchema,
   AssignServicesSchema,
   StaffMemberRefSchema,
+  StaffAvailabilitySchema,
+  CreateStaffAvailabilitySchema,
+  ReplaceStaffAvailabilitySchema,
+  StaffTimeOffSchema,
+  CreateStaffTimeOffSchema,
 } from './schemas/staff.js';
 export type {
   StaffAssignmentPolicy,
@@ -94,6 +99,11 @@ export type {
   UpdateStaffMemberRequest,
   AssignServicesRequest,
   StaffMemberRef,
+  StaffAvailability,
+  CreateStaffAvailabilityRequest,
+  ReplaceStaffAvailabilityRequest,
+  StaffTimeOff,
+  CreateStaffTimeOffRequest,
 } from './schemas/staff.js';
 
 export {

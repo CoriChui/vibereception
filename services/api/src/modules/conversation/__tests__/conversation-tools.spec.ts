@@ -441,6 +441,31 @@ describe('ConversationService tool handlers', () => {
       expect(parsed.count).toBe(0);
     });
 
+    it('passes staff_member_id through to BookingService.listAvailability', async () => {
+      const listAvailability = jest.fn().mockResolvedValue([]);
+      const staffId = '11111111-2222-3333-4444-555555555555';
+      const { service } = buildService({
+        toolName: 'check_availability',
+        toolInput: {
+          start_time: '2026-04-10T09:00:00-04:00',
+          end_time: '2026-04-10T17:00:00-04:00',
+          staff_member_id: staffId,
+        },
+        bookingServiceOverrides: {
+          listAvailability,
+        } as any,
+      });
+
+      await service.processInboundMessage(INBOUND_PARAMS);
+
+      expect(listAvailability).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ start: expect.any(Date), end: expect.any(Date) }),
+        undefined,
+        expect.objectContaining({ staffMemberId: staffId }),
+      );
+    });
+
     it('returns error JSON when listAvailability throws', async () => {
       const { service } = buildService({
         toolName: 'check_availability',

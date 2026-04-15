@@ -65,7 +65,7 @@ export interface BookingProvider {
     salonId: string,
     range: DateRange,
     serviceId?: string,
-    options?: { includeSandbox?: boolean },
+    options?: { includeSandbox?: boolean; staffMemberId?: string },
   ): Promise<Slot[]>;
 
   /** Bookings in the requested range, normalized across providers. */

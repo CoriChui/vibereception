@@ -603,6 +603,37 @@ export const bookingApi = {
       body: input,
     });
   },
+  /**
+   * Multipart upload for PDF + image Smart Import sources. The backend
+   * dispatches on MIME type — we just attach the file and let the server
+   * figure out SMART_IMPORT_PDF vs SMART_IMPORT_IMAGE.
+   */
+  async smartImportUploadFile(file: File): Promise<{ jobId: string; status: string }> {
+    const BASE_URL = import.meta.env.VITE_API_URL || '/api';
+    const token = localStorage.getItem('auth_token');
+    const form = new FormData();
+    form.append('file', file);
+
+    const response = await fetch(`${BASE_URL}/booking/import/upload/file`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    if (!response.ok) {
+      let errorBody: ApiError;
+      try {
+        errorBody = (await response.json()) as ApiError;
+      } catch {
+        errorBody = {
+          errors: [{ code: 'UNKNOWN', message: response.statusText || 'Upload failed' }],
+        };
+      }
+      throw new ApiClientError(response.status, errorBody);
+    }
+    const json = (await response.json()) as { data: { jobId: string; status: string } };
+    return json.data;
+  },
   smartImportJob(jobId: string): Promise<SmartImportJob> {
     return apiClient<SmartImportJob>(`/booking/import/jobs/${jobId}`);
   },
@@ -851,4 +882,67 @@ export const staffApi = {
       body: { serviceIds },
     });
   },
+
+  // ── Per-staff availability ──────────────────────────────────────────
+
+  getAvailability(id: string): Promise<{ availability: StaffAvailabilityRow[] }> {
+    return apiClient<{ availability: StaffAvailabilityRow[] }>(`/staff/${id}/availability`);
+  },
+
+  saveAvailability(
+    id: string,
+    availability: StaffAvailabilityInput[],
+  ): Promise<{ availability: StaffAvailabilityRow[] }> {
+    return apiClient<{ availability: StaffAvailabilityRow[] }>(`/staff/${id}/availability`, {
+      method: 'PUT',
+      body: { availability },
+    });
+  },
+
+  listTimeOff(id: string): Promise<{ timeOff: StaffTimeOffRow[] }> {
+    return apiClient<{ timeOff: StaffTimeOffRow[] }>(`/staff/${id}/time-off`);
+  },
+
+  createTimeOff(
+    id: string,
+    body: { startAt: string; endAt: string; reason?: string },
+  ): Promise<{ timeOff: StaffTimeOffRow }> {
+    return apiClient<{ timeOff: StaffTimeOffRow }>(`/staff/${id}/time-off`, {
+      method: 'POST',
+      body,
+    });
+  },
+
+  deleteTimeOff(id: string, timeOffId: string): Promise<{ deleted: boolean }> {
+    return apiClient<{ deleted: boolean }>(`/staff/${id}/time-off/${timeOffId}`, {
+      method: 'DELETE',
+    });
+  },
 };
+
+export interface StaffAvailabilityRow {
+  id: string;
+  staffMemberId: string;
+  dayOfWeek: number; // 0=Sunday .. 6=Saturday
+  open: boolean;
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StaffAvailabilityInput {
+  dayOfWeek: number;
+  open: boolean;
+  startTime: string;
+  endTime: string;
+}
+
+export interface StaffTimeOffRow {
+  id: string;
+  staffMemberId: string;
+  startAt: string; // ISO
+  endAt: string; // ISO
+  reason: string | null;
+  createdAt: string;
+}

@@ -417,7 +417,12 @@ export class SquareBookingProvider implements BookingProvider, OnModuleInit {
 
   // ── Reads ─────────────────────────────────────────────────────────
 
-  async listAvailability(salonId: string, range: DateRange, serviceId?: string): Promise<Slot[]> {
+  async listAvailability(
+    salonId: string,
+    range: DateRange,
+    serviceId?: string,
+    _options?: { includeSandbox?: boolean; staffMemberId?: string },
+  ): Promise<Slot[]> {
     const connection = await this.requireConnection(salonId);
     const fresh = await this.refreshIfExpiring(connection);
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
