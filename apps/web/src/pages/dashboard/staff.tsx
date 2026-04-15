@@ -184,25 +184,30 @@ function EditorialToggle({
       type="button"
       onClick={() => onChange(!checked)}
       aria-pressed={checked}
-      className="group inline-flex items-baseline gap-2 focus:outline-none"
+      className="group inline-flex items-center gap-2.5 focus:outline-none"
     >
       <span
+        aria-hidden
         className={cn(
-          'text-[10px] font-medium uppercase tracking-[0.28em] transition-colors',
-          checked
-            ? 'text-foreground'
-            : 'text-muted-foreground/70 group-hover:text-muted-foreground',
+          'relative flex h-[14px] w-[14px] items-center justify-center border transition-colors',
+          checked ? 'border-accent' : 'border-border group-hover:border-muted-foreground/60',
+        )}
+      >
+        <span
+          className={cn(
+            'h-[6px] w-[6px] bg-accent transition-opacity',
+            checked ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      </span>
+      <span
+        className={cn(
+          'text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
+          checked ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
         )}
       >
         {label}
       </span>
-      <span
-        aria-hidden
-        className={cn(
-          'h-px transition-all',
-          checked ? 'w-8 bg-accent' : 'w-3 bg-muted-foreground/30 group-hover:w-6',
-        )}
-      />
     </button>
   );
 }
