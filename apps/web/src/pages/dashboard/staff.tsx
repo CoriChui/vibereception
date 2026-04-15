@@ -93,15 +93,11 @@ export default function StaffPage() {
       ) : (
         <>
           <div className="flex items-center justify-between">
-            <label className="flex items-center gap-3 text-[12px] text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={showInactive}
-                onChange={(e) => setShowInactive(e.target.checked)}
-                className="h-3 w-3"
-              />
-              Show inactive
-            </label>
+            <EditorialToggle
+              checked={showInactive}
+              onChange={setShowInactive}
+              label="Show inactive"
+            />
             <EditorialSubmitButton type="button" onClick={() => setEditing('new')}>
               Add team member
             </EditorialSubmitButton>
@@ -168,6 +164,116 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
           Add your first team member
         </EditorialSubmitButton>
       </div>
+    </div>
+  );
+}
+
+// ── Editorial toggle ─────────────────────────────────────────────
+
+function EditorialToggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <label className="group flex cursor-pointer items-center gap-3 text-[12px] uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="sr-only"
+      />
+      <span
+        aria-hidden
+        className={cn(
+          'relative h-[18px] w-[32px] border transition-colors',
+          checked ? 'border-accent bg-accent/[0.18]' : 'border-border bg-transparent',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-1/2 block h-[6px] w-[6px] -translate-y-1/2 rounded-full transition-all',
+            checked
+              ? 'left-[21px] bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.2)]'
+              : 'left-[5px] bg-muted-foreground/60',
+          )}
+        />
+      </span>
+      <span className="text-[10px] font-medium tracking-[0.25em]">{label}</span>
+    </label>
+  );
+}
+
+// ── Editorial radio list ─────────────────────────────────────────
+
+function EditorialRadioList<T extends string>({
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  name: string;
+  value: T;
+  options: Array<{ value: T; title: string; blurb: string }>;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div className="border border-border">
+      {options.map((opt, idx) => {
+        const selected = value === opt.value;
+        return (
+          <label
+            key={opt.value}
+            className={cn(
+              'relative flex cursor-pointer items-start gap-5 py-5 pl-8 pr-5 transition-colors',
+              idx > 0 && 'border-t border-border',
+              selected ? 'bg-accent/[0.06]' : 'hover:bg-accent/[0.03]',
+            )}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={opt.value}
+              checked={selected}
+              onChange={() => onChange(opt.value)}
+              className="sr-only"
+            />
+            <span
+              aria-hidden
+              className={cn(
+                'absolute left-0 top-0 h-full w-[2px] transition-colors',
+                selected ? 'bg-accent' : 'bg-transparent',
+              )}
+            />
+            <span
+              aria-hidden
+              className={cn(
+                'mt-[5px] block h-[7px] w-[7px] rounded-full transition-all',
+                selected
+                  ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.18)]'
+                  : 'border border-border',
+              )}
+            />
+            <span className="min-w-0 flex-1 space-y-1">
+              <span
+                className={cn(
+                  'block text-[13px] font-medium tracking-[0.01em] transition-colors',
+                  selected ? 'text-foreground' : 'text-muted-foreground',
+                )}
+              >
+                {opt.title}
+              </span>
+              <span className="block text-[12px] leading-relaxed text-muted-foreground/80">
+                {opt.blurb}
+              </span>
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -244,32 +350,12 @@ function PolicyCard({ value, onSaved }: { value: StaffAssignmentPolicy; onSaved:
         <div className="h-px w-12 bg-accent" />
       </div>
 
-      <div className="flex flex-col gap-px bg-border">
-        {POLICY_OPTIONS.map((opt) => (
-          <label
-            key={opt.value}
-            className={cn(
-              'cursor-pointer bg-background p-5 transition-colors',
-              selected === opt.value ? 'bg-accent/[0.08]' : 'hover:bg-accent/[0.04]',
-            )}
-          >
-            <div className="flex items-start gap-3">
-              <input
-                type="radio"
-                name="staff-policy"
-                value={opt.value}
-                checked={selected === opt.value}
-                onChange={() => setSelected(opt.value)}
-                className="mt-[5px] h-3 w-3"
-              />
-              <div className="space-y-1">
-                <p className="text-[14px] font-medium text-foreground">{opt.title}</p>
-                <p className="text-[12px] leading-relaxed text-muted-foreground">{opt.blurb}</p>
-              </div>
-            </div>
-          </label>
-        ))}
-      </div>
+      <EditorialRadioList
+        name="staff-policy"
+        value={selected}
+        options={POLICY_OPTIONS}
+        onChange={(next) => setSelected(next)}
+      />
 
       <div className="flex items-center justify-end">
         <EditorialSubmitButton
@@ -453,15 +539,7 @@ function StaffFormSheet({
 
             {staff && (
               <EditorialField label="Status">
-                <label className="flex items-center gap-3 text-[13px] text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="h-3 w-3"
-                  />
-                  Active
-                </label>
+                <EditorialToggle checked={isActive} onChange={setIsActive} label="Active" />
               </EditorialField>
             )}
 
