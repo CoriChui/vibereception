@@ -381,13 +381,27 @@ export default function BookingsPage() {
                   const list = bookingsByDay.get(dayStr) ?? [];
                   const visibleBookings = list.slice(0, 3);
                   const hiddenCount = list.length - visibleBookings.length;
+                  // Day of week for weekend dim (Sun=0, Sat=6 in UTC parse)
+                  const dow = new Date(`${dayStr}T00:00:00Z`).getUTCDay();
+                  const isWeekend = dow === 0 || dow === 6;
+                  // Load-based background tint — reads as a heatmap
+                  const loadTint =
+                    list.length === 0
+                      ? ''
+                      : list.length <= 3
+                        ? 'bg-accent/[0.025]'
+                        : list.length <= 6
+                          ? 'bg-accent/[0.05]'
+                          : 'bg-accent/[0.075]';
                   return (
                     <div
                       key={dayStr}
                       className={cn(
-                        'min-h-[120px] border-b border-r border-border p-2 transition-colors',
+                        'group relative min-h-[120px] border-b border-r border-border p-2 transition-all duration-200',
                         inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
-                        canCreateBooking && inMonth && 'cursor-pointer hover:bg-accent/[0.02]',
+                        inMonth && loadTint,
+                        today && 'bg-accent/[0.04]',
+                        canCreateBooking && inMonth && 'cursor-pointer hover:bg-accent/[0.08]',
                       )}
                       onClick={() => {
                         if (!canCreateBooking || !inMonth) return;
@@ -395,31 +409,41 @@ export default function BookingsPage() {
                         setNewBookingOpen(true);
                       }}
                     >
-                      <div className="mb-1 flex items-center justify-between">
+                      {/* Today: left-edge accent bar */}
+                      {today && (
+                        <span
+                          aria-hidden
+                          className="absolute left-0 top-0 h-full w-[2px] bg-accent"
+                        />
+                      )}
+                      <div className="mb-1.5 flex items-center justify-between">
                         <span
                           className={cn(
-                            'text-[11px] tabular-nums',
+                            'text-[11px] tabular-nums transition-colors',
                             today
                               ? 'font-semibold text-accent'
-                              : inMonth
-                                ? 'text-foreground'
-                                : 'text-muted-foreground/40',
+                              : !inMonth
+                                ? 'text-muted-foreground/40'
+                                : isWeekend
+                                  ? 'text-foreground/60'
+                                  : 'text-foreground',
                           )}
                         >
                           {parseInt(dayStr.slice(8), 10)}
                         </span>
-                        {today && (
-                          <span className="h-[6px] w-[6px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
-                        )}
                       </div>
-                      <div className="space-y-1">
-                        {visibleBookings.map((b) => (
-                          <BookingCell
+                      <div className="space-y-0.5">
+                        {visibleBookings.map((b, i) => (
+                          <div
                             key={b.id}
-                            booking={b}
-                            tz={tz}
-                            onClick={() => setDetail({ kind: 'single', booking: b })}
-                          />
+                            className={cn(i > 0 && 'border-t border-border/40 pt-0.5')}
+                          >
+                            <BookingCell
+                              booking={b}
+                              tz={tz}
+                              onClick={() => setDetail({ kind: 'single', booking: b })}
+                            />
+                          </div>
                         ))}
                         {hiddenCount > 0 && (
                           <button
@@ -428,9 +452,19 @@ export default function BookingsPage() {
                               e.stopPropagation();
                               setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
                             }}
-                            className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
+                            className="mt-1 flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                            aria-label={`${hiddenCount} more bookings`}
                           >
-                            + {hiddenCount} more
+                            <span aria-hidden className="flex items-end gap-[1px] h-2">
+                              {Array.from({ length: Math.min(hiddenCount, 4) }).map((_, i) => (
+                                <span
+                                  key={i}
+                                  className="w-[2px] bg-current"
+                                  style={{ height: `${4 + i}px` }}
+                                />
+                              ))}
+                            </span>
+                            <span className="text-[10px] tabular-nums">{hiddenCount}</span>
                           </button>
                         )}
                       </div>
@@ -499,6 +533,70 @@ export default function BookingsPage() {
   );
 }
 
+// ── Staff initial chip ────────────────────────────────────────────
+
+// Six editorial tints — all on-brand. Deterministic mapping by staff id
+// so each stylist gets a stable colour across sessions.
+const STAFF_CHIP_TINTS = [
+  'bg-accent/25 text-foreground',
+  'bg-[hsl(200_60%_60%/0.22)] text-foreground',
+  'bg-[hsl(340_50%_65%/0.22)] text-foreground',
+  'bg-[hsl(160_45%_55%/0.22)] text-foreground',
+  'bg-[hsl(40_80%_60%/0.25)] text-foreground',
+  'bg-[hsl(270_45%_65%/0.22)] text-foreground',
+];
+
+function hashStaffId(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function staffInitials(name: string): string {
+  const cleaned = name.replace(/^TEST_/, '').trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function StaffInitialChip({
+  staffName,
+  staffId,
+}: {
+  staffName: string | null;
+  staffId: string | null;
+}) {
+  if (!staffName) {
+    // Unassigned — hairline circle with "—"
+    return (
+      <span
+        aria-label="Unassigned"
+        title="Unassigned"
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border text-[8px] text-muted-foreground/60"
+      >
+        —
+      </span>
+    );
+  }
+  const initials = staffInitials(staffName);
+  const tint = STAFF_CHIP_TINTS[hashStaffId(staffId ?? staffName) % STAFF_CHIP_TINTS.length];
+  return (
+    <span
+      aria-label={staffName}
+      title={staffName}
+      className={cn(
+        'flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 text-[8px] font-medium tabular-nums tracking-wider',
+        tint,
+      )}
+    >
+      {initials}
+    </span>
+  );
+}
+
 // ── Calendar cell ──────────────────────────────────────────────────
 
 function BookingCell({
@@ -511,6 +609,9 @@ function BookingCell({
   tz: string;
 }) {
   const time = fmtTime(booking.startTime, tz);
+  const fullTitle = booking.staffMemberName
+    ? `${booking.serviceName} · ${time} · ${booking.staffMemberName}`
+    : `${booking.serviceName} · ${time}`;
   return (
     <button
       type="button"
@@ -519,13 +620,14 @@ function BookingCell({
         onClick();
       }}
       className={cn(
-        'group flex w-full items-baseline gap-1.5 truncate text-left text-[10px] transition-colors hover:text-accent',
-        booking.isSandbox ? 'italic text-muted-foreground/60' : 'text-foreground',
+        'group/row relative flex w-full items-center gap-1.5 text-left text-[10px] leading-tight transition-colors',
+        booking.isSandbox ? 'italic text-muted-foreground/60' : 'text-foreground hover:text-accent',
       )}
-      title={`${booking.serviceName} · ${time}`}
+      title={fullTitle}
     >
-      <span className="truncate">{booking.serviceName}</span>
+      <span className="min-w-0 flex-1 truncate">{booking.serviceName}</span>
       <span className="shrink-0 tabular-nums opacity-50">{time}</span>
+      <StaffInitialChip staffName={booking.staffMemberName} staffId={booking.staffMemberId} />
     </button>
   );
 }
@@ -795,6 +897,7 @@ function DayListSheet({
                       >
                         {b.serviceName}
                       </p>
+                      <StaffInitialChip staffName={b.staffMemberName} staffId={b.staffMemberId} />
                     </div>
                     {b.customerName && (
                       <p className="text-[12px] leading-relaxed text-muted-foreground">
