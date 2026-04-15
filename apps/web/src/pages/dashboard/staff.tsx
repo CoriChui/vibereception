@@ -233,9 +233,9 @@ function EditorialRadioList<T extends string>({
           <label
             key={opt.value}
             className={cn(
-              'relative flex cursor-pointer items-start gap-5 py-5 pl-8 pr-5 transition-colors',
+              'relative block cursor-pointer py-5 pl-7 pr-6 transition-colors',
               idx > 0 && 'border-t border-border',
-              selected ? 'bg-accent/[0.06]' : 'hover:bg-accent/[0.03]',
+              selected ? 'bg-accent/[0.05]' : 'hover:bg-accent/[0.02]',
             )}
           >
             <input
@@ -249,29 +249,24 @@ function EditorialRadioList<T extends string>({
             <span
               aria-hidden
               className={cn(
-                'absolute left-0 top-0 h-full w-[2px] transition-colors',
+                'absolute left-0 top-0 h-full w-[2px] transition-all',
                 selected ? 'bg-accent' : 'bg-transparent',
               )}
             />
-            <span
-              aria-hidden
-              className={cn(
-                'mt-[5px] block h-[7px] w-[7px] rounded-full transition-all',
-                selected
-                  ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.18)]'
-                  : 'border border-border',
+            <span className="flex flex-col gap-1.5">
+              {selected ? (
+                <span
+                  className="font-display text-[18px] font-light italic leading-tight text-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+                >
+                  {opt.title}
+                </span>
+              ) : (
+                <span className="text-[13px] font-medium tracking-[0.005em] text-muted-foreground/90">
+                  {opt.title}
+                </span>
               )}
-            />
-            <span className="min-w-0 flex-1 space-y-1">
-              <span
-                className={cn(
-                  'block text-[13px] font-medium tracking-[0.01em] transition-colors',
-                  selected ? 'text-foreground' : 'text-muted-foreground',
-                )}
-              >
-                {opt.title}
-              </span>
-              <span className="block text-[12px] leading-relaxed text-muted-foreground/80">
+              <span className="text-[12px] leading-relaxed text-muted-foreground/70">
                 {opt.blurb}
               </span>
             </span>
