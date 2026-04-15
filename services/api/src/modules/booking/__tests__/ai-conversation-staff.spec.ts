@@ -771,7 +771,7 @@ describe('AI conversation × staff CRUD', () => {
       );
       expect(prompt.cacheable).toContain('AUTO_LEAST_BOOKED');
       expect(prompt.cacheable).toContain('Maria');
-      expect(prompt.cacheable).toMatch(/suggestion|default/i);
+      expect(prompt.cacheable).toMatch(/least-booked|must pass|not optional/i);
     });
   });
 });

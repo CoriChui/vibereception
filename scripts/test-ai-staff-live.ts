@@ -349,17 +349,19 @@ const scenarios: Scenario[] = [
     title: 'AUTO_LEAST_BOOKED: no request → AI uses suggested staff',
     policy: 'AUTO_LEAST_BOOKED',
     prompts: ['Book a haircut on Thursday April 30 2026 at 2pm. Name Alex. Email alex@test.com.'],
-    verify: async ({ aiLogCalls, bookings, staffIds }) => {
+    verify: async ({ aiLogCalls, bookings, salonId }) => {
       const bookCall = aiLogCalls.find((c) => c.name === 'book_appointment');
       if (!bookCall) return 'no book_appointment tool call';
       const assigned = bookCall.input.staff_member_id;
-      const validIds = Object.values(staffIds);
-      if (!assigned || !validIds.includes(String(assigned))) {
-        return `AUTO_LEAST_BOOKED should assign a known staff, got ${String(assigned)}`;
-      }
+      if (!assigned) return 'AUTO_LEAST_BOOKED should assign staff, got unset';
+      // Must be a real staff id for this salon (not a hallucination)
+      const staff = await prisma.staffMember.findFirst({
+        where: { id: String(assigned), salonId },
+      });
+      if (!staff) return `staff_member_id ${String(assigned)} does not belong to salon`;
       const b = bookings.find((x) => x.startTime.toISOString().startsWith('2026-04-30'));
       if (!b) return 'booking not persisted';
-      if (!b.staffMemberId) return 'staff not assigned';
+      if (!b.staffMemberId) return 'staff not assigned on DB row';
       return null;
     },
   },

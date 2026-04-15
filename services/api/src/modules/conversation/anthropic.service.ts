@@ -297,36 +297,57 @@ export class AnthropicService {
       }
 
       const policy = salon.staffAssignmentPolicy ?? 'ASK_CUSTOMER';
-      cacheableLines.push(
-        '',
-        'Staff assignment rules (universal, apply to every policy):',
-        '- If the customer requests a specific staff member by name, assign them via `staff_member_id` as long as that person is in the list above AND handles the requested service.',
-        '- If the requested staff does NOT handle the requested service, explain politely and suggest the staff who do (from the list above).',
-        "- If only one staff member handles the requested service, assign them automatically — don't ask.",
-        '- If no staff in the list handles the requested service, pass `staff_member_id` as unset (no assignment) — the salon will assign later.',
-        '- Use the exact UUID from the `[id: ...]` markers above. Never invent or guess a staff id.',
-      );
 
+      // Policy-specific preflight block comes FIRST — it gates whether
+      // book_appointment can be called at all this turn. Universal rules
+      // afterwards serve as fallback logic once the policy preflight
+      // allows the call.
       if (policy === 'ASK_CUSTOMER') {
         cacheableLines.push(
           '',
-          'Staff policy for this salon: ASK_CUSTOMER. Before calling `book_appointment`, ask the customer which staff member they prefer (list qualified names). If they say "anyone"/"doesn\'t matter"/"no preference", leave `staff_member_id` unset — do NOT auto-pick.',
+          '⚠ STAFF POLICY: ASK_CUSTOMER — READ BEFORE EVERY BOOKING TOOL CALL',
+          '',
+          'Preflight check BEFORE calling `book_appointment`:',
+          '- Scan the conversation for a "staff signal": either (a) the customer named a specific stylist from the roster, OR (b) the customer said "anyone"/"doesn\'t matter"/"no preference"/"whoever"/equivalent.',
+          '- If NO staff signal is present in the conversation, you MUST NOT call `book_appointment` this turn. Instead: reply with plain text asking which stylist the customer prefers — list the qualified names — and stop. Do nothing else.',
+          '- If staff signal IS present:',
+          "    · Named a stylist → call `book_appointment` with that stylist's UUID as `staff_member_id`.",
+          '    · Said "anyone"/equivalent → call `book_appointment` with `staff_member_id` UNSET.',
+          '- Violating this preflight (calling `book_appointment` without a staff signal) is a policy failure.',
         );
       } else if (policy === 'LEAVE_UNASSIGNED') {
         cacheableLines.push(
           '',
-          "Staff policy for this salon: LEAVE_UNASSIGNED. Don't ask about staff. Only set `staff_member_id` when the customer explicitly requests a specific person. Otherwise leave it unset — the salon owner assigns later.",
+          'STAFF POLICY: LEAVE_UNASSIGNED.',
+          "- Don't ask about staff. Only set `staff_member_id` when the customer explicitly requests a specific person. Otherwise call `book_appointment` with `staff_member_id` UNSET — the salon owner assigns later.",
         );
       } else if (policy === 'AUTO_LEAST_BOOKED') {
         const suggestion = salon.staffLeastBookedSuggestion;
-        const suggestionLine = suggestion
-          ? `Default suggestion (if customer makes no request): assign "${suggestion.staffName}" [id: ${suggestion.staffId}].`
-          : 'No default suggestion available right now — if the customer makes no request, leave `staff_member_id` unset.';
-        cacheableLines.push(
-          '',
-          `Staff policy for this salon: AUTO_LEAST_BOOKED. Don't ask about staff. ${suggestionLine} If the customer requests a specific staff, honor their request instead.`,
-        );
+        if (suggestion) {
+          cacheableLines.push(
+            '',
+            'STAFF POLICY: AUTO_LEAST_BOOKED.',
+            `- If the customer does NOT request a specific staff, you MUST pass \`staff_member_id: "${suggestion.staffId}"\` (that is "${suggestion.staffName}", the least-booked qualified stylist right now). Not optional.`,
+            "- If the customer DOES request a specific staff by name, honor their request instead (use that staff's UUID).",
+            '- Do NOT ask which staff they prefer — assignment is automatic under this policy.',
+          );
+        } else {
+          cacheableLines.push(
+            '',
+            "STAFF POLICY: AUTO_LEAST_BOOKED. No suggestion available — if the customer makes no request, leave `staff_member_id` unset. Don't ask.",
+          );
+        }
       }
+
+      cacheableLines.push(
+        '',
+        'Universal staff rules (apply only after the policy preflight above allows the call):',
+        '- If the customer requests a specific staff member by name, assign them via `staff_member_id` as long as that person is in the list above AND handles the requested service.',
+        '- If the requested staff does NOT handle the requested service, explain politely and suggest the staff who do.',
+        "- If only one staff member handles the requested service, assign them automatically — don't ask.",
+        '- If no staff in the list handles the requested service, pass `staff_member_id` as unset.',
+        '- Use the exact UUID from the `[id: ...]` markers above. Never invent or guess a staff id.',
+      );
     }
 
     cacheableLines.push(
