@@ -1,17 +1,10 @@
 import { cn } from '@/lib/utils';
+import { formatClock } from '@/lib/date-utils';
 import type { Message } from '@receptionist/shared';
 
 interface MessageBubbleProps {
   message: Message;
   tz?: string;
-}
-
-function formatTime(dateStr: string, tz?: string): string {
-  return new Date(dateStr).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(tz && { timeZone: tz }),
-  });
 }
 
 function getMetadataSentBy(metadata: unknown): string | undefined {
@@ -26,35 +19,63 @@ function getMetadataSentBy(metadata: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Editorial message row.
+ *
+ * Full-width rows with a small uppercase kicker ("CUSTOMER · HH:MM",
+ * "AI · HH:MM", "STAFF · HH:MM"). Assistant/staff rows get a 2px accent
+ * left-edge bar to mark authorship. System rows render as centered
+ * italic marginalia.
+ */
 export function MessageBubble({ message, tz }: MessageBubbleProps) {
   const { role, content, createdAt, metadata } = message;
 
   if (role === 'SYSTEM') {
     return (
-      <div className="flex justify-center py-1">
-        <p className="text-[11px] italic text-muted-foreground">{content}</p>
+      <div className="flex justify-center py-2">
+        <p
+          className="font-display text-[12px] font-light italic text-muted-foreground/80"
+          style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+        >
+          {content}
+        </p>
       </div>
     );
   }
 
   const isUser = role === 'USER';
   const sentBy = getMetadataSentBy(metadata);
-  const roleLabel = isUser ? 'User' : sentBy === 'staff' ? 'Staff' : 'AI';
+  const kickerRole = isUser
+    ? 'Customer'
+    : sentBy && sentBy !== 'ai'
+      ? sentBy === 'staff'
+        ? 'Staff'
+        : sentBy
+      : 'AI';
+  const clock = formatClock(createdAt, tz);
 
   return (
-    <div className={cn('flex flex-col gap-0.5', isUser ? 'items-start' : 'items-end')}>
-      <span className="px-1 text-[10px] font-medium text-muted-foreground">{roleLabel}</span>
-      <div
-        className={cn(
-          'max-w-[75%] rounded-2xl px-3.5 py-2 text-sm',
-          isUser
-            ? 'bg-muted text-foreground rounded-tl-sm'
-            : 'bg-primary text-primary-foreground rounded-tr-sm',
-        )}
-      >
-        {content}
+    <div
+      className={cn(
+        'group relative border-t border-border/60 py-5 pl-5 pr-1 first:border-t-0',
+        // 2px left-edge accent bar for assistant/staff messages
+        !isUser &&
+          'before:absolute before:left-0 before:top-0 before:h-full before:w-[2px] before:bg-accent/60 before:content-[""]',
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+          {kickerRole}
+          <span className="mx-2 text-muted-foreground/40">·</span>
+          <span className="tabular-nums">{clock}</span>
+        </span>
+        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/40 opacity-0 transition-opacity group-hover:opacity-100 tabular-nums">
+          {clock}
+        </span>
       </div>
-      <span className="px-1 text-[10px] text-muted-foreground">{formatTime(createdAt, tz)}</span>
+      <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">
+        {content}
+      </p>
     </div>
   );
 }
