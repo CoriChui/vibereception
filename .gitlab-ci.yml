@@ -95,7 +95,7 @@ test-api:
   script:
     - turbo run build --filter=@receptionist/api
     - pnpm --filter @receptionist/api exec prisma migrate deploy
-    - turbo run test --filter=@receptionist/api
+    - pnpm --filter @receptionist/api test
 
 test-web:
   stage: validate
