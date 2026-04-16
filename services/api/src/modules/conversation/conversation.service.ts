@@ -215,9 +215,8 @@ export class ConversationService {
     // thread. Non-sandbox only: sandbox conversations shouldn't surface on
     // the real Leads list, but they do share the same dedup tuple so we
     // keep the conversationId consistent for both paths.
-    let lead: Awaited<ReturnType<LeadService['findOrCreateLead']>> | null = null;
     try {
-      lead = await this.leadService.findOrCreateLead({
+      await this.leadService.findOrCreateLead({
         salonId,
         externalUserId,
         externalUserName,
@@ -639,11 +638,17 @@ export class ConversationService {
       },
     });
 
-    // 14. Update lead engagement after AI response (errors must not break conversation)
+    // 14. Update lead engagement after AI response (errors must not break conversation).
+    // Re-fetch because the booking hook may have advanced the lead to BOOKED
+    // during this same call, making the original snapshot stale.
     try {
       await this.leadService.touchLead(salonId, externalUserId, channel);
-      if (lead !== null && lead.status === LeadStatus.NEW) {
-        await this.leadService.updateLeadStatus(lead.id, salonId, LeadStatusEnum.ENGAGED);
+      const freshLead = await this.prisma.lead.findFirst({
+        where: { salonId, externalUserId, channel },
+        select: { id: true, status: true },
+      });
+      if (freshLead && freshLead.status === LeadStatus.NEW) {
+        await this.leadService.updateLeadStatus(freshLead.id, salonId, LeadStatusEnum.ENGAGED);
       }
     } catch (err) {
       this.logger.error('Failed to update lead engagement', err);
@@ -706,9 +711,8 @@ export class ConversationService {
     // 3. Auto-create or update lead (errors must not break conversation).
     // See comment in processInboundMessage — conversationId wiring is
     // identical so the deep-link works for both streaming + webhook paths.
-    let lead: Awaited<ReturnType<LeadService['findOrCreateLead']>> | null = null;
     try {
-      lead = await this.leadService.findOrCreateLead({
+      await this.leadService.findOrCreateLead({
         salonId,
         externalUserId,
         externalUserName,
@@ -1110,11 +1114,15 @@ export class ConversationService {
       },
     });
 
-    // 14. Update lead engagement
+    // 14. Update lead engagement (re-fetch to avoid stale snapshot after booking hook)
     try {
       await this.leadService.touchLead(salonId, externalUserId, channel);
-      if (lead !== null && lead.status === LeadStatus.NEW) {
-        await this.leadService.updateLeadStatus(lead.id, salonId, LeadStatusEnum.ENGAGED);
+      const freshLead = await this.prisma.lead.findFirst({
+        where: { salonId, externalUserId, channel },
+        select: { id: true, status: true },
+      });
+      if (freshLead && freshLead.status === LeadStatus.NEW) {
+        await this.leadService.updateLeadStatus(freshLead.id, salonId, LeadStatusEnum.ENGAGED);
       }
     } catch (err) {
       this.logger.error('Failed to update lead engagement', err);

@@ -531,16 +531,16 @@ describe('E2E Booking Flows (full pipeline)', () => {
         isSandbox: false,
       });
 
-      // Create 2 future bookings for this customer
+      // Create 2 future bookings for this customer (dates far enough ahead to stay future)
       await createTestBooking(salonId, {
         serviceName: 'Men haircut',
-        startTime: new Date('2026-04-15T19:00:00Z'),
+        startTime: new Date('2027-04-15T19:00:00Z'),
         durationMinutes: 60,
         customerId,
       });
       await createTestBooking(salonId, {
         serviceName: 'Beard trim',
-        startTime: new Date('2026-04-20T18:00:00Z'),
+        startTime: new Date('2027-04-20T18:00:00Z'),
         durationMinutes: 30,
         customerId,
       });
