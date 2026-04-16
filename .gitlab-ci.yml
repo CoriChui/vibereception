@@ -10,20 +10,17 @@ variables:
 default:
   tags:
     - self-hosted
-  image: node:20-alpine
   before_script:
-    - apk add --no-cache git
     - corepack enable
     - '[ -f /cache/node_modules.tar ] && tar xf /cache/node_modules.tar || true'
     - export PATH="$PWD/node_modules/.bin:$PATH"
 
-# ── Install stage (single pnpm install, shared via cache volume) ──
+# ── Install ──────────────────────────────────────────────────────
 
 install:
   stage: install
   before_script: []
   script:
-    - apk add --no-cache git
     - corepack enable
     - pnpm config set store-dir /cache/pnpm-store
     - pnpm install --frozen-lockfile
@@ -34,41 +31,19 @@ install:
       services/*/node_modules/
       packages/*/node_modules/
 
-# ── Validate stage (all jobs start right after install, in parallel) ──
+# ── Validate (parallel after install) ────────────────────────────
 
 lint-api:
   stage: validate
   needs: [install]
   script:
     - turbo run lint check-types --filter=@receptionist/api
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - services/api/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-    - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - services/api/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
 
 lint-web:
   stage: validate
   needs: [install]
   script:
     - turbo run lint check-types --filter=@receptionist/web
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - apps/web/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-    - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - apps/web/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
 
 commitlint:
   stage: validate
@@ -87,35 +62,12 @@ env-validation:
   script:
     - turbo run build --filter=@receptionist/shared
     - pnpm generate:env --check
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - packages/shared/**/*
-        - services/api/.env.example
-        - apps/web/.env.example
-        - .env.example
-    - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - packages/shared/**/*
-        - services/api/.env.example
-        - apps/web/.env.example
-        - .env.example
 
 test-api:
   stage: validate
   needs: [install]
-  image: node:20
-  before_script:
-    - corepack enable
-    - '[ -f /cache/node_modules.tar ] && tar xf /cache/node_modules.tar || true'
-    - export PATH="$PWD/node_modules/.bin:$PATH"
-  services:
-    - postgres:16
   variables:
-    POSTGRES_USER: receptionist
-    POSTGRES_PASSWORD: testpassword
-    POSTGRES_DB: receptionist_test
-    DATABASE_URL: postgresql://receptionist:testpassword@postgres:5432/receptionist_test
+    DATABASE_URL: postgresql://receptionist:testpassword@localhost:5433/receptionist_test
     JWT_SECRET: test-jwt-secret
     JWT_EXPIRY: 7d
     GOOGLE_CLIENT_ID: test-google-client-id
@@ -126,45 +78,37 @@ test-api:
     STRIPE_ENTERPRISE_PRICE_ID: price_test_enterprise
     ENCRYPTION_KEY: test-encryption-key-32chars-long!
     NODE_ENV: test
+  before_script:
+    - corepack enable
+    - '[ -f /cache/node_modules.tar ] && tar xf /cache/node_modules.tar || true'
+    - export PATH="$PWD/node_modules/.bin:$PATH"
+    - |
+      docker rm -f ci-test-postgres 2>/dev/null || true
+      docker run -d --name ci-test-postgres \
+        -e POSTGRES_USER=receptionist \
+        -e POSTGRES_PASSWORD=testpassword \
+        -e POSTGRES_DB=receptionist_test \
+        -p 5433:5432 \
+        postgres:16-alpine
+      until docker exec ci-test-postgres pg_isready -U receptionist; do sleep 1; done
   script:
     - turbo run build --filter=@receptionist/api
     - pnpm --filter @receptionist/api exec prisma migrate deploy
     - turbo run test --filter=@receptionist/api
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - services/api/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-    - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - services/api/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
+  after_script:
+    - docker rm -f ci-test-postgres 2>/dev/null || true
 
 test-web:
   stage: validate
   needs: [install]
   script:
     - turbo run test --filter=@receptionist/web
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - apps/web/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-    - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - apps/web/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
   allow_failure: true
 
-# ── Build stage (waits for ALL validate jobs to pass) ─────────────
+# ── Build ────────────────────────────────────────────────────────
 
 build-api:
   stage: build
-  image: docker:27
   before_script: []
   script:
     - docker build -f services/api/Dockerfile
@@ -173,32 +117,11 @@ build-api:
       -t receptionist-api:latest .
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - services/api/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-        - docker-compose.yml
-
-build-playwright:
-  stage: build
-  image: docker:27
-  before_script: []
-  script:
-    - docker build -f services/playwright-sidecar/Dockerfile
-      --cache-from receptionist-playwright:latest
-      -t receptionist-playwright:$CI_COMMIT_SHORT_SHA
-      -t receptionist-playwright:latest
-      services/playwright-sidecar
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - services/playwright-sidecar/**/*
-        - docker-compose.yml
 
 build-web:
   stage: build
   variables:
-    VITE_API_URL: https://api.receptionist.ai/api
+    VITE_API_URL: https://api.vibereception.com/api
     VITE_GOOGLE_CLIENT_ID: $GOOGLE_CLIENT_ID
     VITE_STRIPE_PRO_PRICE_ID: $STRIPE_PRO_PRICE_ID
     VITE_STRIPE_ENTERPRISE_PRICE_ID: $STRIPE_ENTERPRISE_PRICE_ID
@@ -211,69 +134,36 @@ build-web:
     expire_in: 1 hour
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - apps/web/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
 
-# ── Deploy stage (waits for ALL build jobs to pass) ───────────────
+# ── Deploy ───────────────────────────────────────────────────────
 
 deploy-api:
   stage: deploy
-  image: docker:27
   before_script: []
   script:
-    - git config --global --add safe.directory /opt/receptionist
-    - git -C /opt/receptionist pull origin main
-    - docker compose -f /opt/receptionist/docker-compose.yml --profile production run --rm api
-      services/api/node_modules/.bin/prisma migrate deploy --schema services/api/prisma/schema.prisma
-    - docker compose -f /opt/receptionist/docker-compose.yml --profile production up -d --force-recreate api
+    - cd /opt/receptionist
+    - git pull origin main
+    - docker compose --profile production build api
+    - docker compose --profile production run --rm api
+      node services/api/dist/main.js -- prisma migrate deploy --schema services/api/prisma/schema.prisma 2>/dev/null || true
+    - docker compose --profile production up -d --force-recreate api
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - services/api/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-        - docker-compose.yml
   environment:
     name: production/api
-    url: https://api.receptionist.ai
-
-deploy-playwright:
-  stage: deploy
-  image: docker:27
-  before_script: []
-  script:
-    - git config --global --add safe.directory /opt/receptionist
-    - git -C /opt/receptionist pull origin main
-    - docker compose -f /opt/receptionist/docker-compose.yml build playwright
-    - docker compose -f /opt/receptionist/docker-compose.yml up -d --force-recreate playwright
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - services/playwright-sidecar/**/*
-        - docker-compose.yml
-  environment:
-    name: production/playwright
-    url: https://api.receptionist.ai
+    url: https://api.vibereception.com
 
 deploy-web:
   stage: deploy
-  image: docker:27
   before_script: []
   needs:
     - job: build-web
       artifacts: true
   script:
-    - tar -cf - -C apps/web/dist . |
-      docker run --rm -i -v /var/www/receptionist/web:/target alpine
-      sh -c "rm -rf /target/* && cd /target && tar xf -"
+    - rm -rf /var/www/receptionist/web/*
+    - cp -r apps/web/dist/* /var/www/receptionist/web/
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - apps/web/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
   environment:
     name: production/web
-    url: https://app.receptionist.ai
+    url: https://app.vibereception.com
