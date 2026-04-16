@@ -112,7 +112,7 @@ export default function CustomersPage() {
 
   return (
     <div className="flex h-full flex-col max-w-4xl">
-      <div className="shrink-0 sticky top-0 z-10 bg-background p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
+      <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
         <PageHeader title="Customers" description={description} />
 
         <div className="relative border-b border-border">

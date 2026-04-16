@@ -219,7 +219,7 @@ export default function BookingsPage() {
   return (
     <div className="flex h-full flex-col max-w-5xl">
       <Tabs defaultValue="calendar" className="flex h-full flex-col">
-        <div className="shrink-0 sticky top-0 z-10 bg-background px-4 pt-2 sm:px-6 sm:pt-6 md:px-10 md:pt-10 pb-0 space-y-2 sm:space-y-4">
+        <div className="shrink-0 px-4 pt-2 sm:px-6 sm:pt-6 md:px-10 md:pt-10 pb-0 space-y-2 sm:space-y-4">
           <PageHeader title="Bookings" />
           <TabsList>
             <TabsTrigger value="calendar">Calendar</TabsTrigger>
