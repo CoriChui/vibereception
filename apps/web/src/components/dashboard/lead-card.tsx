@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Lead, LeadLostReason, LeadStatus } from '@receptionist/shared';
-import { StatusBadge } from '@/components/dashboard/status-badge';
 import {
   Select,
   SelectContent,
@@ -130,16 +129,10 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
 
         {/* Main content */}
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-[15px] font-medium text-foreground">{userName}</span>
-            <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-              Last: {formatRelativeShort(lead.lastContactAt)}
-            </span>
-          </div>
+          <span className="block truncate text-[15px] font-medium text-foreground">{userName}</span>
 
           {/* Marker row */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <StatusBadge status={lead.status} size="sm" />
             <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
               <span
                 aria-hidden="true"
@@ -156,16 +149,18 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
           </div>
         </div>
 
-        {/* Inline status select — underline-only editorial trigger.
-            stopPropagation on pointer events so interacting with the select
-            never navigates into the conversation route. */}
+        {/* Right column — LAST timestamp above the status select, both right-aligned.
+            stopPropagation so interacting with the select never navigates the row. */}
         <div
-          className="shrink-0"
+          className="flex shrink-0 flex-col items-end gap-1.5"
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
+          <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            Last: {formatRelativeShort(lead.lastContactAt)}
+          </span>
           <Select value={lead.status} onValueChange={handleStatusChange} disabled={isPending}>
-            <SelectTrigger className="h-9 w-[130px] rounded-none border-0 border-b border-border bg-transparent px-0 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground transition-colors focus:border-accent focus:outline-none focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-muted-foreground/40">
+            <SelectTrigger className="h-7 w-[130px] rounded-none border-0 border-b border-border bg-transparent px-0 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground transition-colors focus:border-accent focus:outline-none focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-muted-foreground/40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

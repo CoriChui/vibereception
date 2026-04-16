@@ -116,6 +116,12 @@ type DetailView =
   | null;
 
 type CalendarView = 'month' | 'staff';
+type StaffRange = 7 | 14 | 30;
+const STAFF_RANGE_OPTIONS: ReadonlyArray<{ value: StaffRange; label: string }> = [
+  { value: 7, label: '7 days' },
+  { value: 14, label: '14 days' },
+  { value: 30, label: '30 days' },
+];
 
 export default function BookingsPage() {
   const [[curYear, curMonth], setCursor] = useState(() =>
@@ -125,6 +131,7 @@ export default function BookingsPage() {
   const [newBookingOpen, setNewBookingOpen] = useState(false);
   const [newBookingDate, setNewBookingDate] = useState('');
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
+  const [staffRange, setStaffRange] = useState<StaffRange>(7);
   const [showSandbox, setShowSandbox] = useState(false);
 
   const { data: salon } = useQuery({
@@ -159,17 +166,22 @@ export default function BookingsPage() {
   const hasStaff = activeStaff.length > 0;
   const effectiveView: CalendarView = hasStaff ? calendarView : 'month';
 
-  // Week-view window: today + next 6 days (7 total) in the salon timezone.
+  // Week-view window: today + next (range-1) days in the salon timezone.
   const weekDays = useMemo(() => {
     const start = DateTime.now().setZone(tz).startOf('day');
-    return Array.from({ length: 7 }, (_, i) => start.plus({ days: i }).toISODate()!);
-  }, [tz]);
+    return Array.from({ length: staffRange }, (_, i) => start.plus({ days: i }).toISODate()!);
+  }, [tz, staffRange]);
 
   const weekRange = useMemo(() => {
     const startISO = DateTime.now().setZone(tz).startOf('day').toUTC().toISO()!;
-    const endISO = DateTime.now().setZone(tz).plus({ days: 7 }).startOf('day').toUTC().toISO()!;
+    const endISO = DateTime.now()
+      .setZone(tz)
+      .plus({ days: staffRange })
+      .startOf('day')
+      .toUTC()
+      .toISO()!;
     return { start: startISO, end: endISO };
-  }, [tz]);
+  }, [tz, staffRange]);
 
   const { data: weekData } = useQuery({
     queryKey: ['bookings', 'week', weekRange.start, weekRange.end],
@@ -208,7 +220,8 @@ export default function BookingsPage() {
   }, [activeBookings, tz]);
 
   const monthLabel = formatMonth(curYear, curMonth);
-  const description = `${activeBookings.length.toLocaleString()} active booking${activeBookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
+  const monthDescription = `${activeBookings.length.toLocaleString()} active booking${activeBookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
+  const staffDescription = `${activeWeekBookings.length.toLocaleString()} active booking${activeWeekBookings.length !== 1 ? 's' : ''} in the next ${staffRange} days.`;
   const hasBookings = bookings.length > 0;
 
   return (
@@ -222,7 +235,9 @@ export default function BookingsPage() {
         </TabsList>
 
         <TabsContent value="calendar" className="mt-8 space-y-6">
-          <p className="text-[12px] text-muted-foreground">{description}</p>
+          <p className="text-[12px] text-muted-foreground">
+            {effectiveView === 'staff' ? staffDescription : monthDescription}
+          </p>
 
           {/* View toggle — only rendered when the salon has staff.
               Lives above the nav so the nav stays visually anchored to
@@ -321,28 +336,47 @@ export default function BookingsPage() {
             </div>
           )}
 
-          {/* Staff-view header — simple label + New booking */}
+          {/* Staff-view header — label + range selector + New booking */}
           {effectiveView === 'staff' && (
             <div className="flex items-center justify-between border-b border-border pb-4">
               <p
                 className="font-display text-[24px] font-light italic tracking-tight text-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
               >
-                Next 7 days
+                Next {staffRange} days
               </p>
-              {canCreateBooking && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewBookingDate('');
-                    setNewBookingOpen(true);
-                  }}
-                  className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
-                >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  New booking
-                </button>
-              )}
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1">
+                  {STAFF_RANGE_OPTIONS.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setStaffRange(value)}
+                      className={cn(
+                        'px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
+                        staffRange === value
+                          ? 'text-accent'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {canCreateBooking && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewBookingDate('');
+                      setNewBookingOpen(true);
+                    }}
+                    className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                  >
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    New booking
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
