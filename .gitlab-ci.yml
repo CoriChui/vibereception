@@ -145,7 +145,7 @@ deploy-api:
     - git config --global --add safe.directory /opt/receptionist
     - git -C /opt/receptionist pull origin main
     - docker compose -f /opt/receptionist/docker-compose.yml --profile production run --rm api
-      services/api/node_modules/.bin/prisma migrate deploy --schema services/api/prisma/schema.prisma
+      sh -c "services/api/node_modules/.bin/prisma migrate deploy --schema services/api/prisma/schema.prisma"
     - docker compose -f /opt/receptionist/docker-compose.yml --profile production up -d --force-recreate api
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
