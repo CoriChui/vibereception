@@ -50,8 +50,9 @@ export default function PlaygroundPage() {
   const { data: historyData, isLoading: isLoadingHistory } = useQuery({
     queryKey: ['playground', 'history'],
     queryFn: () => playgroundApi.history(),
-    staleTime: Infinity,
+    staleTime: 0,
     refetchOnWindowFocus: false,
+    refetchOnMount: 'always',
   });
 
   const isSendingRef = useRef(false);
