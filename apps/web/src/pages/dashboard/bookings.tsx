@@ -8,7 +8,6 @@ import {
   Download,
   ExternalLink,
   Loader2,
-  MoreHorizontal,
   Plus,
   Search,
   Sparkles,
@@ -37,13 +36,6 @@ import {
   type BookingStatus,
   type StaffMemberRow,
 } from '@/lib/api-client';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import {
   buildMonthGrid,
@@ -225,80 +217,101 @@ export default function BookingsPage() {
   const hasBookings = bookings.length > 0;
 
   return (
-    <div className="p-10 space-y-10 max-w-5xl">
-      <PageHeader title="Bookings" />
+    <div className="flex h-full flex-col max-w-5xl">
+      <Tabs defaultValue="calendar" className="flex h-full flex-col">
+        <div className="shrink-0 sticky top-0 z-10 bg-background px-4 pt-2 sm:px-6 sm:pt-6 md:px-10 md:pt-10 pb-0 space-y-2 sm:space-y-4">
+          <PageHeader title="Bookings" />
+          <TabsList>
+            <TabsTrigger value="calendar">Calendar</TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
+          </TabsList>
+        </div>
 
-      <Tabs defaultValue="calendar">
-        <TabsList>
-          <TabsTrigger value="calendar">Calendar</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
-        </TabsList>
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-10">
+          <TabsContent value="calendar" className="mt-6 sm:mt-8 space-y-4 sm:space-y-6">
+            <p className="text-[12px] text-muted-foreground">
+              {effectiveView === 'staff' ? staffDescription : monthDescription}
+            </p>
 
-        <TabsContent value="calendar" className="mt-8 space-y-6">
-          <p className="text-[12px] text-muted-foreground">
-            {effectiveView === 'staff' ? staffDescription : monthDescription}
-          </p>
-
-          {/* View toggle — only rendered when the salon has staff.
-              Lives above the nav so the nav stays visually anchored to
-              whichever mode is active. */}
-          {hasStaff && (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setCalendarView('month')}
-                className={cn(
-                  'px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] transition-colors',
-                  effectiveView === 'month'
-                    ? 'bg-accent/10 text-accent'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Month
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalendarView('staff')}
-                className={cn(
-                  'px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] transition-colors',
-                  effectiveView === 'staff'
-                    ? 'bg-accent/10 text-accent'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                By staff
-              </button>
-            </div>
-          )}
-
-          {/* Month nav — hidden in staff view (week window is auto: today + 6) */}
-          {effectiveView === 'month' && (
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <div className="flex items-center gap-3">
+            {hasStaff && (
+              <div className="hidden md:flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-                  aria-label="Previous month"
+                  onClick={() => setCalendarView('month')}
+                  className={cn(
+                    'px-3 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] transition-colors',
+                    effectiveView === 'month'
+                      ? 'bg-accent/10 text-accent'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
-                  <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                  Month
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-                  aria-label="Next month"
+                  onClick={() => setCalendarView('staff')}
+                  className={cn(
+                    'px-3 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] transition-colors',
+                    effectiveView === 'staff'
+                      ? 'bg-accent/10 text-accent'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
-                  <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                  By staff
                 </button>
               </div>
-              <p
-                className="font-display text-[24px] font-light italic tracking-tight text-foreground"
-                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-              >
-                {monthLabel}
-              </p>
-              <div className="flex items-center gap-4">
+            )}
+
+            {effectiveView === 'month' && (
+              <div className="space-y-3 border-b border-border pb-4 md:hidden">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-0">
+                    <button
+                      type="button"
+                      onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
+                      className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                      aria-label="Previous month"
+                    >
+                      <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                    </button>
+                    <p
+                      className="font-display text-[18px] font-light italic tracking-tight text-foreground"
+                      style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                    >
+                      {monthLabel}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
+                      className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                      aria-label="Next month"
+                    >
+                      <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setCursor(currentMonth(tz))}
+                      className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      Today
+                    </button>
+                    {canCreateBooking && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewBookingDate('');
+                          setNewBookingOpen(true);
+                        }}
+                        className="flex h-9 w-9 items-center justify-center text-accent transition-colors hover:text-accent/80"
+                        aria-label="New booking"
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowSandbox((v) => !v)}
@@ -312,237 +325,290 @@ export default function BookingsPage() {
                 >
                   {showSandbox ? 'Playground: ON' : 'Playground'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setCursor(currentMonth(tz))}
-                  className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Today
-                </button>
-                {canCreateBooking && (
+              </div>
+            )}
+
+            {effectiveView === 'month' && (
+              <div className="hidden md:flex items-center justify-between border-b border-border pb-4">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      setNewBookingDate('');
-                      setNewBookingOpen(true);
-                    }}
-                    className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                    onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                    aria-label="Previous month"
                   >
-                    <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    New booking
+                    <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
                   </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Staff-view header — label + range selector + New booking */}
-          {effectiveView === 'staff' && (
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <p
-                className="font-display text-[24px] font-light italic tracking-tight text-foreground"
-                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
-              >
-                Next {staffRange} days
-              </p>
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1">
-                  {STAFF_RANGE_OPTIONS.map(({ value, label }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setStaffRange(value)}
-                      className={cn(
-                        'px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
-                        staffRange === value
-                          ? 'text-accent'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+                    aria-label="Next month"
+                  >
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
                 </div>
-                {canCreateBooking && (
+                <p
+                  className="font-display text-[24px] font-light italic tracking-tight text-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                >
+                  {monthLabel}
+                </p>
+                <div className="flex items-center gap-4">
                   <button
                     type="button"
-                    onClick={() => {
-                      setNewBookingDate('');
-                      setNewBookingOpen(true);
-                    }}
-                    className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                    onClick={() => setShowSandbox((v) => !v)}
+                    className={cn(
+                      'text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
+                      showSandbox
+                        ? 'text-accent hover:text-accent/80'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                    title="Show or hide Playground (sandbox) bookings"
                   >
-                    <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    New booking
+                    {showSandbox ? 'Playground: ON' : 'Playground'}
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setCursor(currentMonth(tz))}
+                    className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    Today
+                  </button>
+                  {canCreateBooking && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewBookingDate('');
+                        setNewBookingOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                    >
+                      <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      New booking
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Calendar grid */}
-          {effectiveView === 'month' && isLoading && (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
-            </div>
-          )}
+            {effectiveView === 'staff' && (
+              <div className="hidden md:flex items-center justify-between border-b border-border pb-4">
+                <p
+                  className="font-display text-[18px] sm:text-[24px] font-light italic tracking-tight text-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                >
+                  Next {staffRange} days
+                </p>
+                <div className="flex items-center gap-2 sm:gap-4">
+                  <div className="flex items-center gap-1">
+                    {STAFF_RANGE_OPTIONS.map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setStaffRange(value)}
+                        className={cn(
+                          'px-2.5 py-2.5 sm:py-1 text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
+                          staffRange === value
+                            ? 'text-accent'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {canCreateBooking && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewBookingDate('');
+                        setNewBookingOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
+                    >
+                      <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      New booking
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
-          {effectiveView === 'month' && isError && (
-            <div className="flex items-center justify-center py-16 text-sm text-destructive">
-              Failed to load bookings.
-            </div>
-          )}
+            {/* Calendar grid */}
+            {effectiveView === 'month' && isLoading && (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
+              </div>
+            )}
 
-          {/* Empty-state — replaces the grid entirely when the month has
+            {effectiveView === 'month' && isError && (
+              <div className="flex items-center justify-center py-16 text-sm text-destructive">
+                Failed to load bookings.
+              </div>
+            )}
+
+            {/* Empty-state — replaces the grid entirely when the month has
           zero bookings. Editorial negative space reads stronger than
           "empty grid with floating text." The month nav above still
           shows which month we're on, so spatial context is preserved
           and the user can paginate with the chevrons. */}
-          {effectiveView === 'month' && !isLoading && !isError && !hasBookings && (
-            <div className="flex min-h-[360px] flex-col items-center justify-center border border-dashed border-border/60 px-8 py-20 text-center">
-              <p
-                className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
-                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
-              >
-                No bookings this month.
-              </p>
-              <div className="mt-6 h-px w-12 bg-accent/40" />
-              <p className="mt-6 max-w-[340px] text-[12px] leading-relaxed text-muted-foreground/70">
-                New bookings will appear here automatically as customers book through the AI or sync
-                in from your connected calendar.
-              </p>
-            </div>
-          )}
-
-          {effectiveView === 'month' && !isLoading && !isError && hasBookings && (
-            <div>
-              <div className="grid grid-cols-7 border-b border-border">
-                {WEEKDAY_LABELS_US.map((label) => (
-                  <div
-                    key={label}
-                    className="py-3 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
-                  >
-                    {label}
-                  </div>
-                ))}
+            {effectiveView === 'month' && !isLoading && !isError && !hasBookings && (
+              <div className="flex min-h-[360px] flex-col items-center justify-center border border-dashed border-border/60 px-8 py-20 text-center">
+                <p
+                  className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  No bookings this month.
+                </p>
+                <div className="mt-6 h-px w-12 bg-accent/40" />
+                <p className="mt-6 max-w-[340px] text-[12px] leading-relaxed text-muted-foreground/70">
+                  New bookings will appear here automatically as customers book through the AI or
+                  sync in from your connected calendar.
+                </p>
               </div>
-              <div className="grid grid-cols-7">
-                {grid.days.map((dayStr) => {
-                  const inMonth = monthOf(dayStr) === grid.month;
-                  const today = isTodayUtil(dayStr, tz);
-                  const list = bookingsByDay.get(dayStr) ?? [];
-                  const visibleBookings = list.slice(0, 3);
-                  const hiddenCount = list.length - visibleBookings.length;
-                  // Day of week for weekend dim (Sun=0, Sat=6 in UTC parse)
-                  const dow = new Date(`${dayStr}T00:00:00Z`).getUTCDay();
-                  const isWeekend = dow === 0 || dow === 6;
-                  // Load-based background tint — reads as a heatmap
-                  const loadTint =
-                    list.length === 0
-                      ? ''
-                      : list.length <= 3
-                        ? 'bg-accent/[0.025]'
-                        : list.length <= 6
-                          ? 'bg-accent/[0.05]'
-                          : 'bg-accent/[0.075]';
-                  return (
+            )}
+
+            {effectiveView === 'month' && !isLoading && !isError && hasBookings && (
+              <div className="hidden md:block overflow-x-auto">
+                <div className="grid grid-cols-7 border-b border-border">
+                  {WEEKDAY_LABELS_US.map((label) => (
                     <div
-                      key={dayStr}
-                      className={cn(
-                        'group relative min-h-[120px] border-b border-r border-border p-2 transition-all duration-200',
-                        inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
-                        inMonth && loadTint,
-                        today && 'bg-accent/[0.04]',
-                        canCreateBooking && inMonth && 'cursor-pointer hover:bg-accent/[0.08]',
-                      )}
-                      onClick={() => {
-                        if (!canCreateBooking || !inMonth) return;
-                        setNewBookingDate(dayStr);
-                        setNewBookingOpen(true);
-                      }}
+                      key={label}
+                      className="py-3 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
                     >
-                      {/* Today: left-edge accent bar */}
-                      {today && (
-                        <span
-                          aria-hidden
-                          className="absolute left-0 top-0 h-full w-[2px] bg-accent"
-                        />
-                      )}
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <span
-                          className={cn(
-                            'text-[11px] tabular-nums transition-colors',
-                            today
-                              ? 'font-semibold text-accent'
-                              : !inMonth
-                                ? 'text-muted-foreground/40'
-                                : isWeekend
-                                  ? 'text-foreground/60'
-                                  : 'text-foreground',
-                          )}
-                        >
-                          {parseInt(dayStr.slice(8), 10)}
-                        </span>
-                      </div>
-                      <div className="space-y-0.5">
-                        {visibleBookings.map((b, i) => (
-                          <div
-                            key={b.id}
-                            className={cn(i > 0 && 'border-t border-border/40 pt-0.5')}
-                          >
-                            <BookingCell
-                              booking={b}
-                              tz={tz}
-                              onClick={() => setDetail({ kind: 'single', booking: b })}
-                            />
-                          </div>
-                        ))}
-                        {hiddenCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
-                            }}
-                            className="mt-1 flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                            aria-label={`${hiddenCount} more bookings`}
-                          >
-                            <span aria-hidden className="flex items-end gap-[1px] h-2">
-                              {Array.from({ length: Math.min(hiddenCount, 4) }).map((_, i) => (
-                                <span
-                                  key={i}
-                                  className="w-[2px] bg-current"
-                                  style={{ height: `${4 + i}px` }}
-                                />
-                              ))}
-                            </span>
-                            <span className="text-[10px] tabular-nums">{hiddenCount}</span>
-                          </button>
-                        )}
-                      </div>
+                      {label}
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
+                <div className="grid grid-cols-7">
+                  {grid.days.map((dayStr) => {
+                    const inMonth = monthOf(dayStr) === grid.month;
+                    const today = isTodayUtil(dayStr, tz);
+                    const list = bookingsByDay.get(dayStr) ?? [];
+                    const visibleBookings = list.slice(0, 3);
+                    const hiddenCount = list.length - visibleBookings.length;
+                    const dow = new Date(`${dayStr}T00:00:00Z`).getUTCDay();
+                    const isWeekend = dow === 0 || dow === 6;
+                    const loadTint =
+                      list.length === 0
+                        ? ''
+                        : list.length <= 3
+                          ? 'bg-accent/[0.025]'
+                          : list.length <= 6
+                            ? 'bg-accent/[0.05]'
+                            : 'bg-accent/[0.075]';
+                    return (
+                      <div
+                        key={dayStr}
+                        className={cn(
+                          'group relative min-h-[120px] border-b border-r border-border p-2 transition-all duration-200',
+                          inMonth ? 'bg-transparent' : 'bg-muted/[0.03]',
+                          inMonth && loadTint,
+                          today && 'bg-accent/[0.04]',
+                          canCreateBooking && inMonth && 'cursor-pointer hover:bg-accent/[0.08]',
+                        )}
+                        onClick={() => {
+                          if (!canCreateBooking || !inMonth) return;
+                          setNewBookingDate(dayStr);
+                          setNewBookingOpen(true);
+                        }}
+                      >
+                        {today && (
+                          <span
+                            aria-hidden
+                            className="absolute left-0 top-0 h-full w-[2px] bg-accent"
+                          />
+                        )}
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span
+                            className={cn(
+                              'text-[11px] tabular-nums transition-colors',
+                              today
+                                ? 'font-semibold text-accent'
+                                : !inMonth
+                                  ? 'text-muted-foreground/40'
+                                  : isWeekend
+                                    ? 'text-foreground/60'
+                                    : 'text-foreground',
+                            )}
+                          >
+                            {parseInt(dayStr.slice(8), 10)}
+                          </span>
+                        </div>
+                        <div className="space-y-0.5">
+                          {visibleBookings.map((b, i) => (
+                            <div
+                              key={b.id}
+                              className={cn(i > 0 && 'border-t border-border/40 pt-0.5')}
+                            >
+                              <BookingCell
+                                booking={b}
+                                tz={tz}
+                                onClick={() => setDetail({ kind: 'single', booking: b })}
+                              />
+                            </div>
+                          ))}
+                          {hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
+                              }}
+                              className="mt-1 flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                              aria-label={`${hiddenCount} more bookings`}
+                            >
+                              <span aria-hidden className="flex items-end gap-[1px] h-2">
+                                {Array.from({ length: Math.min(hiddenCount, 4) }).map((_, i) => (
+                                  <span
+                                    key={i}
+                                    className="w-[2px] bg-current"
+                                    style={{ height: `${4 + i}px` }}
+                                  />
+                                ))}
+                              </span>
+                              <span className="text-[10px] tabular-nums">{hiddenCount}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ── Staff week view ── */}
-          {effectiveView === 'staff' && (
-            <StaffWeekView
-              staff={activeStaff}
-              bookings={activeWeekBookings}
-              weekDays={weekDays}
+            {effectiveView === 'month' && !isLoading && !isError && hasBookings && (
+              <MobileAgendaView
+                bookingsByDay={bookingsByDay}
+                grid={grid}
+                tz={tz}
+                onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
+              />
+            )}
+
+            {effectiveView === 'staff' && (
+              <div className="hidden md:block">
+                <StaffWeekView
+                  staff={activeStaff}
+                  bookings={activeWeekBookings}
+                  weekDays={weekDays}
+                  tz={tz}
+                  onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
+                />
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ── History tab ── */}
+          <TabsContent value="history" className="mt-4 sm:mt-8">
+            <HistoryList
               tz={tz}
               onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })}
             />
-          )}
-        </TabsContent>
-
-        {/* ── History tab ── */}
-        <TabsContent value="history" className="mt-8">
-          <HistoryList tz={tz} onSelectBooking={(b) => setDetail({ kind: 'single', booking: b })} />
-        </TabsContent>
+          </TabsContent>
+        </div>
       </Tabs>
 
       {/* Detail slide-out — shared between Calendar and History tabs */}
@@ -581,6 +647,103 @@ export default function BookingsPage() {
           />
         )}
       </EditorialSheet>
+    </div>
+  );
+}
+
+function MobileAgendaView({
+  bookingsByDay,
+  grid,
+  tz,
+  onSelectBooking,
+}: {
+  bookingsByDay: Map<string, BookingRecord[]>;
+  grid: { month: string; days: string[] };
+  tz: string;
+  onSelectBooking: (b: BookingRecord) => void;
+}) {
+  const daysWithBookings = grid.days
+    .filter((d) => monthOf(d) === grid.month && (bookingsByDay.get(d)?.length ?? 0) > 0)
+    .map((d) => ({
+      dateStr: d,
+      bookings: (bookingsByDay.get(d) ?? []).sort((a, z) => a.startTime.localeCompare(z.startTime)),
+    }));
+
+  if (daysWithBookings.length === 0) return null;
+
+  return (
+    <div className="md:hidden space-y-0">
+      {daysWithBookings.map(({ dateStr, bookings }) => {
+        const today = isTodayUtil(dateStr, tz);
+        const dayLabel = DateTime.fromISO(dateStr).toFormat('EEEE, MMM d').toUpperCase();
+        return (
+          <div key={dateStr} className="relative">
+            {today && (
+              <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-accent" />
+            )}
+            <div className={cn('border-t border-border px-1 py-3', today && 'pl-4')}>
+              <p
+                className={cn(
+                  'text-[10px] font-medium uppercase tracking-[0.22em]',
+                  today ? 'text-accent' : 'text-muted-foreground',
+                )}
+              >
+                {dayLabel}
+              </p>
+            </div>
+            <ul>
+              {bookings.map((b) => {
+                const time = fmtTime(b.startTime, tz);
+                const status = displayStatus(b);
+                const secondaryParts = [b.customerName, b.staffMemberName]
+                  .filter(Boolean)
+                  .join(' \u00b7 ');
+                return (
+                  <li key={b.id} className="border-t border-border/40">
+                    <button
+                      type="button"
+                      onClick={() => onSelectBooking(b)}
+                      className={cn(
+                        'flex w-full items-start gap-3 px-1 py-3.5 text-left transition-colors active:bg-accent/[0.04]',
+                        today && 'pl-4',
+                        b.isSandbox && 'opacity-60',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full',
+                          STATUS_DOT_CLASSES[status],
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-3">
+                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                            {time}
+                          </span>
+                          <span
+                            className={cn(
+                              'truncate text-[14px] text-foreground',
+                              b.isSandbox && 'italic',
+                            )}
+                          >
+                            {b.serviceName}
+                          </span>
+                        </div>
+                        {secondaryParts && (
+                          <p className="mt-0.5 truncate text-[12px] text-muted-foreground/60">
+                            {secondaryParts}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+      <div className="border-t border-border" />
     </div>
   );
 }
@@ -776,52 +939,46 @@ function SingleBookingSheet({
           </div>
         )}
 
-        {/* Actions menu — top-right, only for modifiable bookings */}
         {canCancel && !showReschedule && (
-          <div className="flex justify-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-accent/[0.06] hover:text-foreground"
-                  aria-label="Booking actions"
-                >
-                  <MoreHorizontal className="h-5 w-5" strokeWidth={1.25} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {canReschedule && (
-                  <DropdownMenuItem onClick={() => setShowReschedule(true)}>
-                    Reschedule
-                  </DropdownMenuItem>
-                )}
-                {hasCalendlyRescheduleUrl && (
-                  <DropdownMenuItem asChild>
-                    <a href={booking.rescheduleUrl!} target="_blank" rel="noopener noreferrer">
-                      Reschedule on Calendly
-                      <ExternalLink className="ml-auto h-3.5 w-3.5 opacity-50" strokeWidth={1.5} />
-                    </a>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onClick={() => cancelMutation.mutate()}
-                  disabled={cancelMutation.isPending}
-                >
-                  Cancel booking
-                </DropdownMenuItem>
-                {new Date(booking.startTime) < new Date() && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => statusMutation.mutate('NO_SHOW')}
-                      disabled={statusMutation.isPending}
-                    >
-                      Mark no-show
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 border-t border-border pt-4">
+            {canReschedule && (
+              <button
+                type="button"
+                onClick={() => setShowReschedule(true)}
+                className="flex-1 sm:flex-none min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground border border-border transition-colors hover:border-accent hover:text-accent"
+              >
+                Reschedule
+              </button>
+            )}
+            {hasCalendlyRescheduleUrl && (
+              <a
+                href={booking.rescheduleUrl!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-1 sm:flex-none items-center justify-center gap-2 min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground border border-border transition-colors hover:border-accent hover:text-accent"
+              >
+                Reschedule
+                <ExternalLink className="h-3 w-3 opacity-50" strokeWidth={1.5} />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => cancelMutation.mutate()}
+              disabled={cancelMutation.isPending}
+              className="flex-1 sm:flex-none min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground border border-border transition-colors hover:border-destructive hover:text-destructive disabled:opacity-50"
+            >
+              {cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
+            </button>
+            {new Date(booking.startTime) < new Date() && (
+              <button
+                type="button"
+                onClick={() => statusMutation.mutate('NO_SHOW')}
+                disabled={statusMutation.isPending}
+                className="flex-1 sm:flex-none min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground border border-border transition-colors hover:border-foreground hover:text-foreground disabled:opacity-50"
+              >
+                No-show
+              </button>
+            )}
           </div>
         )}
 
@@ -1065,7 +1222,7 @@ function NewBookingSheet({
   return (
     <EditorialSheetContent title="New booking" subtitle="Create a manual booking entry.">
       <EditorialSheetBody>
-        <div className="space-y-8">
+        <div className="space-y-4 sm:space-y-6 md:space-y-8">
           <EditorialField label="Service name">
             <EditorialInput
               placeholder="e.g. Balayage, Gel manicure"
@@ -1208,22 +1365,23 @@ function NewBookingSheet({
               onChange={(e) => setNotes(e.target.value)}
             />
           </EditorialField>
-
-          {canSubmit && (
-            <div className="flex justify-end pt-4">
-              <EditorialSubmitButton
-                type="button"
-                onClick={() => createMutation.mutate()}
-                loading={createMutation.isPending}
-                loadingText="Creating"
-              >
-                Book {formatDateShort(selectedDate)} at{' '}
-                {timeSlots.find((s) => s.value === selectedTime)?.label}
-              </EditorialSubmitButton>
-            </div>
-          )}
         </div>
       </EditorialSheetBody>
+
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:mt-2 lg:border-t-0 lg:bg-transparent lg:px-5 lg:py-4 lg:backdrop-blur-none sm:px-8 md:px-12">
+        <EditorialSubmitButton
+          type="button"
+          onClick={() => createMutation.mutate()}
+          loading={createMutation.isPending}
+          loadingText="Creating"
+          disabled={!canSubmit}
+          className="w-full lg:w-auto lg:ml-auto lg:block"
+        >
+          {canSubmit
+            ? `Book ${formatDateShort(selectedDate)} at ${timeSlots.find((s) => s.value === selectedTime)?.label}`
+            : 'Book appointment'}
+        </EditorialSubmitButton>
+      </div>
     </EditorialSheetContent>
   );
 }
@@ -1442,7 +1600,7 @@ function HistoryList({
     : `${total} booking${total !== 1 ? 's' : ''}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-6">
       {/* Search bar */}
       <div className="group flex items-center gap-2.5 border-b border-border transition-colors focus-within:border-accent">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
@@ -1456,16 +1614,15 @@ function HistoryList({
       </div>
 
       {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* Status pills */}
+      <div className="space-y-1.5 sm:space-y-2">
         <div className="flex items-center gap-1 overflow-x-auto">
           <button
             type="button"
             onClick={() => setParam('status', null)}
             className={cn(
-              'shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors',
+              'shrink-0 px-2 sm:px-3 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] transition-colors',
               statusFilter.length === 0
-                ? 'bg-accent/10 text-accent'
+                ? 'text-accent'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -1477,9 +1634,9 @@ function HistoryList({
               type="button"
               onClick={() => toggleStatus(opt.value)}
               className={cn(
-                'shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors',
+                'shrink-0 px-2 sm:px-3 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] transition-colors',
                 statusFilter.includes(opt.value)
-                  ? 'bg-accent/10 text-accent'
+                  ? 'text-accent'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -1488,10 +1645,6 @@ function HistoryList({
           ))}
         </div>
 
-        {/* Spacer */}
-        <div className="hidden flex-1 sm:block" />
-
-        {/* Date range pills */}
         <div className="flex items-center gap-1 overflow-x-auto">
           {(Object.keys(DATE_PRESET_LABELS) as DatePreset[]).map((preset) => (
             <button
@@ -1499,37 +1652,49 @@ function HistoryList({
               type="button"
               onClick={() => setParam('range', preset === 'all' ? null : preset)}
               className={cn(
-                'shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors',
+                'shrink-0 px-2 sm:px-3 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] transition-colors',
                 dateRange === preset
-                  ? 'bg-accent/10 text-accent'
+                  ? 'text-accent'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {DATE_PRESET_LABELS[preset]}
             </button>
           ))}
+
+          <button
+            type="button"
+            onClick={() => setParam('sort', sort === 'desc' ? 'asc' : null)}
+            className="flex shrink-0 items-center gap-1 px-2 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowUpDown className="h-3 w-3" strokeWidth={1.5} />
+            {sort === 'desc' ? 'Newest' : 'Oldest'}
+          </button>
         </div>
 
-        {/* Sort toggle */}
-        <button
-          type="button"
-          onClick={() => setParam('sort', sort === 'desc' ? 'asc' : null)}
-          className="flex shrink-0 items-center gap-1 px-2 py-1.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowUpDown className="h-3 w-3" strokeWidth={1.5} />
-          {sort === 'desc' ? 'Newest' : 'Oldest'}
-        </button>
-
-        {/* Export CSV */}
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={isExporting || total === 0}
-          className="flex shrink-0 items-center gap-1 px-2 py-1.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-        >
-          <Download className="h-3 w-3" strokeWidth={1.5} />
-          {isExporting ? 'Exporting...' : 'Export CSV'}
-        </button>
+        <div className="flex items-center gap-3 ml-auto">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={isExporting || total === 0}
+            className="flex shrink-0 items-center gap-1 px-2 py-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+          >
+            <Download className="h-3 w-3" strokeWidth={1.5} />
+            {isExporting ? 'Exporting...' : 'Export'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setParam('sandbox', showSandbox ? null : '1')}
+            className={cn(
+              'shrink-0 px-2 py-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
+              showSandbox
+                ? 'text-accent hover:text-accent/80'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {showSandbox ? 'Playground: ON' : 'Playground'}
+          </button>
+        </div>
       </div>
 
       {/* Provider filter pills — only show if bookings from multiple providers */}
@@ -1568,7 +1733,7 @@ function HistoryList({
 
       {/* Empty state */}
       {!isLoading && !isError && total === 0 && (
-        <div className="border border-dashed border-border/60 p-10 text-center">
+        <div className="border border-dashed border-border/60 p-4 sm:p-6 md:p-10 text-center">
           <p
             className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
@@ -1609,20 +1774,6 @@ function HistoryList({
           </button>
         </div>
       )}
-
-      {/* Show sandbox toggle */}
-      <div className="border-t border-border/40 pt-6">
-        <button
-          type="button"
-          onClick={() => setParam('sandbox', showSandbox ? null : '1')}
-          className={cn(
-            'text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
-            showSandbox ? 'text-accent' : 'text-muted-foreground/50 hover:text-muted-foreground',
-          )}
-        >
-          {showSandbox ? '✕ Hide playground bookings' : 'Show playground bookings'}
-        </button>
-      </div>
     </div>
   );
 }
@@ -1653,22 +1804,26 @@ function HistoryRows({
               type="button"
               onClick={() => onSelect(b)}
               className={cn(
-                'flex w-full items-center gap-6 rounded-sm px-4 py-5 text-left transition-colors hover:bg-accent/[0.04]',
+                'flex w-full items-center gap-3 sm:gap-6 px-3 sm:px-4 py-3 sm:py-5 text-left transition-colors hover:bg-accent/[0.04] rounded-sm',
                 sandbox && 'opacity-60',
               )}
             >
               {/* Content */}
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-[14px] text-foreground">{b.serviceName}</p>
-                <p className="text-[12px] tabular-nums text-muted-foreground">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-[13px] sm:text-[14px] text-foreground">{b.serviceName}</p>
+                <p className="text-[11px] sm:text-[12px] tabular-nums text-muted-foreground">
                   {formatDateShort(dateOfBooking(b.startTime, tz))} · {fmtTime(b.startTime, tz)}–
                   {fmtTime(b.endTime, tz)}
                 </p>
-                {meta && <p className="truncate text-[11px] text-muted-foreground/40">{meta}</p>}
+                {meta && (
+                  <p className="truncate text-[10px] sm:text-[11px] text-muted-foreground/40">
+                    {meta}
+                  </p>
+                )}
               </div>
 
               {/* Status — right side */}
-              <span className="flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+              <span className="hidden sm:flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                 <span
                   className={cn(
                     'h-[6px] w-[6px] rounded-full',
@@ -1930,7 +2085,7 @@ function StaffWeekView({
         <div
           className="grid min-w-full border-t border-border"
           style={{
-            gridTemplateColumns: `repeat(${columns.length}, minmax(180px, 1fr))`,
+            gridTemplateColumns: `repeat(${columns.length}, minmax(140px, 1fr))`,
           }}
         >
           {/* Column headers */}

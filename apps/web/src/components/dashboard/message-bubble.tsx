@@ -57,13 +57,13 @@ export function MessageBubble({ message, tz }: MessageBubbleProps) {
   return (
     <div
       className={cn(
-        'group relative border-t border-border/60 py-5 pl-5 pr-1 first:border-t-0',
+        'group relative border-t border-border/60 py-4 sm:py-5 pl-3 sm:pl-5 pr-1 first:border-t-0',
         // 2px left-edge accent bar for assistant/staff messages
         !isUser &&
           'before:absolute before:left-0 before:top-0 before:h-full before:w-[2px] before:bg-accent/60 before:content-[""]',
       )}
     >
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-baseline justify-between gap-2 sm:gap-4">
         <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
           {kickerRole}
           <span className="mx-2 text-muted-foreground/40">·</span>
@@ -73,7 +73,7 @@ export function MessageBubble({ message, tz }: MessageBubbleProps) {
           {clock}
         </span>
       </div>
-      <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">
+      <p className="mt-1.5 sm:mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">
         {content}
       </p>
     </div>

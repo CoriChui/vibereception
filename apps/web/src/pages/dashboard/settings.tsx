@@ -155,10 +155,10 @@ export default function SettingsPage() {
   // ── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-10 space-y-10 max-w-4xl">
-      <header className="space-y-6">
+    <div className="px-4 pt-2 sm:px-6 sm:pt-6 md:px-10 md:pt-10 pb-0 space-y-2 sm:space-y-6 md:space-y-8 lg:space-y-10 max-w-4xl">
+      <header className="hidden lg:block space-y-4 md:space-y-6">
         <h1
-          className="font-display text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
+          className="font-display text-[36px] md:text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
           Settings
@@ -176,9 +176,9 @@ export default function SettingsPage() {
         </TabsList>
 
         {/* ── Profile ── */}
-        <TabsContent value="profile" className="mt-10 space-y-10">
+        <TabsContent value="profile" className="mt-4 sm:mt-6 md:mt-10">
           <p
-            className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+            className="mb-4 sm:mb-6 md:mb-10 font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
             Update your salon information, business hours, and contact details.
@@ -199,7 +199,10 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* ── Services ── */}
-        <TabsContent value="services" className="mt-10 space-y-10">
+        <TabsContent
+          value="services"
+          className="mt-6 sm:mt-8 md:mt-10 space-y-6 sm:space-y-8 md:space-y-10"
+        >
           <p
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
@@ -217,7 +220,10 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* ── Booking ── */}
-        <TabsContent value="booking" className="mt-10 space-y-10">
+        <TabsContent
+          value="booking"
+          className="mt-6 sm:mt-8 md:mt-10 space-y-6 sm:space-y-8 md:space-y-10"
+        >
           <p
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
@@ -227,7 +233,7 @@ export default function SettingsPage() {
           <BookingProviderPanel tz={salon?.timezone} />
 
           {/* Smart Import — data migration tool */}
-          <div className="space-y-4 border-t border-border pt-10">
+          <div className="space-y-4 border-t border-border pt-6 sm:pt-8 md:pt-10">
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <p className="text-[14px] font-medium text-foreground">Import historical data</p>
@@ -259,13 +265,14 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* ── Voice ── */}
-        <TabsContent value="voice" className="mt-10 space-y-10">
+        <TabsContent value="voice" className="mt-4 sm:mt-6 md:mt-10">
           <p
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
             Shape how VibeReception speaks on your behalf.
           </p>
+          <div className="h-4 sm:h-6 md:h-10" />
           {salonLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
@@ -282,7 +289,10 @@ export default function SettingsPage() {
         </TabsContent>
 
         {/* ── Billing ── */}
-        <TabsContent value="billing" className="mt-10 space-y-12">
+        <TabsContent
+          value="billing"
+          className="mt-6 sm:mt-8 md:mt-10 pb-8 sm:pb-10 md:pb-12 space-y-6 sm:space-y-8 md:space-y-12"
+        >
           <p
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
@@ -291,7 +301,7 @@ export default function SettingsPage() {
           </p>
 
           {/* Current plan card — editorial title + hairline + status */}
-          <div className="space-y-8 border border-border bg-transparent p-8">
+          <div className="space-y-8 border border-border bg-transparent p-4 sm:p-6 md:p-8">
             <div className="space-y-3">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
                 Current plan
@@ -452,7 +462,7 @@ export default function SettingsPage() {
                 />
               </ol>
 
-              <div className="flex items-baseline justify-between gap-6 border-t border-border pt-8">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6 border-t border-border pt-6 sm:pt-8">
                 <div className="space-y-1">
                   <p
                     className="font-display text-[36px] font-light leading-none text-foreground"
@@ -504,7 +514,7 @@ function BenefitItem({
   description: string;
 }) {
   return (
-    <li className="flex items-start gap-6">
+    <li className="flex items-start gap-4 sm:gap-6">
       <span
         aria-hidden="true"
         className="w-8 shrink-0 pt-1 font-display text-[22px] font-light italic leading-none text-accent/80 tabular-nums"

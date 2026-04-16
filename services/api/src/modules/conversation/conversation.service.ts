@@ -150,6 +150,7 @@ interface ProcessInboundMessageStreamResult {
 
 interface FindConversationsBySalonParams {
   status?: ConversationStatus;
+  search?: string;
   limit: number;
   offset: number;
 }
@@ -1401,15 +1402,17 @@ export class ConversationService {
       });
     }
 
-    const { status, limit, offset } = params;
-    // Sandbox conversations (created by the Playground feature) ARE included
-    // in this list so salon owners see the full effect of their Playground
-    // sessions — the row carries an `isSandbox` flag the frontend uses to
-    // render a small "SANDBOX" badge so they can still be distinguished from
-    // real customer threads.
+    const { status, search, limit, offset } = params;
     const where: Prisma.ConversationWhereInput = {
       salonId,
       ...(status !== undefined && { status }),
+      ...(search && {
+        OR: [
+          { externalUserName: { contains: search, mode: 'insensitive' as const } },
+          { externalUserId: { contains: search, mode: 'insensitive' as const } },
+          { messages: { some: { content: { contains: search, mode: 'insensitive' as const } } } },
+        ],
+      }),
     };
 
     const [conversations, total] = await Promise.all([

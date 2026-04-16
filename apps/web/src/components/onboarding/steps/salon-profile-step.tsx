@@ -94,7 +94,7 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
     <div className="space-y-10">
       <header className="space-y-6">
         <h2
-          className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          className="font-display text-[28px] font-light leading-[0.95] tracking-[-0.02em] text-foreground sm:text-[34px] md:text-[40px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
           Tell us about your salon

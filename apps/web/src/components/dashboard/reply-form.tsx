@@ -45,7 +45,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
   const isDisabled = disabled || isPending || !content.trim();
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
       <div className="editorial-field">
         <label
           htmlFor="reply-content"
@@ -53,7 +53,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
         >
           Reply
         </label>
-        <div className="mt-4">
+        <div className="mt-3 sm:mt-4">
           <EditorialTextarea
             id="reply-content"
             value={content}

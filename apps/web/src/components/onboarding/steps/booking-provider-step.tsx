@@ -201,7 +201,7 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
         </EditorialFormError>
       )}
 
-      <div className="grid grid-cols-2 gap-px bg-border">
+      <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
         {enabled.map((p) => (
           <button
             key={p.slug}
@@ -283,7 +283,7 @@ function ConnectCard({
   onClick: () => void;
 }) {
   return (
-    <div className="border border-border bg-background p-8">
+    <div className="border border-border bg-background p-5 sm:p-8">
       <div className="space-y-2">
         <h3 className="text-[16px] font-medium text-foreground">{title}</h3>
         <p className="text-[12px] leading-relaxed text-muted-foreground">{blurb}</p>
@@ -354,7 +354,7 @@ function PostConnectWindow({
         }
       />
 
-      <div className="border border-border bg-background p-8">
+      <div className="border border-border bg-background p-5 sm:p-8">
         <div className="space-y-2">
           <h3 className="text-[16px] font-medium text-foreground">
             Import history from {provider.displayName}
@@ -423,7 +423,7 @@ function WhyGoogleSheet({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md border border-border bg-background p-8"
+        className="w-full max-w-md border border-border bg-background p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-[16px] font-medium text-foreground">Why Google Calendar?</h3>
@@ -501,7 +501,10 @@ export function BuiltInConnectForm({
   const errorMessage = mutation.error instanceof Error ? mutation.error.message : null;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 border border-border bg-transparent p-8">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-6 border border-border bg-transparent p-5 sm:p-8"
+    >
       <div className="space-y-2">
         <h3
           className="font-display text-[22px] font-light italic leading-tight text-foreground"
@@ -556,7 +559,10 @@ function AppleConnectForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 border border-border bg-transparent p-8">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-6 border border-border bg-transparent p-5 sm:p-8"
+    >
       <div className="space-y-2">
         <h3
           className="font-display text-[22px] font-light italic leading-tight text-foreground"

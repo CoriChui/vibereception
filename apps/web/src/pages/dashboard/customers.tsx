@@ -1,22 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Loader2, Search, X } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
-import {
-  EditorialField,
-  EditorialInput,
-  EditorialSubmitButton,
-  EditorialCancelButton,
-} from '@/components/ui/editorial-sheet';
 import { customerApi, type CustomerListItem } from '@/lib/api-client';
+import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
 import { formatRelativeDays, daysSince } from '@/lib/date-utils';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 25;
-
-// ── Source kicker (from provider slug) ─────────────────────────────
 
 function sourceLabel(provider: string | null): string {
   if (!provider) return '';
@@ -47,7 +41,6 @@ function sourceLabel(provider: string | null): string {
     case 'IMPORTED':
       return 'Imported';
     default:
-      // Humanize unknown slugs: "SOME_PROVIDER" → "Some provider"
       return normalized
         .toLowerCase()
         .split('_')
@@ -55,8 +48,6 @@ function sourceLabel(provider: string | null): string {
         .join(' ');
   }
 }
-
-// ── Segmentation chip ──────────────────────────────────────────────
 
 type Segment = 'NEW' | 'REGULAR' | 'VIP' | 'DORMANT' | null;
 
@@ -86,37 +77,33 @@ function segmentClass(seg: Exclude<Segment, null>): string {
 }
 
 export default function CustomersPage() {
-  const [search, setSearch] = useState('');
-  const [committedSearch, setCommittedSearch] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const search = useDebounce(searchInput.trim());
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['customers', committedSearch, offset],
-    queryFn: () =>
-      customerApi.list({
-        search: committedSearch || undefined,
-        limit: PAGE_SIZE,
-        offset,
-      }),
-    placeholderData: (prev) => prev,
+  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ['customers', search],
+      queryFn: ({ pageParam = 0 }) =>
+        customerApi.list({
+          search: search || undefined,
+          limit: PAGE_SIZE,
+          offset: pageParam as number,
+        }),
+      initialPageParam: 0,
+      getNextPageParam: (lastPage) => {
+        const nextOffset = lastPage.pagination.offset + lastPage.pagination.limit;
+        return nextOffset < lastPage.pagination.total ? nextOffset : undefined;
+      },
+    });
+
+  const customers = data?.pages.flatMap((p) => p.data) ?? [];
+  const total = data?.pages[0]?.pagination.total ?? 0;
+
+  const { scrollRef, sentinelRef } = useInfiniteScroll({
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
   });
-
-  const customers = data?.data ?? [];
-  const total = data?.pagination.total ?? 0;
-  const hasMore = offset + PAGE_SIZE < total;
-  const hasPrev = offset > 0;
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setCommittedSearch(search.trim());
-    setOffset(0);
-  }
-
-  function handleClearSearch() {
-    setSearch('');
-    setCommittedSearch('');
-    setOffset(0);
-  }
 
   const description =
     total > 0
@@ -124,32 +111,35 @@ export default function CustomersPage() {
       : 'Customers from every booking source — imports, AI bookings, and live DMs — appear here.';
 
   return (
-    <div className="p-10 space-y-10 max-w-4xl">
-      <PageHeader title="Customers" description={description} />
+    <div className="flex h-full flex-col max-w-4xl">
+      <div className="shrink-0 sticky top-0 z-10 bg-background p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
+        <PageHeader title="Customers" description={description} />
 
-      {/* Search row */}
-      <form onSubmit={handleSearchSubmit} className="flex items-end gap-6">
-        <EditorialField label="Find a customer" htmlFor="customer-search" className="flex-1">
-          <EditorialInput
-            id="customer-search"
-            type="search"
-            placeholder="Name, phone, or email"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+        <div className="relative border-b border-border">
+          <Search
+            className="absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50"
+            strokeWidth={1.5}
           />
-        </EditorialField>
-        <div className="flex items-center gap-4 pb-1">
-          <EditorialSubmitButton type="submit">Search</EditorialSubmitButton>
-          {committedSearch && (
-            <EditorialCancelButton type="button" onClick={handleClearSearch}>
-              Clear
-            </EditorialCancelButton>
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Name, phone, or email..."
+            className="w-full bg-transparent py-2.5 pl-6 pr-8 text-[14px] text-foreground placeholder:text-muted-foreground/40 focus:outline-none transition-colors"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              className="absolute right-0 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+            </button>
           )}
         </div>
-      </form>
+      </div>
 
-      {/* List */}
-      <div>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-10">
         {isLoading && (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
@@ -168,45 +158,27 @@ export default function CustomersPage() {
               className="font-display text-[20px] font-light italic leading-snug text-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
             >
-              {committedSearch ? 'No matches' : 'No customers yet'}
+              {search ? 'No matches' : 'No customers yet'}
             </p>
             <p
               className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
-              {committedSearch
-                ? `Nothing matches "${committedSearch}".`
+              {search
+                ? `Nothing matches "${search}".`
                 : 'Connect a booking provider or run Smart Import to seed your customer list.'}
             </p>
           </div>
         )}
 
-        {!isLoading && customers.length > 0 && (
-          <div className="border border-border">
-            {customers.map((c, idx) => (
-              <CustomerRow key={c.id} customer={c} first={idx === 0} />
-            ))}
-          </div>
-        )}
+        {!isLoading &&
+          customers.map((c, idx) => <CustomerRow key={c.id} customer={c} first={idx === 0} />)}
 
-        {!isLoading && customers.length > 0 && (hasMore || hasPrev) && (
-          <div className="flex items-center justify-center gap-8 py-10">
-            {hasPrev && (
-              <EditorialCancelButton
-                type="button"
-                onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
-              >
-                Previous
-              </EditorialCancelButton>
-            )}
-            {hasMore && (
-              <EditorialSubmitButton
-                type="button"
-                onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
-              >
-                Next
-              </EditorialSubmitButton>
-            )}
+        <div ref={sentinelRef} className="h-1" />
+
+        {isFetchingNextPage && (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" strokeWidth={1.5} />
           </div>
         )}
       </div>
@@ -214,13 +186,10 @@ export default function CustomersPage() {
   );
 }
 
-// ── Row ───────────────────────────────────────────────────────────
-
 function CustomerRow({ customer, first }: { customer: CustomerListItem; first: boolean }) {
   const displayName = customer.name?.trim() || customer.phone || customer.email || 'Anonymous';
   const kicker = customer.isSandbox ? 'Sandbox' : sourceLabel(customer.provider);
 
-  // Prefer phone, fall back to email, then Instagram.
   const contact =
     customer.phone ?? customer.email ?? (customer.instagramId ? `@${customer.instagramId}` : null);
 
@@ -235,19 +204,17 @@ function CustomerRow({ customer, first }: { customer: CustomerListItem; first: b
     <Link
       to={`/dashboard/customers/${customer.id}`}
       className={cn(
-        'group relative flex flex-col items-stretch gap-3 bg-background px-8 py-6 text-left transition-colors',
+        'group relative flex flex-col items-stretch gap-1.5 sm:gap-3 bg-background px-3 sm:px-4 py-3 sm:py-5 text-left transition-colors hover:bg-accent/[0.03] rounded-sm',
         !first && 'border-t border-border',
         'hover:bg-accent/[0.03]',
         'focus:outline-none focus-visible:bg-accent/[0.05] focus-visible:ring-1 focus-visible:ring-accent/40',
       )}
     >
-      {/* Left-edge accent bar reveals on hover */}
       <span
         aria-hidden
         className="absolute left-0 top-0 h-full w-[2px] origin-top scale-y-0 bg-accent transition-transform duration-200 group-hover:scale-y-100"
       />
 
-      {/* Source kicker + optional Sandbox pill */}
       <div className="flex min-h-[12px] items-center gap-3">
         {kicker && !customer.isSandbox && (
           <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
@@ -262,11 +229,10 @@ function CustomerRow({ customer, first }: { customer: CustomerListItem; first: b
         )}
       </div>
 
-      {/* Name + segmentation chip */}
       <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-baseline sm:gap-6">
         <span
           className={cn(
-            'min-w-0 truncate font-display text-[22px] font-light italic leading-[1.1]',
+            'min-w-0 truncate font-display text-[18px] sm:text-[22px] font-light italic leading-[1.1]',
             customer.isSandbox ? 'text-muted-foreground' : 'text-foreground',
           )}
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 330" }}
@@ -285,10 +251,8 @@ function CustomerRow({ customer, first }: { customer: CustomerListItem; first: b
         )}
       </div>
 
-      {/* Champagne hairline */}
       <div className="h-px w-8 bg-accent/60" />
 
-      {/* Contact + booking count + last visit */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-relaxed text-muted-foreground">
         {contact && <span className="truncate">{contact}</span>}
         {contact && <span className="text-muted-foreground/40">·</span>}

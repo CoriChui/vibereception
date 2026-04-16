@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { useMobileTitle } from '@/layouts/dashboard-layout';
 import { DateTime } from 'luxon';
 import { bookingApi, conversationApi, salonApi, type BookingRecord } from '@/lib/api-client';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   EditorialSheet,
   EditorialSheetContent,
@@ -137,6 +137,8 @@ export default function ConversationDetailPage() {
     ? (conversation.externalUserName ?? conversation.externalUserId)
     : '—';
 
+  useMobileTitle(conversation ? userName : null);
+
   const isHuman = conversation?.assignedTo === 'HUMAN';
   const isAi = conversation?.assignedTo === 'AI';
   const isClosed = conversation?.status === 'CLOSED';
@@ -145,46 +147,37 @@ export default function ConversationDetailPage() {
   const replyEnabled = isHuman && isHandoff && !isClosed;
 
   return (
-    <div className="flex h-full flex-col p-10">
-      {/* Back link */}
-      <Link
-        to="/dashboard/conversations"
-        className="group mb-8 inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:text-foreground"
-      >
-        <ArrowLeft className="h-3 w-3" strokeWidth={1.5} />
-        Conversations
-      </Link>
-
-      {/* Editorial header */}
-      <header className="space-y-6">
+    <div className="flex h-full flex-col overflow-hidden p-4 pb-16 sm:p-6 md:p-10 lg:pb-10">
+      <header className="hidden space-y-4 md:space-y-6 lg:block">
         <h1
-          className="font-display text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
+          className="font-display text-[36px] md:text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
           {userName}
         </h1>
         <div className="h-px w-12 bg-accent" />
-        {conversation && (
-          <div className="flex flex-wrap items-center gap-6">
-            <StatusBadge status={conversation.status} />
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
-              />
-              <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                {isAi ? 'AI' : 'Staff'}
-              </span>
-            </div>
+      </header>
+
+      {conversation && (
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 md:gap-6 lg:hidden">
+          <StatusBadge status={conversation.status} />
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
+            />
             <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-              {conversation.channel}
-            </span>
-            <span className="text-[11px] font-light italic text-muted-foreground">
-              {conversation.externalUserId}
+              {isAi ? 'AI' : 'Staff'}
             </span>
           </div>
-        )}
-      </header>
+          <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            {conversation.channel}
+          </span>
+          <span className="text-[11px] font-light italic text-muted-foreground">
+            {conversation.externalUserId}
+          </span>
+        </div>
+      )}
 
       {/* Loading / error states */}
       {isLoading && (
@@ -221,7 +214,7 @@ export default function ConversationDetailPage() {
             </div>
           )}
           <div className="mt-10 border-t border-border" />
-          <ScrollArea className="flex-1 py-2">
+          <div className="flex-1 min-h-0 overflow-y-auto py-2">
             <div className="flex flex-col">
               {messages.length === 0 && (
                 <p
@@ -236,10 +229,10 @@ export default function ConversationDetailPage() {
               ))}
               <div ref={messagesEndRef} />
             </div>
-          </ScrollArea>
+          </div>
 
           {/* Action bar */}
-          <div className="border-t border-border pt-6">
+          <div className="border-t border-border pt-4 sm:pt-6">
             {isClosed && (
               <p
                 className="text-center font-display text-[13px] font-light italic text-muted-foreground"
@@ -250,11 +243,12 @@ export default function ConversationDetailPage() {
             )}
 
             {!isClosed && isAi && (
-              <div className="flex justify-center">
+              <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:flex lg:justify-center lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
                 <EditorialSubmitButton
                   type="button"
                   onClick={() => setHandoffSheetOpen(true)}
                   loading={isHandoffPending}
+                  className="w-full lg:w-auto"
                 >
                   Take over
                 </EditorialSubmitButton>
@@ -431,7 +425,7 @@ function BookingContextRow({
         aria-hidden
         className="pointer-events-none absolute left-0 top-0 h-full w-[2px] origin-center scale-y-0 bg-accent transition-transform duration-200 group-hover:scale-y-100"
       />
-      <div className="flex items-baseline justify-between gap-6">
+      <div className="flex flex-col sm:flex-row items-baseline justify-between gap-3 sm:gap-4 md:gap-6">
         <span
           className="font-display text-[20px] font-light italic leading-[1.15] text-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 330" }}
@@ -441,7 +435,7 @@ function BookingContextRow({
         <BookingStatusChip status={booking.status} />
       </div>
       <div className="h-px w-8 bg-accent/60" />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 md:gap-x-6 gap-y-2 text-[12px] text-muted-foreground">
         <span className="tabular-nums">{dateLabel}</span>
         <span className="text-muted-foreground/40">·</span>
         <span className="tabular-nums">{timeLabel}</span>

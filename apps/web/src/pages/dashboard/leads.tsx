@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { Loader2, Search, X } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui/page-header';
-import { EditorialSubmitButton, EditorialCancelButton } from '@/components/ui/editorial-sheet';
 import { leadApi, salonApi } from '@/lib/api-client';
 import { LeadCard } from '@/components/dashboard/lead-card';
+import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
 import { cn } from '@/lib/utils';
 import type { LeadStatus } from '@receptionist/shared';
 
@@ -13,17 +14,18 @@ const PAGE_SIZE = 20;
 
 type FilterStatus = 'ALL' | LeadStatus;
 
-const FILTER_TABS: { value: FilterStatus; label: string }[] = [
+const FILTER_TABS: { value: FilterStatus; label: string; apiStatus?: LeadStatus }[] = [
   { value: 'ALL', label: 'All' },
-  { value: 'NEW', label: 'New' },
-  { value: 'ENGAGED', label: 'Engaged' },
-  { value: 'BOOKED', label: 'Booked' },
-  { value: 'LOST', label: 'Lost' },
+  { value: 'NEW', label: 'New', apiStatus: 'NEW' },
+  { value: 'ENGAGED', label: 'Engaged', apiStatus: 'ENGAGED' },
+  { value: 'BOOKED', label: 'Booked', apiStatus: 'BOOKED' },
+  { value: 'LOST', label: 'Lost', apiStatus: 'LOST' },
 ];
 
 export default function LeadsPage() {
   const [activeFilter, setActiveFilter] = useState<FilterStatus>('ALL');
-  const [offset, setOffset] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const search = useDebounce(searchInput.trim());
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -32,69 +34,121 @@ export default function LeadsPage() {
 
   const salonId = salon?.id ?? '';
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['leads', salonId, activeFilter, offset],
-    queryFn: () =>
-      leadApi.list(salonId, {
-        status: activeFilter === 'ALL' ? undefined : activeFilter,
-        limit: PAGE_SIZE,
-        offset,
-      }),
-    enabled: !!salonId,
-    refetchInterval: 30_000,
+  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ['leads', salonId, activeFilter, search],
+      queryFn: ({ pageParam = 0 }) =>
+        leadApi.list(salonId, {
+          status: activeFilter === 'ALL' ? undefined : activeFilter,
+          search: search || undefined,
+          limit: PAGE_SIZE,
+          offset: pageParam as number,
+        }),
+      initialPageParam: 0,
+      getNextPageParam: (lastPage) => {
+        const nextOffset = lastPage.pagination.offset + lastPage.pagination.limit;
+        return nextOffset < lastPage.pagination.total ? nextOffset : undefined;
+      },
+      enabled: !!salonId,
+      refetchInterval: 30_000,
+    });
+
+  const countQueries = useQueries({
+    queries: FILTER_TABS.map((tab) => ({
+      queryKey: ['leads-count', salonId, tab.value],
+      queryFn: () =>
+        leadApi.list(salonId, {
+          status: tab.apiStatus,
+          limit: 1,
+          offset: 0,
+        }),
+      enabled: !!salonId,
+      refetchInterval: 30_000,
+    })),
   });
 
-  const leads = data?.data ?? [];
-  const total = data?.pagination.total ?? 0;
-  const hasMore = offset + PAGE_SIZE < total;
+  const leads = data?.pages.flatMap((p) => p.data) ?? [];
+
+  const { scrollRef, sentinelRef } = useInfiniteScroll({
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  });
 
   function handleFilterChange(value: FilterStatus) {
     setActiveFilter(value);
-    setOffset(0);
   }
 
-  function handleLoadMore() {
-    setOffset((prev) => prev + PAGE_SIZE);
-  }
-
-  function handleShowLess() {
-    setOffset(0);
-  }
-
+  const allCount = countQueries[0]?.data?.pagination.total ?? 0;
   const description =
-    total > 0
-      ? `${total} lead${total !== 1 ? 's' : ''} across every channel and stage.`
+    allCount > 0
+      ? `${allCount} lead${allCount !== 1 ? 's' : ''} across every channel and stage.`
       : 'Every lead VibeReception captures lands here, ready to nurture.';
 
   return (
-    <div className="p-10 space-y-10 max-w-4xl">
-      <PageHeader title="Leads" description={description} />
+    <div className="flex h-full flex-col max-w-4xl">
+      <div className="shrink-0 sticky top-0 z-10 bg-background p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
+        <PageHeader title="Leads" description={description} />
 
-      {/* Filter rail */}
-      <div className="flex items-center gap-10 border-b border-border overflow-x-auto">
-        {FILTER_TABS.map(({ value, label }) => {
-          const active = activeFilter === value;
-          return (
+        <div className="relative">
+          <Search
+            className="absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50"
+            strokeWidth={1.5}
+          />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by name..."
+            className="w-full bg-transparent py-2.5 pl-6 pr-8 text-[14px] text-foreground placeholder:text-muted-foreground/40 border-b border-border focus:border-accent focus:outline-none transition-colors"
+          />
+          {searchInput && (
             <button
-              key={value}
               type="button"
-              onClick={() => handleFilterChange(value)}
-              className={cn(
-                'relative -mb-px pb-4 pt-2 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors focus:outline-none',
-                'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-accent after:opacity-0 after:transition-opacity after:content-[""]',
-                active
-                  ? 'text-foreground after:opacity-100'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
+              onClick={() => setSearchInput('')}
+              className="absolute right-0 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
             >
-              {label}
+              <X className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
-          );
-        })}
+          )}
+        </div>
+
+        <div className="flex items-center gap-4 sm:gap-6 md:gap-10 border-b border-border overflow-x-auto overflow-y-hidden">
+          {FILTER_TABS.map(({ value, label }, idx) => {
+            const active = activeFilter === value;
+            const countQuery = countQueries[idx];
+            const count = countQuery?.data?.pagination.total;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => handleFilterChange(value)}
+                className={cn(
+                  'relative -mb-px inline-flex items-center gap-3 pb-4 pt-2 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] transition-colors whitespace-nowrap focus:outline-none focus-visible:text-foreground',
+                  'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-accent after:opacity-0 after:transition-opacity after:content-[""]',
+                  active
+                    ? 'text-foreground after:opacity-100'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <span>{label}</span>
+                {count !== undefined && count > 0 && (
+                  <span
+                    className={cn(
+                      'tabular-nums text-[10px] tracking-[0.2em] transition-colors',
+                      active ? 'text-accent' : 'text-muted-foreground/60',
+                    )}
+                  >
+                    · {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* List */}
-      <div>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-10">
         {isLoading && (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
@@ -129,19 +183,11 @@ export default function LeadsPage() {
         {!isLoading &&
           leads.map((lead) => <LeadCard key={lead.id} lead={lead} salonId={salonId} />)}
 
-        {/* Pagination */}
-        {!isLoading && leads.length > 0 && (hasMore || offset > 0) && (
-          <div className="flex items-center justify-center gap-8 py-10">
-            {hasMore && (
-              <EditorialSubmitButton type="button" onClick={handleLoadMore}>
-                Load more
-              </EditorialSubmitButton>
-            )}
-            {offset > 0 && (
-              <EditorialCancelButton type="button" onClick={handleShowLess}>
-                Show less
-              </EditorialCancelButton>
-            )}
+        <div ref={sentinelRef} className="h-1" />
+
+        {isFetchingNextPage && (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" strokeWidth={1.5} />
           </div>
         )}
       </div>

@@ -33,7 +33,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
     <Link
       to={`/dashboard/conversations/${conversation.id}`}
       className={cn(
-        'group relative flex items-start gap-4 border-b border-border px-2 py-5 transition-colors hover:bg-accent/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40',
+        'group relative flex items-start gap-4 border-b border-border px-3 sm:px-2 py-4 sm:py-5 min-h-[44px] transition-colors hover:bg-accent/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40',
         isHandoff && 'border-l border-l-destructive pl-4',
       )}
     >
@@ -44,7 +44,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
       />
 
       {/* Monogram — hairline ring circle */}
-      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-border/70 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-border/70 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
         {userName.slice(0, 2)}
       </div>
 
@@ -58,7 +58,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
         </div>
 
         {/* Marker row */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2">
           <StatusBadge status={conversation.status} size="sm" />
           <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
             <span

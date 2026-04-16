@@ -188,7 +188,7 @@ export default function LoginPage() {
   return (
     <main
       className={cn(
-        'vignette grain relative flex min-h-screen flex-col bg-background px-8 sm:px-12',
+        'vignette grain relative flex min-h-screen flex-col bg-background px-4 sm:px-8 md:px-12',
         isExiting && 'page-exit',
       )}
     >
@@ -196,7 +196,7 @@ export default function LoginPage() {
       <div className="absolute inset-x-0 top-0 h-px bg-border" style={lineStyle(PHASES.topLine)} />
 
       {/* Header */}
-      <header className="relative z-10 flex items-center justify-between pt-10">
+      <header className="relative z-10 flex items-center justify-between pt-6 sm:pt-10">
         <span
           className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
           style={fadeStyle(PHASES.topMark)}
@@ -215,7 +215,7 @@ export default function LoginPage() {
       <section className="relative z-10 flex flex-1 items-center justify-center">
         <div className="w-full max-w-[640px] text-center">
           <h1
-            className="wordmark-hover font-display text-[88px] font-light leading-[0.85] tracking-[-0.04em] text-foreground sm:text-[128px]"
+            className="wordmark-hover font-display text-[48px] font-light leading-[0.85] tracking-[-0.04em] text-foreground sm:text-[72px] md:text-[88px] lg:text-[128px]"
             style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 300" }}
           >
             {WORDMARK.split('').map((letter, i) => (
@@ -275,7 +275,7 @@ export default function LoginPage() {
 
       {/* Footer */}
       <footer
-        className="relative z-10 flex items-center justify-between pb-8 pt-6 text-[10px] uppercase tracking-[0.25em] text-muted-foreground"
+        className="relative z-10 flex items-center justify-between pb-4 pt-6 text-[10px] uppercase tracking-[0.25em] text-muted-foreground sm:pb-8"
         style={fadeStyle(PHASES.footer)}
       >
         <span>© {toRoman(2026)} VibeReception</span>

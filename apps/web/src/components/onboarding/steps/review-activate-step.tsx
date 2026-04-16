@@ -94,7 +94,7 @@ export function ReviewActivateStep() {
       {/* ── Editorial header ──────────────────────────────────────────── */}
       <header className="space-y-6">
         <h2
-          className="font-display text-[40px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          className="font-display text-[28px] font-light leading-[0.95] tracking-[-0.02em] text-foreground sm:text-[34px] md:text-[40px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
           Review &amp; activate

@@ -155,7 +155,7 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
           title="Currently unavailable"
           blurb={`Your ${activeProvider} connection is no longer supported. Disconnect to switch to a live calendar.`}
         />
-        <div className="flex items-center gap-6 pt-2">
+        <div className="flex items-center gap-4 sm:gap-6 pt-2">
           <EditorialCancelButton
             type="button"
             onClick={() => disconnectMutation.mutate()}
@@ -179,7 +179,7 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
           title="Reconnect needed"
           blurb={`${providerLabel} revoked access or the token expired. AI bookings are paused until you reconnect.`}
         />
-        <div className="flex items-center gap-6 pt-2">
+        <div className="flex items-center gap-4 sm:gap-6 pt-2">
           <EditorialSubmitButton type="button" onClick={() => setShowConnect(true)}>
             Reconnect with {providerLabel}
           </EditorialSubmitButton>
@@ -197,7 +197,7 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
 
   // ── Connected (happy path) ────────────────────────────────────────
   return (
-    <div className="space-y-10">
+    <div className="space-y-6 sm:space-y-8 md:space-y-10">
       <PanelCard>
         <CardHeader
           kicker={providerLabel}
@@ -218,7 +218,7 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
           </div>
         )}
 
-        <div className="flex items-center gap-6 pt-2">
+        <div className="flex items-center gap-4 sm:gap-6 pt-2">
           <EditorialSubmitButton type="button" onClick={() => setShowReimport(true)}>
             Re-import history
           </EditorialSubmitButton>
@@ -305,7 +305,7 @@ function PanelCard({ children, accent }: { children: React.ReactNode; accent?: '
   return (
     <div
       className={cn(
-        'space-y-8 border bg-transparent p-8',
+        'space-y-4 sm:space-y-6 md:space-y-8 border bg-transparent p-4 sm:p-6 md:p-8',
         accent === 'warning' ? 'border-[hsl(30,80%,55%)]' : 'border-border',
       )}
     >

@@ -166,7 +166,10 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
           {/* ── Services list — divided by hairlines ───────────────────────── */}
           <ul className="divide-y divide-border/60 border-y border-border/60">
             {services.map((service) => (
-              <li key={service.id} className="group flex items-center justify-between gap-6 py-6">
+              <li
+                key={service.id}
+                className="group flex items-center justify-between gap-4 sm:gap-6 py-3 sm:py-4 md:py-6"
+              >
                 <div className="min-w-0 flex-1 space-y-1.5">
                   {/*
                    * Serif display name — matches the import dialog and the

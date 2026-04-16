@@ -38,7 +38,7 @@ export function OnboardingLayout({
       <div className="absolute inset-x-0 top-0 h-px bg-border" />
 
       {/* Top bar — wordmark + sign out */}
-      <header className="relative z-10 flex items-center justify-between px-8 pt-10 sm:px-12">
+      <header className="relative z-10 flex items-center justify-between px-4 pt-6 sm:px-8 sm:pt-10 md:px-12">
         <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
           VibeReception
         </span>
@@ -54,7 +54,7 @@ export function OnboardingLayout({
       </header>
 
       {/* Content column */}
-      <main className="relative z-10 mx-auto w-full max-w-[760px] px-8 pb-24 pt-16 sm:px-12">
+      <main className="relative z-10 mx-auto w-full max-w-[760px] px-4 pb-12 pt-8 sm:px-8 sm:pb-16 sm:pt-12 md:px-12 md:pb-24 md:pt-16">
         {/* Editorial horizontal stepper */}
         <OnboardingStepper
           currentStep={currentStep}
@@ -63,10 +63,9 @@ export function OnboardingLayout({
         />
 
         {/* Champagne hairline separator between stepper and form */}
-        <div className="mx-auto mt-16 h-px w-12 bg-accent" />
+        <div className="mx-auto mt-8 h-px w-12 bg-accent sm:mt-12 md:mt-16" />
 
-        {/* Step content */}
-        <div className="mt-16">{children}</div>
+        <div className="mt-8 sm:mt-12 md:mt-16">{children}</div>
       </main>
     </div>
   );

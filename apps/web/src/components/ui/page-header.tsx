@@ -12,17 +12,19 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description }: PageHeaderProps) {
   return (
-    <header className="space-y-6">
-      <h1
-        className="font-display text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
-        style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
-      >
-        {title}
-      </h1>
-      <div className="h-px w-12 bg-accent" />
+    <header className="space-y-3 sm:space-y-4 md:space-y-6">
+      <div className="hidden lg:block">
+        <h1
+          className="font-display text-[36px] font-light leading-[0.9] tracking-[-0.02em] text-foreground md:text-[44px]"
+          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+        >
+          {title}
+        </h1>
+        <div className="mt-4 h-px w-12 bg-accent" />
+      </div>
       {description && (
         <p
-          className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
+          className="font-display text-[13px] font-light italic leading-snug text-muted-foreground sm:text-[14px]"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
           {description}

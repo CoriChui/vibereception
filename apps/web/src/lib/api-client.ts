@@ -289,10 +289,11 @@ export const instagramApi = {
 export const conversationApi = {
   list(
     salonId: string,
-    params?: { status?: string; limit?: number; offset?: number },
+    params?: { status?: string; search?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Conversation[]>> {
     const query = new URLSearchParams();
     if (params?.status) query.set('status', params.status);
+    if (params?.search) query.set('search', params.search);
     if (params?.limit !== undefined) query.set('limit', String(params.limit));
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
     const qs = query.toString();
@@ -342,10 +343,11 @@ export const conversationApi = {
 export const leadApi = {
   list(
     salonId: string,
-    params?: { status?: string; limit?: number; offset?: number },
+    params?: { status?: string; search?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Lead[]>> {
     const query = new URLSearchParams();
     if (params?.status) query.set('status', params.status);
+    if (params?.search) query.set('search', params.search);
     if (params?.limit !== undefined) query.set('limit', String(params.limit));
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
     const qs = query.toString();

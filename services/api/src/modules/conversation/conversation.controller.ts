@@ -25,6 +25,10 @@ class ListConversationsQueryDto {
   status?: (typeof ConversationStatus)[keyof typeof ConversationStatus];
 
   @IsOptional()
+  @IsString()
+  search?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -90,6 +94,7 @@ export class ConversationController {
 
     const result = await this.conversationService.findConversationsBySalon(salonId, {
       status: query.status,
+      search: query.search,
       limit,
       offset,
     });

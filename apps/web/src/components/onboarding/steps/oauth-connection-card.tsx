@@ -25,10 +25,10 @@ export function OAuthConnectionCard({
   onSkip,
 }: OAuthConnectionCardProps) {
   return (
-    <div className="border border-border bg-transparent p-8 space-y-7">
+    <div className="border border-border bg-transparent p-5 space-y-6 sm:p-8 sm:space-y-7">
       <div className="space-y-3">
         <h3
-          className="font-display text-[26px] font-light leading-tight tracking-[-0.02em] text-foreground"
+          className="font-display text-[22px] font-light leading-tight tracking-[-0.02em] text-foreground sm:text-[26px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
           Connect {platform}

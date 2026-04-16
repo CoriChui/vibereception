@@ -12,18 +12,21 @@
  * the same resource and optimistically invalidates the detail query.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
+import { useMobileTitle } from '@/layouts/dashboard-layout';
 
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/dashboard/stat-card';
 import {
+  EditorialSheet,
+  EditorialSheetContent,
+  EditorialSheetBody,
   EditorialField,
   EditorialTextarea,
   EditorialInput,
-  EditorialSubmitButton,
   EditorialCancelButton,
 } from '@/components/ui/editorial-sheet';
 import { customerApi } from '@/lib/api-client';
@@ -255,8 +258,7 @@ export default function CustomerDetailPage() {
 
   if (isError || !detail) {
     return (
-      <div className="max-w-4xl space-y-8 p-10">
-        <BackToCustomers />
+      <div className="max-w-4xl space-y-8 p-4 sm:p-6 md:p-10">
         <p className="text-sm text-destructive">
           {error instanceof Error ? error.message : 'Failed to load customer.'}
         </p>
@@ -287,6 +289,8 @@ function CustomerDetailView({
   const { customer, bookings, conversations, stats } = detail;
   const displayName = customer.name?.trim() || customer.phone || customer.email || 'Anonymous';
   const segments = useMemo(() => deriveSegments(stats), [stats]);
+  useMobileTitle(displayName);
+  const [selectedBooking, setSelectedBooking] = useState<CustomerBookingSummary | null>(null);
 
   const contactBits: string[] = [];
   if (customer.phone) contactBits.push(customer.phone);
@@ -303,11 +307,9 @@ function CustomerDetailView({
   const past = bookings.filter((b) => !upcoming.includes(b));
 
   return (
-    <div className="space-y-12 p-6 md:p-10 max-w-4xl">
-      <BackToCustomers />
-
+    <div className="space-y-4 sm:space-y-6 md:space-y-10 p-4 sm:p-6 md:p-10 max-w-4xl">
       {/* ── Header ──────────────────────────────────────────── */}
-      <div className="space-y-4">
+      <div className="space-y-2 sm:space-y-4">
         <SegmentKicker segments={segments} />
         <PageHeader title={displayName} />
         {contactBits.length > 0 && (
@@ -328,7 +330,7 @@ function CustomerDetailView({
 
       {/* ── Stats row ───────────────────────────────────────── */}
       <section>
-        <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
           <StatCard
             label="Bookings"
             value={stats.lifetimeBookingCount}
@@ -363,7 +365,7 @@ function CustomerDetailView({
       ) : (
         <div className="divide-y divide-border">
           {upcoming.map((b) => (
-            <BookingRow key={b.id} booking={b} />
+            <BookingRow key={b.id} booking={b} onSelect={() => setSelectedBooking(b)} />
           ))}
         </div>
       )}
@@ -375,10 +377,90 @@ function CustomerDetailView({
       ) : (
         <div className="divide-y divide-border">
           {past.map((b) => (
-            <BookingRow key={b.id} booking={b} />
+            <BookingRow key={b.id} booking={b} onSelect={() => setSelectedBooking(b)} />
           ))}
         </div>
       )}
+
+      <EditorialSheet
+        open={!!selectedBooking}
+        onOpenChange={(open) => {
+          if (!open) setSelectedBooking(null);
+        }}
+      >
+        {selectedBooking && (
+          <EditorialSheetContent
+            title={selectedBooking.serviceName}
+            subtitle={formatDateTime(selectedBooking.startTime)}
+          >
+            <EditorialSheetBody>
+              <div className="space-y-6 sm:space-y-8">
+                <div className="grid grid-cols-2 gap-px bg-border">
+                  <div className="bg-background p-4 sm:p-5">
+                    <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+                      Duration
+                    </p>
+                    <p
+                      className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
+                      style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                    >
+                      {selectedBooking.durationMinutes} min
+                    </p>
+                  </div>
+                  <div className="bg-background p-4 sm:p-5">
+                    <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+                      Status
+                    </p>
+                    <p
+                      className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
+                      style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                    >
+                      {selectedBooking.status.charAt(0) +
+                        selectedBooking.status.slice(1).toLowerCase()}
+                    </p>
+                  </div>
+                  {selectedBooking.priceCents != null && selectedBooking.priceCents > 0 && (
+                    <div className="bg-background p-4 sm:p-5">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+                        Price
+                      </p>
+                      <p
+                        className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
+                        style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                      >
+                        {formatMoney(selectedBooking.priceCents)}
+                      </p>
+                    </div>
+                  )}
+                  {selectedBooking.staffMemberName && (
+                    <div className="bg-background p-4 sm:p-5">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+                        Staff
+                      </p>
+                      <p
+                        className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
+                        style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+                      >
+                        {selectedBooking.staffMemberName}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {selectedBooking.isSandbox && (
+                  <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
+                    <span
+                      aria-hidden="true"
+                      className="block h-[6px] w-[6px] rounded-full bg-accent/40"
+                    />
+                    Playground
+                  </span>
+                )}
+              </div>
+            </EditorialSheetBody>
+          </EditorialSheetContent>
+        )}
+      </EditorialSheet>
 
       {/* ── Conversations ──────────────────────────────────── */}
       <SectionDivider title="Conversations" count={conversations.length} />
@@ -403,9 +485,9 @@ function CustomerDetailView({
 
 function SectionDivider({ title, count }: { title: string; count?: number }) {
   return (
-    <div className="flex items-baseline gap-4 pt-2">
+    <div className="flex items-baseline gap-4 pt-1 sm:pt-2">
       <h2
-        className="font-display text-[22px] font-light italic leading-tight text-foreground"
+        className="font-display text-[18px] sm:text-[22px] font-light italic leading-tight text-foreground"
         style={{ fontVariationSettings: "'opsz' 72, 'SOFT' 100, 'wght' 320" }}
       >
         {title}
@@ -431,39 +513,26 @@ function EmptyHint({ children }: { children: React.ReactNode }) {
   );
 }
 
-function BackToCustomers() {
-  return (
-    <Link
-      to="/dashboard/customers"
-      className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
-    >
-      <ArrowLeft className="h-3 w-3" strokeWidth={1.5} />
-      Customers
-    </Link>
-  );
-}
-
 // ── Booking row ─────────────────────────────────────────────────────────
 
-function BookingRow({ booking }: { booking: CustomerBookingSummary }) {
-  // Deep-link to the bookings calendar with the row pre-selected. The
-  // calendar page handles `?id=<bookingId>` by opening SingleBookingSheet.
-  const href = `/dashboard/bookings?id=${booking.id}`;
+function BookingRow({
+  booking,
+  onSelect,
+}: {
+  booking: CustomerBookingSummary;
+  onSelect: () => void;
+}) {
   return (
-    <Link
-      to={href}
-      className="group relative flex items-center justify-between gap-6 py-5 pl-4 transition-colors hover:pl-5"
+    <button
+      type="button"
+      onClick={onSelect}
+      className="group relative flex w-full items-center justify-between gap-3 sm:gap-6 py-3 sm:py-5 px-3 sm:px-4 text-left transition-colors hover:bg-accent/[0.03] rounded-sm"
     >
-      {/* Accent left-edge bar on hover */}
-      <span
-        aria-hidden="true"
-        className="absolute left-0 top-1/2 block h-0 w-px -translate-y-1/2 bg-accent transition-all group-hover:h-8"
-      />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1 overflow-hidden">
         <div className="flex items-center gap-3">
           <p
             className={cn(
-              'truncate text-[14px] font-medium',
+              'truncate text-[13px] sm:text-[14px] font-medium',
               booking.isSandbox ? 'italic text-muted-foreground' : 'text-foreground',
             )}
           >
@@ -471,7 +540,7 @@ function BookingRow({ booking }: { booking: CustomerBookingSummary }) {
           </p>
           <StaffInitialChip staffName={booking.staffMemberName} staffId={booking.staffMemberId} />
         </div>
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-[11px] sm:text-[12px] text-muted-foreground">
           {formatDateTime(booking.startTime)} · {booking.durationMinutes} min
           {booking.priceCents != null && booking.priceCents > 0
             ? ` · ${formatMoney(booking.priceCents)}`
@@ -479,7 +548,7 @@ function BookingRow({ booking }: { booking: CustomerBookingSummary }) {
         </p>
       </div>
       <StatusPill status={booking.status} />
-    </Link>
+    </button>
   );
 }
 
@@ -489,14 +558,10 @@ function ConversationRow({ conversation }: { conversation: CustomerConversationS
   return (
     <Link
       to={`/dashboard/conversations/${conversation.id}`}
-      className="group relative flex items-center justify-between gap-6 py-5 pl-4 transition-colors hover:pl-5"
+      className="group relative flex items-center justify-between gap-3 sm:gap-6 py-3 sm:py-5 px-3 sm:px-4 transition-colors hover:bg-accent/[0.03] rounded-sm"
     >
-      <span
-        aria-hidden="true"
-        className="absolute left-0 top-1/2 block h-0 w-px -translate-y-1/2 bg-accent transition-all group-hover:h-8"
-      />
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1 space-y-1 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
             {conversation.channel}
           </span>
@@ -558,30 +623,43 @@ function NotesEditor({
   const [notes, setNotes] = useState<string>(initialNotes);
   const [tags, setTags] = useState<string[]>(initialTags);
   const [draftTag, setDraftTag] = useState<string>('');
-  const [savedFlash, setSavedFlash] = useState<boolean>(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
-  // Re-seed when the parent customer changes (e.g. after a successful
-  // PATCH triggers a refetch). Otherwise the editor keeps showing the
-  // optimistic value it last wrote.
   useEffect(() => {
     setNotes(initialNotes);
     setTags(initialTags);
   }, [initialNotes, initialTags]);
 
-  const { mutate: save, isPending } = useMutation({
-    mutationFn: () =>
-      customerApi.update(customer.id, {
-        notes: notes.trim() ? notes.trim() : null,
-        tags,
-      }),
+  const { mutate: save } = useMutation({
+    mutationFn: (payload: { notes: string | null; tags: string[] }) =>
+      customerApi.update(customer.id, payload),
+    onMutate: () => setSaveStatus('saving'),
     onSuccess: () => {
-      setSavedFlash(true);
-      setTimeout(() => setSavedFlash(false), 1800);
+      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus('idle'), 1500);
       onSaved();
     },
+    onError: () => setSaveStatus('idle'),
   });
 
-  const dirty = notes !== initialNotes || JSON.stringify(tags) !== JSON.stringify(initialTags);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const tagsRef = useRef(tags);
+  tagsRef.current = tags;
+
+  useEffect(() => {
+    const dirty =
+      notesRef.current !== initialNotes ||
+      JSON.stringify(tagsRef.current) !== JSON.stringify(initialTags);
+    if (!dirty) return;
+    const id = setTimeout(() => {
+      save({
+        notes: notesRef.current.trim() || null,
+        tags: tagsRef.current,
+      });
+    }, 800);
+    return () => clearTimeout(id);
+  }, [notes, tags, initialNotes, initialTags, save]);
 
   function addTag() {
     const normalized = draftTag.trim().toLowerCase();
@@ -600,11 +678,11 @@ function NotesEditor({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-6">
       <EditorialField label="Private notes" htmlFor="customer-notes">
         <EditorialTextarea
           id="customer-notes"
-          rows={4}
+          rows={3}
           placeholder="Allergies, preferences, anything worth remembering."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -612,7 +690,7 @@ function NotesEditor({
       </EditorialField>
 
       <EditorialField label="Tags" htmlFor="customer-tag-input">
-        <div className="space-y-4">
+        <div className="space-y-3">
           {tags.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {tags.map((tag) => (
@@ -654,16 +732,11 @@ function NotesEditor({
         </div>
       </EditorialField>
 
-      <div className="flex items-center gap-6 pt-2">
-        <EditorialSubmitButton type="button" onClick={() => save()} disabled={!dirty || isPending}>
-          {isPending ? 'Saving…' : 'Save'}
-        </EditorialSubmitButton>
-        {savedFlash && (
-          <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent">
-            Saved
-          </span>
-        )}
-      </div>
+      {saveStatus !== 'idle' && (
+        <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
+          {saveStatus === 'saving' ? 'Saving…' : 'Saved'}
+        </p>
+      )}
     </div>
   );
 }

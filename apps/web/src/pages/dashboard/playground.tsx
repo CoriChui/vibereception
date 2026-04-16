@@ -187,14 +187,14 @@ export default function PlaygroundPage() {
 
   return (
     <div className="flex flex-col h-full max-w-4xl">
-      <div className="shrink-0 p-10 pb-0">
+      <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-4 sm:pb-6">
         <PageHeader
           title="Playground"
           description="Try your AI with realistic customer messages. Nothing here affects your real metrics, bookings, or customers — it's a safe space to preview how VibeReception will reply when a customer DMs your Instagram."
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto p-10 pt-6 space-y-10">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-10 pt-4 sm:pt-6 space-y-6 sm:space-y-8 md:space-y-10">
         {/* Loading skeleton — shown while history query is in flight */}
         {isLoadingHistory && (
           <div className="space-y-6 border-t border-border pt-8 animate-pulse">
@@ -312,7 +312,7 @@ export default function PlaygroundPage() {
       </div>
 
       {/* Input row — pinned to bottom */}
-      <div className="shrink-0 px-10 pb-10 pt-4 space-y-4 border-t border-border">
+      <div className="shrink-0 px-4 sm:px-6 md:px-10 pb-4 sm:pb-6 md:pb-10 pt-4 space-y-4 border-t border-border">
         <div className="flex items-end gap-4">
           <div className="flex-1">
             <EditorialTextarea

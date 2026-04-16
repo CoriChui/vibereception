@@ -25,6 +25,10 @@ class ListLeadsQueryDto {
   status?: LeadStatus;
 
   @IsOptional()
+  @IsString()
+  search?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -86,6 +90,7 @@ export class LeadController {
 
     const { leads, total } = await this.leadService.findLeadsBySalon(salonId, {
       status: query.status,
+      search: query.search,
       limit,
       offset,
     });

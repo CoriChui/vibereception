@@ -102,7 +102,11 @@ export function SalonProfileForm({
   }, [defaultValues, reset]);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-12">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="space-y-4 pb-16 sm:space-y-6 md:space-y-12 lg:pb-0"
+    >
       <EditorialField label="Salon name" htmlFor="salon-name" error={errors.name?.message}>
         <EditorialInput
           id="salon-name"
@@ -184,8 +188,10 @@ export function SalonProfileForm({
 
       {error instanceof Error && <EditorialFormError>{error.message}</EditorialFormError>}
 
-      <div className="flex items-center justify-end pt-4">
-        <EditorialSubmitButton loading={isPending}>{submitLabel}</EditorialSubmitButton>
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:mt-6 lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+        <EditorialSubmitButton loading={isPending} className="w-full lg:w-auto lg:ml-auto lg:block">
+          {submitLabel}
+        </EditorialSubmitButton>
       </div>
     </form>
   );

@@ -122,7 +122,7 @@ export default function StaffPage() {
   };
 
   return (
-    <div className="p-10 space-y-10 max-w-4xl">
+    <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8 md:space-y-10 max-w-4xl">
       <PageHeader title="Staff" description={description} />
 
       {!hasStaff ? (
@@ -179,7 +179,7 @@ export default function StaffPage() {
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="border border-border bg-transparent p-10">
+    <div className="border border-border bg-transparent p-4 sm:p-6 md:p-10">
       <div className="space-y-3">
         <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
           Team
@@ -225,7 +225,7 @@ function StaffListRow({
       type="button"
       onClick={onClick}
       className={cn(
-        'group relative flex w-full flex-col items-stretch gap-3 bg-background px-8 py-6 text-left transition-colors',
+        'group relative flex w-full flex-col items-stretch gap-3 bg-background px-4 sm:px-8 py-5 sm:py-6 text-left transition-colors',
         !first && 'border-t border-border',
         'hover:bg-accent/[0.03]',
         !staff.isActive && 'opacity-50',
@@ -290,7 +290,7 @@ function PolicyCard({ value, onSaved }: { value: StaffAssignmentPolicy; onSaved:
   });
 
   return (
-    <div className="border border-border bg-transparent p-8 space-y-6">
+    <div className="border border-border bg-transparent p-4 sm:p-6 md:p-8 space-y-6">
       <div className="space-y-3">
         <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
           AI assignment policy
@@ -345,6 +345,7 @@ function StaffFormSheet({
   const [role, setRole] = useState(staff?.role ?? '');
   const [instagram, setInstagram] = useState(staff?.instagramHandle ?? '');
   const [isActive, setIsActive] = useState(staff?.isActive ?? true);
+  const [staffTab, setStaffTab] = useState<'services' | 'schedule'>('services');
   const [assignedIds, setAssignedIds] = useState<Set<string>>(
     new Set(staff?.serviceAssignments.map((a) => a.salonServiceId) ?? []),
   );
@@ -508,78 +509,83 @@ function StaffFormSheet({
               />
             </EditorialField>
 
-            <EditorialField label="Services">
-              {activeServices.length === 0 ? (
-                <p className="text-[12px] italic text-muted-foreground">
-                  No active services yet. Add them in Settings → Services first.
-                </p>
-              ) : (
-                <div className="border border-border">
-                  {activeServices.map((svc, idx) => {
-                    const assigned = assignedIds.has(svc.id);
-                    return (
-                      <button
-                        key={svc.id}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={assigned}
-                        aria-label={`Assign ${svc.name}`}
-                        onClick={() => toggleService(svc.id)}
-                        className={cn(
-                          'flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 pl-5 pr-4 text-left transition-colors focus:outline-none',
-                          idx > 0 && 'border-t border-border',
-                          assigned ? 'bg-accent/[0.06]' : 'hover:bg-accent/[0.03]',
-                        )}
-                      >
-                        <span
+            <StaffSheetTabs
+              activeTab={staffTab}
+              onTabChange={setStaffTab}
+              servicesContent={
+                activeServices.length === 0 ? (
+                  <p className="text-[12px] italic text-muted-foreground">
+                    No active services yet. Add them in Settings → Services first.
+                  </p>
+                ) : (
+                  <div className="border border-border">
+                    {activeServices.map((svc, idx) => {
+                      const assigned = assignedIds.has(svc.id);
+                      return (
+                        <button
+                          key={svc.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={assigned}
+                          aria-label={`Assign ${svc.name}`}
+                          onClick={() => toggleService(svc.id)}
                           className={cn(
-                            'text-[13px] tracking-[0.005em] transition-colors',
-                            assigned ? 'text-foreground' : 'text-muted-foreground',
+                            'flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 pl-4 sm:pl-5 pr-4 text-left transition-colors focus:outline-none min-h-[44px]',
+                            idx > 0 && 'border-t border-border',
+                            assigned ? 'bg-accent/[0.06]' : 'hover:bg-accent/[0.03]',
                           )}
                         >
-                          {svc.name}
-                        </span>
-                        <span
-                          aria-hidden
-                          className={cn(
-                            'text-[10px] font-medium uppercase tracking-[0.25em] transition-colors',
-                            assigned ? 'text-accent' : 'text-muted-foreground/40',
-                          )}
-                        >
-                          {assigned ? '— assigned' : 'assign'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </EditorialField>
-
-            <EditorialField label="Weekly hours">
-              <WeeklyHoursEditor value={availability} onChange={setAvailability} />
-            </EditorialField>
-
-            {staff && (
-              <EditorialField label="Time off">
-                <TimeOffSection
-                  list={timeOffList}
-                  startValue={newTimeOffStart}
-                  endValue={newTimeOffEnd}
-                  reasonValue={newTimeOffReason}
-                  onStartChange={setNewTimeOffStart}
-                  onEndChange={setNewTimeOffEnd}
-                  onReasonChange={setNewTimeOffReason}
-                  onAdd={() => addTimeOffMutation.mutate()}
-                  onRemove={(id) => removeTimeOffMutation.mutate(id)}
-                  addDisabled={
-                    !newTimeOffStart ||
-                    !newTimeOffEnd ||
-                    new Date(newTimeOffStart).getTime() >= new Date(newTimeOffEnd).getTime() ||
-                    addTimeOffMutation.isPending
-                  }
-                />
-              </EditorialField>
-            )}
+                          <span
+                            className={cn(
+                              'text-[13px] tracking-[0.005em] transition-colors',
+                              assigned ? 'text-foreground' : 'text-muted-foreground',
+                            )}
+                          >
+                            {svc.name}
+                          </span>
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'text-[10px] font-medium uppercase tracking-[0.25em] transition-colors',
+                              assigned ? 'text-accent' : 'text-muted-foreground/40',
+                            )}
+                          >
+                            {assigned ? '— assigned' : 'assign'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )
+              }
+              scheduleContent={
+                <>
+                  <WeeklyHoursEditor value={availability} onChange={setAvailability} />
+                  {staff && (
+                    <div className="mt-6">
+                      <TimeOffSection
+                        list={timeOffList}
+                        startValue={newTimeOffStart}
+                        endValue={newTimeOffEnd}
+                        reasonValue={newTimeOffReason}
+                        onStartChange={setNewTimeOffStart}
+                        onEndChange={setNewTimeOffEnd}
+                        onReasonChange={setNewTimeOffReason}
+                        onAdd={() => addTimeOffMutation.mutate()}
+                        onRemove={(id) => removeTimeOffMutation.mutate(id)}
+                        addDisabled={
+                          !newTimeOffStart ||
+                          !newTimeOffEnd ||
+                          new Date(newTimeOffStart).getTime() >=
+                            new Date(newTimeOffEnd).getTime() ||
+                          addTimeOffMutation.isPending
+                        }
+                      />
+                    </div>
+                  )}
+                </>
+              }
+            />
 
             {staff && (
               <EditorialField label="Status">
@@ -622,6 +628,50 @@ function StaffFormSheet({
   );
 }
 
+// ── Services / Schedule tabs ──────────────────────────────────────────
+
+const STAFF_TABS = [
+  { value: 'services' as const, label: 'Services' },
+  { value: 'schedule' as const, label: 'Schedule' },
+];
+
+function StaffSheetTabs({
+  activeTab,
+  onTabChange,
+  servicesContent,
+  scheduleContent,
+}: {
+  activeTab: 'services' | 'schedule';
+  onTabChange: (tab: 'services' | 'schedule') => void;
+  servicesContent: React.ReactNode;
+  scheduleContent: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex items-center gap-4 sm:gap-6 border-b border-border">
+        {STAFF_TABS.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onTabChange(value)}
+            className={cn(
+              'relative -mb-px pb-3 pt-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] transition-colors focus:outline-none',
+              'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-accent after:opacity-0 after:transition-opacity after:content-[""]',
+              activeTab === value
+                ? 'text-foreground after:opacity-100'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {activeTab === 'services' && servicesContent}
+      {activeTab === 'schedule' && scheduleContent}
+    </div>
+  );
+}
+
 // ── Weekly hours editor (per-staff) ─────────────────────────────────
 
 function WeeklyHoursEditor({
@@ -641,17 +691,20 @@ function WeeklyHoursEditor({
         const day = value[dow];
         const isOpen = day.open;
         return (
-          <div key={dow} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
+          <div
+            key={dow}
+            className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 sm:py-4 [&_.group]:min-h-0 [&_.group]:py-1.5"
+          >
             <button
               type="button"
               onClick={() => setDay(dow, { open: !isOpen })}
               aria-pressed={isOpen}
               aria-label={`${label} — ${isOpen ? 'working' : 'off'}`}
-              className="group flex shrink-0 items-center gap-4 focus:outline-none sm:w-[140px]"
+              className="group flex shrink-0 items-center gap-2 sm:gap-3 focus:outline-none w-[80px] sm:w-[140px] min-h-[36px] sm:min-h-[44px]"
             >
               <span
                 className={cn(
-                  'h-[7px] w-[7px] rounded-full transition-all duration-300 ease-out',
+                  'h-[6px] w-[6px] sm:h-[7px] sm:w-[7px] rounded-full transition-all duration-300 ease-out',
                   isOpen
                     ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'
                     : 'border border-muted-foreground/40 group-hover:border-muted-foreground',
@@ -659,7 +712,7 @@ function WeeklyHoursEditor({
               />
               <span
                 className={cn(
-                  'text-left text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
+                  'text-left text-[9px] sm:text-[11px] font-medium uppercase tracking-[0.18em] sm:tracking-[0.22em] transition-colors',
                   isOpen
                     ? 'text-foreground'
                     : 'text-muted-foreground/60 group-hover:text-muted-foreground',
@@ -670,25 +723,25 @@ function WeeklyHoursEditor({
             </button>
 
             {isOpen ? (
-              <div className="flex flex-1 items-center gap-3">
+              <div className="flex flex-1 items-center gap-1.5 sm:gap-3">
                 <EditorialSelect
                   value={day.startTime}
                   onChange={(v) => setDay(dow, { startTime: v })}
                   options={TIME_OPTIONS.map((t) => ({ value: t, label: t }))}
-                  className="w-[96px]"
+                  className="flex-1 sm:flex-none sm:w-[88px]"
                 />
-                <span className="text-[9px] uppercase tracking-[0.28em] text-muted-foreground/60">
+                <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.2em] text-muted-foreground/60">
                   to
                 </span>
                 <EditorialSelect
                   value={day.endTime}
                   onChange={(v) => setDay(dow, { endTime: v })}
                   options={TIME_OPTIONS.map((t) => ({ value: t, label: t }))}
-                  className="w-[96px]"
+                  className="flex-1 sm:flex-none sm:w-[88px]"
                 />
               </div>
             ) : (
-              <span className="flex-1 font-display text-[14px] italic text-muted-foreground/50">
+              <span className="flex-1 font-display text-[12px] sm:text-[14px] italic text-muted-foreground/50">
                 Day off
               </span>
             )}

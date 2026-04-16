@@ -21,6 +21,7 @@ export interface FindOrCreateLeadParams {
 
 export interface FindLeadsBySalonParams {
   status?: LeadStatus;
+  search?: string;
   limit: number;
   offset: number;
 }
@@ -144,11 +145,19 @@ export class LeadService {
     salonId: string,
     params: FindLeadsBySalonParams,
   ): Promise<FindLeadsBySalonResult> {
-    const { status, limit, offset } = params;
+    const { status, search, limit, offset } = params;
 
     const where = {
       salonId,
       ...(status !== undefined ? { status } : {}),
+      ...(search
+        ? {
+            OR: [
+              { externalUserName: { contains: search, mode: 'insensitive' as const } },
+              { externalUserId: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
     };
 
     const [leads, total] = await this.prisma.$transaction([

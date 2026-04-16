@@ -82,8 +82,32 @@ const EditorialSheetContent = React.forwardRef<
       )}
       {...props}
     >
-      {/* Top bar — kicker on the left, close button on the right */}
-      <div className="relative z-10 flex items-center justify-between px-12 pt-10">
+      {/* Mobile: title + close on one row */}
+      <div className="relative z-10 flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:hidden">
+        <div className="min-w-0 flex-1">
+          <DialogPrimitive.Title
+            className="font-display text-[24px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+            style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+          >
+            {title}
+          </DialogPrimitive.Title>
+          <div className="mt-3 h-px w-12 bg-accent" />
+          {subtitle && (
+            <DialogPrimitive.Description className="mt-3 font-display text-[13px] font-light italic leading-snug text-muted-foreground">
+              {subtitle}
+            </DialogPrimitive.Description>
+          )}
+        </div>
+        <DialogPrimitive.Close
+          className="shrink-0 mt-1 text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+          aria-label="Close"
+        >
+          <X className="h-4 w-4" strokeWidth={1.25} />
+        </DialogPrimitive.Close>
+      </div>
+
+      {/* Desktop: kicker bar + separate title block */}
+      <div className="relative z-10 hidden items-center justify-between px-8 pt-8 sm:flex md:px-12 md:pt-10">
         {kicker ? (
           <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
             {kicker}
@@ -98,11 +122,9 @@ const EditorialSheetContent = React.forwardRef<
           <X className="h-4 w-4" strokeWidth={1.25} />
         </DialogPrimitive.Close>
       </div>
-
-      {/* Title block — serif display, champagne hairline below */}
-      <div className="relative z-10 px-12 pb-10 pt-8">
+      <div className="relative z-10 hidden px-8 pb-6 pt-6 sm:block md:px-12 md:pb-8 md:pt-8">
         <DialogPrimitive.Title
-          className="font-display text-[44px] font-light leading-[0.95] tracking-[-0.02em] text-foreground"
+          className="font-display text-[36px] font-light leading-[0.95] tracking-[-0.02em] text-foreground md:text-[44px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
           {title}
@@ -116,7 +138,9 @@ const EditorialSheetContent = React.forwardRef<
       </div>
 
       {/* Body — children are expected to be a <form> that spans the rest */}
-      <div className="relative z-10 flex flex-1 flex-col overflow-hidden">{children}</div>
+      <div className="relative z-10 flex flex-1 flex-col overflow-hidden [&>form]:flex [&>form]:flex-1 [&>form]:flex-col [&>form]:min-h-0 [&>form]:overflow-hidden">
+        {children}
+      </div>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>
 ));
@@ -128,7 +152,10 @@ const EditorialSheetBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('flex-1 space-y-10 overflow-y-auto px-12 pb-10', className)}
+      className={cn(
+        'flex-1 space-y-4 overflow-y-auto px-5 pb-6 sm:space-y-6 sm:px-8 sm:pb-10 md:space-y-8 md:px-12',
+        className,
+      )}
       {...props}
     />
   ),
@@ -142,7 +169,7 @@ const EditorialSheetFooter = React.forwardRef<HTMLDivElement, React.HTMLAttribut
     <div
       ref={ref}
       className={cn(
-        'mt-auto flex items-center gap-8 border-t border-border bg-background/80 px-12 py-6 backdrop-blur-[2px]',
+        'mt-auto flex items-center gap-4 border-t border-border bg-background/80 px-5 py-4 backdrop-blur-[2px] sm:gap-6 sm:px-8 sm:py-6 md:gap-8 md:px-12',
         className,
       )}
       {...props}
@@ -205,7 +232,7 @@ interface EditorialInputProps extends React.InputHTMLAttributes<HTMLInputElement
 
 const EditorialInput = React.forwardRef<HTMLInputElement, EditorialInputProps>(
   ({ className, leftAdornment, rightAdornment, ...props }, ref) => (
-    <div className="group flex items-center border-b border-border transition-colors focus-within:border-accent">
+    <div className="group flex min-h-[44px] items-center border-b border-border transition-colors focus-within:border-accent">
       {leftAdornment && (
         <span className="pointer-events-none pr-2 text-[18px] font-light text-muted-foreground">
           {leftAdornment}
@@ -238,7 +265,7 @@ const EditorialTextarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'w-full resize-none border-b border-border bg-transparent py-3 text-[16px] font-normal text-foreground placeholder:text-muted-foreground/40 transition-colors focus:border-accent focus:outline-none disabled:opacity-60',
+      'min-h-[44px] w-full resize-none border-b border-border bg-transparent py-3 text-[16px] font-normal text-foreground placeholder:text-muted-foreground/40 transition-colors focus:border-accent focus:outline-none disabled:opacity-60',
       className,
     )}
     {...props}
@@ -795,7 +822,7 @@ function EditorialSelect({
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         className={cn(
-          'group flex w-full items-center justify-between gap-3 border-b border-border bg-transparent py-3 text-left text-[16px] font-normal text-foreground transition-colors focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 data-[state=open]:border-accent data-[placeholder]:text-muted-foreground/40',
+          'group flex min-h-[44px] w-full items-center justify-between gap-3 border-b border-border bg-transparent py-3 text-left text-[16px] font-normal text-foreground transition-colors focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 data-[state=open]:border-accent data-[placeholder]:text-muted-foreground/40',
           className,
         )}
       >

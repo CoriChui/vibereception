@@ -129,7 +129,7 @@ export function AiToneForm({
   const previewResponse = generatePreviewResponse(tone, salonName ?? '');
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-6 sm:space-y-8 md:space-y-12">
       {/* ── Preset chips ───────────────────────────────────────────────── */}
       {/*
        * Editorial tone presets — italic Fraunces names separated by small
@@ -139,18 +139,21 @@ export function AiToneForm({
        * doubling up on the same typographic treatment.
        */}
       <EditorialField label="Quick presets">
-        <div className="flex flex-nowrap items-center overflow-x-auto pt-3">
+        <div className="grid grid-cols-2 gap-3 pt-3 sm:flex sm:flex-nowrap sm:items-center sm:gap-0 sm:overflow-x-auto">
           {TONE_PRESETS.map((preset, index) => (
             <div key={preset.label} className="flex shrink-0 items-center">
               {index > 0 && (
-                <span aria-hidden="true" className="mx-4 text-[16px] leading-none text-accent/50">
+                <span
+                  aria-hidden="true"
+                  className="mx-4 hidden text-[16px] leading-none text-accent/50 sm:inline"
+                >
                   ·
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => applyPreset(preset)}
-                className="group relative whitespace-nowrap font-display text-[16px] font-light italic leading-none text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+                className="group relative font-display text-[14px] font-light italic leading-snug text-muted-foreground transition-colors hover:text-foreground focus:outline-none sm:whitespace-nowrap sm:text-[16px] sm:leading-none"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
               >
                 {preset.label}
@@ -204,28 +207,25 @@ export function AiToneForm({
 
       {/* ── Live preview ───────────────────────────────────────────────── */}
       <EditorialField label="How it sounds">
-        <div className="border border-border bg-background/40 p-10">
-          <div className="space-y-8">
-            {/* Customer line */}
-            <div className="space-y-2">
+        <div className="border border-border bg-background/40 p-4 sm:p-6 md:p-10">
+          <div className="space-y-4 sm:space-y-6 md:space-y-8">
+            <div className="space-y-1.5">
               <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
                 Client
               </span>
-              <p className="text-[15px] font-light leading-relaxed text-foreground/90">
+              <p className="text-[14px] sm:text-[15px] font-light leading-relaxed text-foreground/90">
                 Hi! I&apos;d like to book a haircut. What times do you have available?
               </p>
             </div>
 
-            {/* Champagne hairline divider */}
             <div className="h-px w-8 bg-accent/60" />
 
-            {/* VibeReception line */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
                 VibeReception
               </span>
               <p
-                className="font-display text-[16px] font-light leading-relaxed text-foreground"
+                className="font-display text-[14px] sm:text-[16px] font-light leading-relaxed text-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
               >
                 {previewResponse}
@@ -234,7 +234,7 @@ export function AiToneForm({
           </div>
 
           <p
-            className="mt-10 text-right font-display text-[11px] font-light italic text-muted-foreground/70"
+            className="mt-4 sm:mt-6 md:mt-10 text-right font-display text-[11px] font-light italic text-muted-foreground/70"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
             This is how VibeReception will respond on your behalf
@@ -246,13 +246,20 @@ export function AiToneForm({
       {submitError && <EditorialFormError>{submitError}</EditorialFormError>}
 
       {/* ── Footer ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between border-t border-border pt-8">
-        {onBack ? <EditorialCancelButton onClick={onBack}>← Back</EditorialCancelButton> : <span />}
+      <div className="fixed bottom-0 left-0 right-0 z-20 flex flex-col gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between lg:static lg:mt-6 lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+        {onBack ? (
+          <EditorialCancelButton onClick={onBack} className="w-full lg:w-auto">
+            ← Back
+          </EditorialCancelButton>
+        ) : (
+          <span className="hidden lg:block" />
+        )}
         <EditorialSubmitButton
           type="button"
           loading={isPending}
           disabled={isOverLimit}
           onClick={() => void handleSubmit()}
+          className="w-full lg:w-auto"
         >
           {submitLabel}
         </EditorialSubmitButton>

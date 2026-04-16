@@ -112,8 +112,7 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
       <RowTag
         {...(rowProps as { to: string })}
         className={cn(
-          'group relative flex items-start gap-4 border-b border-border px-2 py-5 transition-colors',
-          lead.conversationId && 'hover:bg-accent/[0.03]',
+          'group relative flex items-start gap-4 border-b border-border px-3 sm:px-2 py-4 sm:py-5 transition-colors hover:bg-accent/[0.03]',
         )}
       >
         {/* Left-edge accent bar reveals on hover (matches staff magazine-entry) */}
@@ -123,7 +122,7 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
         />
 
         {/* Monogram — hairline ring circle */}
-        <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-border/70 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+        <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-border/70 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
           {userName.slice(0, 2)}
         </div>
 
@@ -132,7 +131,7 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
           <span className="block truncate text-[15px] font-medium text-foreground">{userName}</span>
 
           {/* Marker row */}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-2">
             <span className="inline-flex items-center gap-2.5 text-[9px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
               <span
                 aria-hidden="true"
@@ -153,14 +152,18 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
             stopPropagation so interacting with the select never navigates the row. */}
         <div
           className="flex shrink-0 flex-col items-end gap-1.5"
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
           onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
         >
           <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
             Last: {formatRelativeShort(lead.lastContactAt)}
           </span>
           <Select value={lead.status} onValueChange={handleStatusChange} disabled={isPending}>
-            <SelectTrigger className="h-7 w-[130px] rounded-none border-0 border-b border-border bg-transparent px-0 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground transition-colors focus:border-accent focus:outline-none focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-muted-foreground/40">
+            <SelectTrigger className="h-9 sm:h-7 w-[110px] sm:w-[130px] rounded-none border-0 border-b border-border bg-transparent px-0 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground transition-colors focus:border-accent focus:outline-none focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-muted-foreground/40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

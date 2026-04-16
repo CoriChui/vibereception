@@ -1,5 +1,18 @@
-import { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
+
+const MobileTitleContext = createContext<{
+  setTitle: (title: string | null) => void;
+}>({ setTitle: () => {} });
+
+export function useMobileTitle(title: string | null) {
+  const { setTitle } = useContext(MobileTitleContext);
+  useEffect(() => {
+    setTitle(title);
+    return () => setTitle(null);
+  }, [title, setTitle]);
+}
 import { useQuery } from '@tanstack/react-query';
 import { Menu, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -38,7 +51,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(
-              'group flex items-baseline justify-between border-b border-border py-5 transition-colors',
+              'group flex items-baseline justify-between border-b border-border py-5 min-h-[44px] transition-colors',
               isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )
           }
@@ -80,16 +93,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col px-8 py-10">
-      {/* Brand mark */}
-      <div className="mb-12">
+    <div className="flex h-full flex-col px-6 py-6 sm:px-8 sm:py-10">
+      <div className="shrink-0 mb-8 sm:mb-12">
         <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
           VibeReception
         </p>
       </div>
 
-      {/* Salon name as editorial header */}
-      <div className="mb-12">
+      <div className="shrink-0 mb-8 sm:mb-12">
         <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
           Salon
         </p>
@@ -98,16 +109,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </h2>
       </div>
 
-      {/* Navigation */}
-      <NavItems onNavigate={onNavigate} />
+      <div className="flex-1 overflow-y-auto min-h-0">
+        <NavItems onNavigate={onNavigate} />
+      </div>
 
-      <div className="flex-1" />
-
-      {/* Logout */}
       <button
         type="button"
         onClick={handleLogout}
-        className="group flex items-center gap-3 pt-8 text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-foreground"
+        className="group shrink-0 flex items-center gap-3 pt-6 sm:pt-8 text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-foreground"
       >
         <LogOut className="h-3 w-3" strokeWidth={1.5} />
         Sign out
@@ -116,8 +125,23 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+function usePageInfo(): { title: string; backTo: string | null } {
+  const { pathname } = useLocation();
+  const match = NAV_ITEMS.find((item) =>
+    item.end ? pathname === item.to : pathname.startsWith(item.to),
+  );
+  const title = match?.label ?? 'VibeReception';
+  const isSubPage = match && !match.end && pathname !== match.to;
+  return { title, backTo: isSubPage ? match.to : null };
+}
+
 export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [customTitle, setCustomTitle] = useState<string | null>(null);
+  const setTitle = useCallback((t: string | null) => setCustomTitle(t), []);
+  const { title: pageTitle, backTo } = usePageInfo();
+  const displayTitle = customTitle ?? pageTitle;
+  const navigate = useNavigate();
 
   return (
     <div className="grain relative flex h-screen bg-background">
@@ -129,17 +153,32 @@ export default function DashboardLayout() {
       {/* Main column */}
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Mobile header */}
-        <header className="flex h-14 items-center justify-between border-b border-border px-6 lg:hidden">
-          <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            VibeReception
-          </span>
+        <header className="flex h-14 items-center justify-between border-b border-border px-4 sm:px-6 lg:hidden">
+          <div className="flex items-center gap-2">
+            {backTo && (
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="flex h-9 w-9 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="Back"
+              >
+                <ChevronLeft className="h-5 w-5" strokeWidth={1.5} />
+              </button>
+            )}
+            <span
+              className="min-w-0 truncate font-display text-[18px] font-light italic tracking-tight text-foreground"
+              style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
+            >
+              {displayTitle}
+            </span>
+          </div>
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Open menu">
                 <Menu className="h-5 w-5" strokeWidth={1.5} />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-[280px] p-0">
+            <SheetContent side="left" className="w-[260px] sm:w-[280px] p-0">
               <SheetHeader className="sr-only">
                 <SheetTitle>Navigation</SheetTitle>
               </SheetHeader>
@@ -150,7 +189,9 @@ export default function DashboardLayout() {
 
         {/* Page content — pages own their own padding via `p-10 space-y-10` */}
         <main className="flex-1 overflow-y-auto">
-          <Outlet />
+          <MobileTitleContext.Provider value={{ setTitle }}>
+            <Outlet />
+          </MobileTitleContext.Provider>
         </main>
       </div>
     </div>

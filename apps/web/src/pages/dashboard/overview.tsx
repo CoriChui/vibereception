@@ -45,7 +45,7 @@ export default function OverviewPage() {
     !salonId || loadingActive || loadingHandoff || loadingNewLeads || loadingAllLeads;
 
   return (
-    <div className="p-10 space-y-10 max-w-4xl">
+    <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8 md:space-y-10 max-w-4xl">
       <PageHeader
         title="Overview"
         description="A quiet pulse of everything VibeReception is handling for you right now."

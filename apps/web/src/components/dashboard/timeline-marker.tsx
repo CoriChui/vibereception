@@ -25,9 +25,9 @@ export function TimelineMarker({ segments, className }: TimelineMarkerProps) {
   if (parts.length === 0) return null;
 
   return (
-    <div className={cn('flex items-center gap-4 py-3', className)}>
-      <span aria-hidden className="h-px flex-1 bg-border/60" />
-      <span className="inline-flex items-center gap-3 whitespace-nowrap px-1 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+    <div className={cn('flex items-center gap-2 sm:gap-4 py-3', className)}>
+      <span aria-hidden className="hidden sm:block h-px flex-1 bg-border/60" />
+      <span className="inline-flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap px-1 text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.2em] sm:tracking-[0.25em] text-muted-foreground">
         <span
           aria-hidden
           className="block h-[6px] w-[6px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
@@ -41,7 +41,7 @@ export function TimelineMarker({ segments, className }: TimelineMarkerProps) {
           ))}
         </span>
       </span>
-      <span aria-hidden className="h-px flex-1 bg-border/60" />
+      <span aria-hidden className="hidden sm:block h-px flex-1 bg-border/60" />
     </div>
   );
 }
