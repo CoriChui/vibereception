@@ -39,7 +39,7 @@ function authCookieOptions(isProduction: boolean) {
     sameSite: 'lax' as const,
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     path: '/',
-    ...(isProduction && { domain: '.receptionist.ai' }),
+    ...(isProduction && { domain: '.vibereception.com' }),
   };
 }
 

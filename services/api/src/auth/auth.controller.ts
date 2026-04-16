@@ -44,7 +44,7 @@ function cookieOptions(isProduction: boolean) {
     sameSite: 'lax' as const,
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     path: '/',
-    ...(isProduction && { domain: '.receptionist.ai' }),
+    ...(isProduction && { domain: '.vibereception.com' }),
   };
 }
 
@@ -224,7 +224,7 @@ export class AuthController {
       httpOnly: true,
       sameSite: 'lax',
       secure: isProduction,
-      ...(isProduction && { domain: '.receptionist.ai' }),
+      ...(isProduction && { domain: '.vibereception.com' }),
     });
     return ApiResponseDto.ok(null);
   }
