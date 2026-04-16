@@ -74,6 +74,7 @@ test-api:
     - corepack enable
     - '[ -f /cache/node_modules.tar ] && tar xf /cache/node_modules.tar || true'
     - export PATH="$PWD/node_modules/.bin:$PATH"
+    - pnpm --filter @receptionist/api exec prisma generate
   services:
     - postgres:16
   variables:
