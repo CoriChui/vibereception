@@ -1080,8 +1080,9 @@ export class ConversationService {
 
     // 12. Call AnthropicService.generateResponseStream
     let assistantContent: string;
+    let intermediateTexts: string[] = [];
     try {
-      assistantContent = await this.anthropic.generateResponseStream(systemPrompt, llmMessages, {
+      const result = await this.anthropic.generateResponseStream(systemPrompt, llmMessages, {
         tools,
         onToolCall,
         onTextDelta,
@@ -1091,6 +1092,8 @@ export class ConversationService {
           source: isSandbox ? 'playground' : channel,
         },
       });
+      assistantContent = result.finalText;
+      intermediateTexts = result.intermediateTexts;
     } catch (err) {
       this.logger.error('AI streaming generation failed', err);
       throw new InternalServerErrorException({
@@ -1103,7 +1106,19 @@ export class ConversationService {
       });
     }
 
-    // 13. Save the assistant message — use the holding message on handoff
+    // 13. Save intermediate + final assistant messages.
+    // Intermediate texts are the phrases Claude emitted before tool calls
+    // (e.g. "Let me check that for you"). Persisting them as separate
+    // messages gives the conversation a natural multi-bubble feel.
+    for (const text of intermediateTexts) {
+      await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          content: text,
+          role: MessageRole.ASSISTANT,
+        },
+      });
+    }
     const savedContent = handoffTriggered
       ? (handoffMessage ?? HANDOFF_HOLDING_MESSAGE)
       : assistantContent;

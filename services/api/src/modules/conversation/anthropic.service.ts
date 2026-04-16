@@ -678,12 +678,13 @@ export class AnthropicService {
         source?: string;
       };
     },
-  ): Promise<string> {
+  ): Promise<{ finalText: string; intermediateTexts: string[] }> {
     if (!this.client) {
       throw new Error('Anthropic client not configured');
     }
 
     this.logger.debug(`Generating streaming response with ${messages.length} messages in history`);
+    const intermediateTexts: string[] = [];
 
     const systemBlocks: Anthropic.TextBlockParam[] = [
       {
@@ -772,6 +773,13 @@ export class AnthropicService {
             throw new Error('stop_reason is tool_use but no tool_use block found');
           }
 
+          const intermediateTextBlock = response.content.find(
+            (block): block is Anthropic.TextBlock => block.type === 'text',
+          );
+          if (intermediateTextBlock?.text?.trim()) {
+            intermediateTexts.push(intermediateTextBlock.text);
+          }
+
           this.logger.debug(`Tool call: ${toolUseBlock.name}`);
 
           const toolCallStartedAt = Date.now();
@@ -823,7 +831,7 @@ export class AnthropicService {
           text,
         });
         finalText = text;
-        return text;
+        return { finalText: text, intermediateTexts };
       }
 
       throw new Error(`Tool-use loop exceeded max iterations (${MAX_TOOL_ITERATIONS})`);

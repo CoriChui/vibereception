@@ -43,15 +43,21 @@ export default function PlaygroundPage() {
   const [handedOff, setHandedOff] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [pendingBubbles, setPendingBubbles] = useState<string[]>([]);
+  const streamingRef = useRef('');
   const threadEndRef = useRef<HTMLDivElement>(null);
 
   const { data: historyData, isLoading: isLoadingHistory } = useQuery({
     queryKey: ['playground', 'history'],
     queryFn: () => playgroundApi.history(),
     staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 
+  const isSendingRef = useRef(false);
+  isSendingRef.current = isSending;
   useEffect(() => {
+    if (isSendingRef.current) return;
     if (historyData?.messages?.length) {
       setMessages(historyData.messages);
     }
@@ -116,21 +122,36 @@ export default function PlaygroundPage() {
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
+    streamingRef.current = '';
     setStreamingText('');
+    setPendingBubbles([]);
 
     try {
       for await (const event of playgroundApi.sendStream(trimmed)) {
         if (event.type === 'text_delta' && event.text) {
-          setStreamingText((prev) => (prev ?? '') + event.text);
+          streamingRef.current += event.text;
+          setStreamingText(streamingRef.current);
+        } else if (event.type === 'tool_call') {
+          const snap = streamingRef.current;
+          if (snap?.trim()) {
+            setPendingBubbles((b) => {
+              return [...b, snap];
+            });
+          }
+          streamingRef.current = '';
+          setStreamingText('');
         } else if (event.type === 'done') {
+          setPendingBubbles([]);
           setMessages(event.messages ?? []);
           setHandedOff(event.handedOff ?? false);
           setStreamingText(null);
         } else if (event.type === 'error') {
+          setPendingBubbles([]);
           setStreamingText(null);
         }
       }
     } catch {
+      setPendingBubbles([]);
       setStreamingText(null);
     } finally {
       setIsSending(false);
@@ -149,27 +170,37 @@ export default function PlaygroundPage() {
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
+    streamingRef.current = '';
     setStreamingText('');
+    setPendingBubbles([]);
 
     (async () => {
       try {
         for await (const event of playgroundApi.sendStream(prompt)) {
           if (event.type === 'text_delta' && event.text) {
-            setStreamingText((prev) => (prev ?? '') + event.text);
+            streamingRef.current += event.text;
+            setStreamingText(streamingRef.current);
           } else if (event.type === 'tool_call') {
-            // Tool call means any streamed text so far is intermediate
-            // (e.g. Claude talks before deciding to hand off). Clear it
-            // so the user sees "thinking…" again until the next iteration.
+            const snap = streamingRef.current;
+            if (snap?.trim()) {
+              setPendingBubbles((b) => {
+                return [...b, snap];
+              });
+            }
+            streamingRef.current = '';
             setStreamingText('');
           } else if (event.type === 'done') {
+            setPendingBubbles([]);
             setMessages(event.messages ?? []);
             setHandedOff(event.handedOff ?? false);
             setStreamingText(null);
           } else if (event.type === 'error') {
+            setPendingBubbles([]);
             setStreamingText(null);
           }
         }
       } catch {
+        setPendingBubbles([]);
         setStreamingText(null);
       } finally {
         setIsSending(false);
@@ -278,6 +309,16 @@ export default function PlaygroundPage() {
                 </div>
               </div>
             )}
+            {pendingBubbles.map((text, i) => (
+              <div key={`pb-${i}`} className="flex items-start gap-4">
+                <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.25em] text-accent">
+                  AI
+                </span>
+                <div className="max-w-[80%] whitespace-pre-wrap break-words border px-5 py-4 text-[14px] leading-relaxed border-accent/20 bg-accent/[0.04] text-foreground">
+                  {renderMessageContent(text)}
+                </div>
+              </div>
+            ))}
             {streamingText !== null && (
               <div className="flex items-start gap-4 animate-in fade-in duration-300">
                 <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.25em] text-accent">
