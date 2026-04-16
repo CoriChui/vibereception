@@ -66,18 +66,6 @@ env-validation:
 test-api:
   stage: validate
   needs: [install]
-  variables:
-    DATABASE_URL: postgresql://receptionist:testpassword@localhost:5433/receptionist_test
-    JWT_SECRET: test-jwt-secret
-    JWT_EXPIRY: 7d
-    GOOGLE_CLIENT_ID: test-google-client-id
-    GOOGLE_CLIENT_SECRET: test-google-client-secret
-    STRIPE_SECRET_KEY: sk_test_placeholder
-    STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
-    STRIPE_PRO_PRICE_ID: price_test_pro
-    STRIPE_ENTERPRISE_PRICE_ID: price_test_enterprise
-    ENCRYPTION_KEY: test-encryption-key-32chars-long!
-    NODE_ENV: test
   before_script:
     - corepack enable
     - '[ -f /cache/node_modules.tar ] && tar xf /cache/node_modules.tar || true'
@@ -91,10 +79,21 @@ test-api:
         -p 5433:5432 \
         postgres:16-alpine
       until docker exec ci-test-postgres pg_isready -U receptionist; do sleep 1; done
+    - export DATABASE_URL=postgresql://receptionist:testpassword@localhost:5433/receptionist_test
+    - export JWT_SECRET=test-jwt-secret
+    - export JWT_EXPIRY=7d
+    - export GOOGLE_CLIENT_ID=test-google-client-id
+    - export GOOGLE_CLIENT_SECRET=test-google-client-secret
+    - export STRIPE_SECRET_KEY=sk_test_placeholder
+    - export STRIPE_WEBHOOK_SECRET=whsec_test_placeholder
+    - export STRIPE_PRO_PRICE_ID=price_test_pro
+    - export STRIPE_ENTERPRISE_PRICE_ID=price_test_enterprise
+    - export ENCRYPTION_KEY=test-encryption-key-32chars-long!
+    - export NODE_ENV=test
   script:
     - turbo run build --filter=@receptionist/api
     - pnpm --filter @receptionist/api exec prisma migrate deploy
-    - turbo run test --filter=@receptionist/api
+    - pnpm --filter @receptionist/api test
   after_script:
     - docker rm -f ci-test-postgres 2>/dev/null || true
 
