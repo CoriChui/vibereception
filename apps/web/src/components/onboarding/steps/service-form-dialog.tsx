@@ -7,14 +7,11 @@ import {
   EditorialSheet,
   EditorialSheetContent,
   EditorialSheetBody,
-  EditorialSheetFooter,
-  EditorialSheetSpacer,
   EditorialField,
   EditorialInput,
   EditorialTextarea,
   EditorialDurationPicker,
   EditorialSubmitButton,
-  EditorialCancelButton,
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
 import { bookingApi, salonApi } from '@/lib/api-client';
@@ -246,24 +243,22 @@ export function ServiceFormDialog({
             </EditorialField>
           </EditorialSheetBody>
 
-          <EditorialSheetFooter>
-            {mutationError ? (
-              <EditorialFormError>
-                {mutationError instanceof Error ? mutationError.message : 'Something went wrong'}
-              </EditorialFormError>
-            ) : (
-              <EditorialSheetSpacer />
+          <div className="mt-auto border-t border-border bg-background px-5 py-3 sm:px-8 md:px-12">
+            {mutationError && (
+              <div className="mb-3">
+                <EditorialFormError>
+                  {mutationError instanceof Error ? mutationError.message : 'Something went wrong'}
+                </EditorialFormError>
+              </div>
             )}
-            <EditorialCancelButton onClick={() => onOpenChange(false)} disabled={isPending}>
-              Cancel
-            </EditorialCancelButton>
             <EditorialSubmitButton
               loading={isPending}
               loadingText={isEditing ? 'Saving' : 'Adding'}
+              className="w-full"
             >
               {isEditing ? 'Save changes' : 'Add service'}
             </EditorialSubmitButton>
-          </EditorialSheetFooter>
+          </div>
         </form>
       </EditorialSheetContent>
     </EditorialSheet>

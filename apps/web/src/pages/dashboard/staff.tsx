@@ -7,12 +7,10 @@ import {
   EditorialSheet,
   EditorialSheetContent,
   EditorialSheetBody,
-  EditorialSheetFooter,
   EditorialField,
   EditorialInput,
   EditorialSelect,
   EditorialSubmitButton,
-  EditorialCancelButton,
   EditorialFormError,
   EditorialToggle,
   EditorialRadioList,
@@ -446,11 +444,6 @@ function StaffFormSheet({
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: () => staffApi.softDelete(staff!.id),
-    onSuccess: onSaved,
-  });
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -596,32 +589,16 @@ function StaffFormSheet({
             {error && <EditorialFormError>{error}</EditorialFormError>}
           </EditorialSheetBody>
 
-          <EditorialSheetFooter>
-            {staff && staff.isActive && (
-              <EditorialCancelButton
-                type="button"
-                onClick={() => {
-                  if (confirm(`Deactivate ${staff.name}?`)) {
-                    deleteMutation.mutate();
-                  }
-                }}
-                disabled={deleteMutation.isPending}
-              >
-                {deleteMutation.isPending ? 'Deactivating…' : 'Deactivate'}
-              </EditorialCancelButton>
-            )}
-            <div className="flex-1" />
-            <EditorialCancelButton type="button" onClick={onClose}>
-              Cancel
-            </EditorialCancelButton>
+          <div className="mt-auto border-t border-border bg-background px-5 py-3 sm:px-8 md:px-12">
             <EditorialSubmitButton
               type="submit"
               loading={saveMutation.isPending}
               loadingText="Saving"
+              className="w-full"
             >
               Save
             </EditorialSubmitButton>
-          </EditorialSheetFooter>
+          </div>
         </form>
       </EditorialSheetContent>
     </EditorialSheet>

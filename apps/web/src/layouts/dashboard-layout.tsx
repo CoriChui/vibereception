@@ -166,7 +166,7 @@ export default function DashboardLayout() {
               </button>
             )}
             <span
-              className="min-w-0 truncate font-display text-[18px] font-light italic tracking-tight text-foreground"
+              className="min-w-0 truncate pr-1 font-display text-[18px] font-light italic tracking-tight text-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
             >
               {displayTitle}
