@@ -12,12 +12,14 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
 import { ConversationChannel } from '@prisma/client';
 import type { Request, Response } from 'express';
+import { createHmac, randomUUID } from 'crypto';
 import { ErrorCodes } from '@receptionist/shared';
 import { AuthService } from '../../auth/auth.service.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
@@ -238,5 +240,118 @@ export class InstagramController {
         })();
       }
     }
+  }
+
+  /**
+   * Meta Data Deletion Callback.
+   *
+   * When a user removes our app from their Instagram settings, Meta sends a
+   * POST request with a `signed_request` parameter. We verify the signature,
+   * extract the user_id, find the associated salon, delete all related data
+   * in a transaction, and return a confirmation URL + code per Meta's spec.
+   *
+   * This endpoint is PUBLIC — Meta calls it server-to-server, no JWT.
+   */
+  @Post('deauthorize')
+  @ApiOperation({ summary: 'Meta data deletion callback (public)' })
+  async handleDeauthorize(@Body() body: { signed_request?: string }) {
+    const signedRequest = body.signed_request;
+    if (!signedRequest) {
+      throw new UnauthorizedException({
+        errors: [{ code: 'MISSING_SIGNED_REQUEST', message: 'signed_request is required' }],
+      });
+    }
+
+    // Parse the signed_request: two base64url-encoded parts separated by "."
+    const [encodedSig, encodedPayload] = signedRequest.split('.');
+    if (!encodedSig || !encodedPayload) {
+      throw new UnauthorizedException({
+        errors: [{ code: 'INVALID_SIGNED_REQUEST', message: 'Malformed signed_request' }],
+      });
+    }
+
+    const appSecret = this.config.get('instagram.appSecret', { infer: true });
+
+    // Verify HMAC-SHA256 signature
+    const expectedSig = createHmac('sha256', appSecret).update(encodedPayload).digest();
+    const actualSig = Buffer.from(encodedSig, 'base64url');
+
+    if (expectedSig.length !== actualSig.length || !expectedSig.equals(actualSig)) {
+      this.logger.warn('Deauthorize callback: signature verification failed');
+      throw new UnauthorizedException({
+        errors: [{ code: 'INVALID_SIGNATURE', message: 'Signature verification failed' }],
+      });
+    }
+
+    // Decode the payload
+    const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf-8')) as {
+      user_id?: string;
+      algorithm?: string;
+    };
+
+    const igUserId = payload.user_id;
+    if (!igUserId) {
+      this.logger.warn('Deauthorize callback: no user_id in payload');
+      throw new UnauthorizedException({
+        errors: [{ code: 'MISSING_USER_ID', message: 'No user_id in signed_request payload' }],
+      });
+    }
+
+    // Find the Instagram connection by the IG account ID
+    const connection = await this.instagramService.findConnectionByIgAccountId(igUserId);
+    if (!connection) {
+      this.logger.warn(
+        `Deauthorize callback: no connection found for IG user ${igUserId}. Data may already be deleted.`,
+      );
+      // Return a valid response even if no connection found — Meta expects 200
+      const confirmationCode = randomUUID();
+      const frontendUrl = this.config.get('frontendUrl', { infer: true });
+      return {
+        url: `${frontendUrl}/data-deletion?confirmation=${confirmationCode}`,
+        confirmation_code: confirmationCode,
+      };
+    }
+
+    const salonId = connection.salonId;
+    const confirmationCode = randomUUID();
+
+    // Delete all associated data in a transaction
+    await this.prisma.$transaction(async (tx) => {
+      // 1. Delete messages (via conversations)
+      const conversations = await tx.conversation.findMany({
+        where: { salonId },
+        select: { id: true },
+      });
+      const conversationIds = conversations.map((c) => c.id);
+
+      if (conversationIds.length > 0) {
+        await tx.message.deleteMany({ where: { conversationId: { in: conversationIds } } });
+      }
+
+      // 2. Delete conversations
+      await tx.conversation.deleteMany({ where: { salonId } });
+
+      // 3. Delete bookings
+      await tx.booking.deleteMany({ where: { salonId } });
+
+      // 4. Delete customers
+      await tx.customer.deleteMany({ where: { salonId } });
+
+      // 5. Delete leads
+      await tx.lead.deleteMany({ where: { salonId } });
+
+      // 6. Delete the Instagram connection
+      await tx.instagramConnection.delete({ where: { salonId } });
+    });
+
+    this.logger.log(
+      `Deauthorize: deleted all data for salon ${salonId} (IG user ${igUserId}). Confirmation: ${confirmationCode}`,
+    );
+
+    const frontendUrl = this.config.get('frontendUrl', { infer: true });
+    return {
+      url: `${frontendUrl}/data-deletion?confirmation=${confirmationCode}`,
+      confirmation_code: confirmationCode,
+    };
   }
 }

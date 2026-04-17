@@ -250,6 +250,9 @@ export default function SignupPage() {
           <Link to="/terms" className="transition-colors hover:text-foreground">
             Terms
           </Link>
+          <Link to="/data-deletion" className="transition-colors hover:text-foreground">
+            Data Deletion
+          </Link>
         </div>
       </footer>
     </main>

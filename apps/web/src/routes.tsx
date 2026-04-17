@@ -8,6 +8,7 @@ import OnboardingPage from '@/pages/onboarding';
 import AuthReturnPage from '@/pages/auth-return';
 import PrivacyPage from '@/pages/privacy';
 import TermsPage from '@/pages/terms';
+import DataDeletionPage from '@/pages/data-deletion';
 import DashboardLayout from '@/layouts/dashboard-layout';
 import { useAuth } from '@/lib/auth-context';
 import { onboardingApi } from '@/lib/api-client';
@@ -116,6 +117,7 @@ export function AppRoutes() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/data-deletion" element={<DataDeletionPage />} />
         <Route
           path="/onboarding"
           element={
