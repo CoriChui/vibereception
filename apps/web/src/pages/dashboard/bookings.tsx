@@ -1452,6 +1452,13 @@ function HistoryList({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // Active staff for the filter dropdown
+  const { data: staffData } = useQuery({
+    queryKey: ['staff', 'active'],
+    queryFn: () => staffApi.list(true),
+  });
+  const activeStaff: StaffMemberRow[] = staffData?.staff ?? [];
+
   // Read filters from URL search params
   const statusFilter = useMemo<BookingStatus[]>(() => {
     const raw = searchParams.get('status');
@@ -1466,6 +1473,7 @@ function HistoryList({
   const sort = (searchParams.get('sort') as 'asc' | 'desc') || 'desc';
   const showSandbox = searchParams.get('sandbox') === '1';
   const providerFilter = searchParams.get('provider') ?? '';
+  const staffFilter = searchParams.get('staff') ?? '';
 
   // Sync deferred search back to URL (ref avoids re-render loop)
   const searchParamsRef = useRef(searchParams);
@@ -1519,8 +1527,9 @@ function HistoryList({
       sort,
       limit: PAGE_SIZE,
       sandbox: showSandbox || undefined,
+      staffMemberId: staffFilter || undefined,
     }),
-    [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, showSandbox],
+    [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, showSandbox, staffFilter],
   );
 
   // First page query — TanStack Query manages loading/error/cache.
@@ -1575,11 +1584,20 @@ function HistoryList({
         to: dateRangeValues.to,
         sort,
         sandbox: showSandbox || undefined,
+        staffMemberId: staffFilter || undefined,
       });
     } finally {
       setIsExporting(false);
     }
-  }, [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, showSandbox]);
+  }, [
+    statusFilter,
+    deferredSearch,
+    providerFilter,
+    dateRangeValues,
+    sort,
+    showSandbox,
+    staffFilter,
+  ]);
 
   // Split sandbox bookings for separate section display
   const { prodBookings, sandboxBookings } = useMemo(() => {
@@ -1672,7 +1690,24 @@ function HistoryList({
           </button>
         </div>
 
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex items-center gap-3 ml-auto flex-wrap">
+          {activeStaff.length > 0 && (
+            <EditorialSelect
+              value={staffFilter}
+              onChange={(v) => setParam('staff', v || null)}
+              aria-label="Filter by staff"
+              placeholder="All staff"
+              options={[
+                { value: '', label: 'All staff' },
+                ...activeStaff.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                  sublabel: s.role ?? undefined,
+                })),
+              ]}
+              className="min-w-[130px] max-w-[180px] text-[12px]"
+            />
+          )}
           <button
             type="button"
             onClick={handleExport}

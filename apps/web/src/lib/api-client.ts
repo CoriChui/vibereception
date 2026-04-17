@@ -587,6 +587,7 @@ export const bookingApi = {
     limit?: number;
     cursor?: string;
     sandbox?: boolean;
+    staffMemberId?: string;
   }): Promise<{ bookings: BookingRecord[]; total: number; nextCursor: string | null }> {
     const query = new URLSearchParams();
     if (params.status?.length) query.set('status', params.status.join(','));
@@ -598,6 +599,7 @@ export const bookingApi = {
     if (params.limit) query.set('limit', String(params.limit));
     if (params.cursor) query.set('cursor', params.cursor);
     if (params.sandbox) query.set('sandbox', 'true');
+    if (params.staffMemberId) query.set('staffMemberId', params.staffMemberId);
     return apiClient<{ bookings: BookingRecord[]; total: number; nextCursor: string | null }>(
       `/booking/history?${query.toString()}`,
     );
@@ -611,6 +613,7 @@ export const bookingApi = {
     to?: string;
     sort?: 'asc' | 'desc';
     sandbox?: boolean;
+    staffMemberId?: string;
   }): Promise<void> {
     const query = new URLSearchParams();
     if (params.status?.length) query.set('status', params.status.join(','));
@@ -620,6 +623,7 @@ export const bookingApi = {
     if (params.to) query.set('to', params.to);
     if (params.sort) query.set('sort', params.sort);
     if (params.sandbox) query.set('sandbox', 'true');
+    if (params.staffMemberId) query.set('staffMemberId', params.staffMemberId);
     const BASE_URL = import.meta.env.VITE_API_URL || '/api';
     const res = await fetch(`${BASE_URL}/booking/history/export?${query.toString()}`, {
       credentials: 'include',
