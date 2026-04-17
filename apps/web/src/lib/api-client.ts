@@ -250,6 +250,10 @@ export const salonApi = {
     return apiClient<void>(`/salon/services/${serviceId}`, { method: 'DELETE' });
   },
 
+  deleteSalon(): Promise<{ deleted: boolean }> {
+    return apiClient<{ deleted: boolean }>('/salon', { method: 'DELETE' });
+  },
+
   /**
    * Batch-import services after the user confirms the "Import from
    * <provider>" dialog. Idempotent on the backend side: re-running the

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -11,6 +11,7 @@ import { ServicesCatalog } from '@/components/salon/services-catalog';
 import { AiToneForm } from '@/components/salon/ai-tone-form';
 import { BookingProviderPanel } from '@/components/dashboard/booking-provider-panel';
 import { SmartImportForm } from '@/components/salon/smart-import-form';
+import { EditorialCancelButton } from '@/components/ui/editorial-sheet';
 import { salonApi, billingApi } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import type { SalonProfileFormValues } from '@/components/salon/salon-profile-form';
@@ -42,12 +43,15 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const toastFired = useRef(false);
   const [smartImportOpen, setSmartImportOpen] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
 
   // Show toast when returning from OAuth callback
   useEffect(() => {
@@ -129,6 +133,16 @@ export default function SettingsPage() {
     mutationFn: () => billingApi.createPortalSession(),
     onSuccess: ({ url }) => {
       window.location.href = url;
+    },
+  });
+
+  // ── Delete all data ──────────────────────────────────────────────────────
+
+  const deleteMutation = useMutation({
+    mutationFn: () => salonApi.deleteSalon(),
+    onSuccess: async () => {
+      await logout();
+      navigate('/login', { replace: true });
     },
   });
 
@@ -492,6 +506,85 @@ export default function SettingsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* ── Danger zone ── */}
+      <div className="border-t border-border pt-8 sm:pt-10 md:pt-12 pb-8 sm:pb-10 md:pb-12 space-y-4">
+        <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+          Danger zone
+        </p>
+        <div className="space-y-2">
+          <p className="text-[15px] font-medium text-foreground">Delete all data</p>
+          <p className="max-w-[520px] text-[13px] leading-relaxed text-muted-foreground">
+            Permanently delete your salon, all conversations, bookings, customers, staff, and
+            connected integrations. This cannot be undone.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setDeleteConfirmInput('');
+            setShowDeleteConfirm(true);
+          }}
+          className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Delete everything
+        </button>
+      </div>
+
+      {showDeleteConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+          onClick={() => setShowDeleteConfirm(false)}
+        >
+          <div
+            className="w-full max-w-md border border-border bg-background p-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-[16px] font-medium text-foreground">Delete everything?</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+              This will permanently delete your salon and all associated data. Type your salon name
+              to confirm.
+            </p>
+            <div className="mt-6 space-y-6">
+              <div className="space-y-2">
+                <label
+                  htmlFor="delete-confirm-input"
+                  className="block text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground"
+                >
+                  Salon name
+                </label>
+                <input
+                  id="delete-confirm-input"
+                  type="text"
+                  autoComplete="off"
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  placeholder={salon?.name ?? ''}
+                  className="w-full border border-border bg-transparent px-3 py-2 text-[14px] text-foreground placeholder:text-muted-foreground/40 focus:border-accent focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-6">
+                <EditorialCancelButton onClick={() => setShowDeleteConfirm(false)}>
+                  Cancel
+                </EditorialCancelButton>
+                <button
+                  type="button"
+                  disabled={
+                    deleteConfirmInput.trim().toLowerCase() !==
+                      (salon?.name ?? '').trim().toLowerCase() || deleteMutation.isPending
+                  }
+                  onClick={() => deleteMutation.mutate()}
+                  className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+                >
+                  {deleteMutation.isPending ? 'Deleting...' : 'Delete everything'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

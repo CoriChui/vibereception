@@ -251,6 +251,13 @@ export class SalonController {
     return ApiResponseDto.ok(salon);
   }
 
+  @Delete()
+  @ApiOperation({ summary: 'Delete all salon data for current user' })
+  async deleteSalon(@CurrentUser() user: User) {
+    await this.salonService.deleteAllData(user.id);
+    return ApiResponseDto.ok({ deleted: true });
+  }
+
   @Post('services')
   @ApiOperation({ summary: 'Create a service for current user salon' })
   async createService(@CurrentUser() user: User, @Body() dto: CreateSalonServiceDto) {

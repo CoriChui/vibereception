@@ -178,6 +178,68 @@ export class SalonService {
     });
   }
 
+  /**
+   * Delete all salon data for the given user in a single transaction.
+   * Leaves the User and Subscription rows intact — the user can still
+   * log in (returns to the "create salon" onboarding state) and billing
+   * is managed via the Stripe portal.
+   */
+  async deleteAllData(userId: string): Promise<void> {
+    const salon = await this.findByUserId(userId);
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+
+    const salonId = salon.id;
+
+    await this.prisma.$transaction(async (tx) => {
+      // 1. Messages (via conversations)
+      const conversations = await tx.conversation.findMany({
+        where: { salonId },
+        select: { id: true },
+      });
+      const conversationIds = conversations.map((c) => c.id);
+      if (conversationIds.length > 0) {
+        await tx.message.deleteMany({ where: { conversationId: { in: conversationIds } } });
+      }
+
+      // 2. Conversations
+      await tx.conversation.deleteMany({ where: { salonId } });
+
+      // 3. Bookings
+      await tx.booking.deleteMany({ where: { salonId } });
+
+      // 4. Customers
+      await tx.customer.deleteMany({ where: { salonId } });
+
+      // 5. Leads
+      await tx.lead.deleteMany({ where: { salonId } });
+
+      // 6. Staff members (cascades to staffServiceAssignments, availability, timeOff)
+      await tx.staffMember.deleteMany({ where: { salonId } });
+
+      // 7. Import jobs
+      await tx.importJob.deleteMany({ where: { salonId } });
+
+      // 8. Custom integration requests
+      await tx.customIntegrationRequest.deleteMany({ where: { salonId } });
+
+      // 9. Instagram connection (optional)
+      await tx.instagramConnection.deleteMany({ where: { salonId } });
+
+      // 10. Booking connection (optional)
+      await tx.bookingConnection.deleteMany({ where: { salonId } });
+
+      // 11. Salon services (cascades to staffServiceAssignments)
+      await tx.salonService.deleteMany({ where: { salonId } });
+
+      // 12. The salon itself
+      await tx.salon.delete({ where: { id: salonId } });
+    });
+  }
+
   async deleteService(userId: string, serviceId: string): Promise<void> {
     const salon = await this.findByUserId(userId);
     if (!salon) {
