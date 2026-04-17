@@ -465,6 +465,7 @@ export class ConversationService {
             where: {
               salonId,
               deletedAt: null,
+              isSandbox,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(startTime.getTime() - 60_000),
@@ -514,6 +515,7 @@ export class ConversationService {
             where: {
               salonId,
               deletedAt: null,
+              isSandbox,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(currentStartTime.getTime() - 60_000),
@@ -561,6 +563,7 @@ export class ConversationService {
             where: {
               salonId,
               deletedAt: null,
+              isSandbox,
               customer: { instagramId: externalUserId },
               status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
               startTime: { gt: new Date() },
@@ -915,6 +918,10 @@ export class ConversationService {
             notes: input.notes as string | undefined,
             staffMemberId: (input.staff_member_id as string | undefined) ?? null,
             isSandbox,
+            // Lead dedup key — drives the NEW/ENGAGED → BOOKED auto-advance
+            // inside BookingService after the adapter confirms the booking.
+            externalUserId,
+            channel,
           });
           return JSON.stringify(result);
         } catch (err) {
@@ -944,6 +951,7 @@ export class ConversationService {
             where: {
               salonId,
               deletedAt: null,
+              isSandbox,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(startTime.getTime() - 60_000),
@@ -993,6 +1001,7 @@ export class ConversationService {
             where: {
               salonId,
               deletedAt: null,
+              isSandbox,
               serviceName: { equals: serviceName, mode: 'insensitive' },
               startTime: {
                 gte: new Date(currentStartTime.getTime() - 60_000),
@@ -1040,6 +1049,7 @@ export class ConversationService {
             where: {
               salonId,
               deletedAt: null,
+              isSandbox,
               customer: { instagramId: externalUserId },
               status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
               startTime: { gt: new Date() },
