@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -12,9 +12,12 @@ import { AiToneForm } from '@/components/salon/ai-tone-form';
 import { BookingProviderPanel } from '@/components/dashboard/booking-provider-panel';
 import { SmartImportForm } from '@/components/salon/smart-import-form';
 import { EditorialCancelButton } from '@/components/ui/editorial-sheet';
-import { salonApi, billingApi } from '@/lib/api-client';
+import { apiClient, salonApi, instagramApi, billingApi } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import type { SalonProfileFormValues } from '@/components/salon/salon-profile-form';
+import type {
+  SalonProfileFormValues,
+  InstagramAutoFill,
+} from '@/components/salon/salon-profile-form';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -90,6 +93,60 @@ export default function SettingsPage() {
     queryKey: ['salon'],
     queryFn: () => salonApi.getSalon(),
   });
+
+  // ── Instagram auto-fill ─────────────────────────────────────────────────
+
+  const [igExtracted, setIgExtracted] = useState(false);
+
+  const { data: igStatus } = useQuery({
+    queryKey: ['instagram', 'status'],
+    queryFn: () =>
+      apiClient<{ connected: boolean; connection: { instagramUsername: string | null } | null }>(
+        '/instagram/status',
+      ),
+    retry: false,
+  });
+
+  const igConnected = igStatus?.connected ?? false;
+  const igUsername = igStatus?.connection?.instagramUsername ?? null;
+
+  const extractMutation = useMutation({
+    mutationFn: () => instagramApi.extractProfile(),
+    onSuccess: (data) => {
+      setIgExtracted(true);
+      // Merge extracted data into the salon via update
+      if (salon?.id) {
+        const patch: Record<string, string | undefined> = {};
+        if (!salon.name && data.name) patch.name = data.name;
+        if (!salon.description && data.description) patch.description = data.description;
+        if (!salon.phone && data.phone) patch.phone = data.phone;
+        if (!salon.address && data.address) patch.address = data.address;
+        if (!salon.tone && data.tone) patch.tone = data.tone;
+        if (Object.keys(patch).length > 0) {
+          void salonApi.updateSalon(salon.id, patch).then(() => {
+            void queryClient.invalidateQueries({ queryKey: ['salon'] });
+          });
+        }
+      }
+      toast({
+        message: `Salon info imported from @${data.instagramBio ? (igUsername ?? 'Instagram') : 'Instagram'}.`,
+      });
+    },
+  });
+
+  const handleExtract = useCallback(() => {
+    extractMutation.mutate();
+  }, [extractMutation]);
+
+  const instagramAutoFill: InstagramAutoFill | undefined = igConnected
+    ? {
+        connected: true,
+        username: igUsername,
+        extracting: extractMutation.isPending,
+        extracted: igExtracted,
+        onExtract: handleExtract,
+      }
+    : undefined;
 
   // ── Profile save ─────────────────────────────────────────────────────────
 
@@ -208,6 +265,7 @@ export default function SettingsPage() {
               isPending={profileMutation.isPending}
               submitLabel="Save changes"
               error={profileMutation.error instanceof Error ? profileMutation.error : null}
+              instagramAutoFill={instagramAutoFill}
             />
           )}
         </TabsContent>

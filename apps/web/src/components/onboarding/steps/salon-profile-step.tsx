@@ -1,10 +1,13 @@
+import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
-import { salonApi, ApiClientError } from '@/lib/api-client';
+import { apiClient, salonApi, instagramApi, ApiClientError } from '@/lib/api-client';
+import type { ExtractedSalonProfile } from '@/lib/api-client';
 import {
   SalonProfileForm,
   type SalonProfileFormValues,
+  type InstagramAutoFill,
 } from '@/components/salon/salon-profile-form';
 
 // ── Component props ──────────────────────────────────────────────────────────
@@ -15,6 +18,8 @@ interface SalonProfileStepProps {
 // ── Component ────────────────────────────────────────────────────────────────
 export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
   const queryClient = useQueryClient();
+  const [extractedProfile, setExtractedProfile] = useState<ExtractedSalonProfile | null>(null);
+  const [igExtracted, setIgExtracted] = useState(false);
 
   // ── Fetch existing salon ────────────────────────────────────────────────
   const {
@@ -30,6 +35,32 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
       return failureCount < 2;
     },
   });
+
+  // ── Instagram connection status ─────────────────────────────────────────
+  const { data: igStatus } = useQuery({
+    queryKey: ['instagram', 'status'],
+    queryFn: () =>
+      apiClient<{ connected: boolean; connection: { instagramUsername: string | null } | null }>(
+        '/instagram/status',
+      ),
+    retry: false,
+  });
+
+  const igConnected = igStatus?.connected ?? false;
+  const igUsername = igStatus?.connection?.instagramUsername ?? null;
+
+  // ── Instagram extraction ──────────────────────────────────────────────
+  const extractMutation = useMutation({
+    mutationFn: () => instagramApi.extractProfile(),
+    onSuccess: (data) => {
+      setExtractedProfile(data);
+      setIgExtracted(true);
+    },
+  });
+
+  const handleExtract = useCallback(() => {
+    extractMutation.mutate();
+  }, [extractMutation]);
 
   // ── Mutations ───────────────────────────────────────────────────────────
   const createMutation = useMutation({
@@ -78,14 +109,45 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
     onNext();
   }
 
-  // Build defaultValues from fetched salon data
-  const defaultValues = existingSalon
+  // Build defaultValues from fetched salon data, overlaid with extracted profile
+  const baseValues = existingSalon
     ? {
         name: existingSalon.name,
         description: existingSalon.description ?? '',
         phone: existingSalon.phone ?? '',
         address: existingSalon.address ?? '',
         timezone: existingSalon.timezone ?? 'America/New_York',
+      }
+    : undefined;
+
+  // Overlay extraction results — only fill fields that are currently empty
+  const defaultValues =
+    baseValues && extractedProfile
+      ? {
+          name: baseValues.name || extractedProfile.name || '',
+          description: baseValues.description || extractedProfile.description || '',
+          phone: baseValues.phone || extractedProfile.phone || '',
+          address: baseValues.address || extractedProfile.address || '',
+          timezone: baseValues.timezone,
+        }
+      : extractedProfile && !baseValues
+        ? {
+            name: extractedProfile.name || '',
+            description: extractedProfile.description || '',
+            phone: extractedProfile.phone || '',
+            address: extractedProfile.address || '',
+            timezone: 'America/New_York',
+          }
+        : baseValues;
+
+  // Instagram auto-fill state
+  const instagramAutoFill: InstagramAutoFill | undefined = igConnected
+    ? {
+        connected: true,
+        username: igUsername,
+        extracting: extractMutation.isPending,
+        extracted: igExtracted,
+        onExtract: handleExtract,
       }
     : undefined;
 
@@ -119,6 +181,7 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
           isPending={isPending}
           submitLabel="Continue"
           error={mutationError instanceof Error ? mutationError : null}
+          instagramAutoFill={instagramAutoFill}
         />
       )}
     </div>

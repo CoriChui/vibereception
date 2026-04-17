@@ -276,6 +276,24 @@ export const salonApi = {
   },
 };
 
+export interface ExtractedSalonProfile {
+  name: string;
+  description: string | null;
+  phone: string | null;
+  address: string | null;
+  tone: string | null;
+  services: Array<{
+    name: string;
+    price: string | null;
+    durationMinutes: number | null;
+    description: string | null;
+  }>;
+  businessHours: Record<string, unknown> | null;
+  instagramBio: string | null;
+  followerCount: number | null;
+  profilePictureUrl: string | null;
+}
+
 export const instagramApi = {
   getInstagramAuthUrl(salonId: string): Promise<{ url: string }> {
     return apiClient<{ url: string }>(`/instagram/auth-url?salonId=${salonId}`);
@@ -287,6 +305,10 @@ export const instagramApi = {
 
   disconnectInstagram(salonId: string): Promise<void> {
     return apiClient<void>(`/instagram/disconnect`, { method: 'POST', body: { salonId } });
+  },
+
+  extractProfile(): Promise<ExtractedSalonProfile> {
+    return apiClient<ExtractedSalonProfile>('/instagram/extract-profile', { method: 'POST' });
   },
 };
 

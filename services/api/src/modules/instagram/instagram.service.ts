@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { InstagramConnection } from '@prisma/client';
+import Anthropic from '@anthropic-ai/sdk';
 import { ErrorCodes } from '@receptionist/shared';
 import type { AppConfig } from '../../config/configuration.js';
 import { decrypt, encrypt } from '../../common/crypto.js';
@@ -24,6 +25,46 @@ interface LongLivedTokenResponse {
 interface InstagramUserProfileResponse {
   id: string;
   username?: string;
+}
+
+interface InstagramFullProfileResponse {
+  id: string;
+  username?: string;
+  name?: string;
+  biography?: string;
+  profile_picture_url?: string;
+  website?: string;
+  followers_count?: number;
+  media_count?: number;
+}
+
+interface InstagramMediaItem {
+  id: string;
+  caption?: string;
+  timestamp?: string;
+  media_type?: string;
+}
+
+interface InstagramMediaResponse {
+  data?: InstagramMediaItem[];
+}
+
+export interface ExtractedSalonProfile {
+  name: string;
+  description: string | null;
+  phone: string | null;
+  address: string | null;
+  tone: string | null;
+  services: Array<{
+    name: string;
+    price: string | null;
+    durationMinutes: number | null;
+    description: string | null;
+  }>;
+  businessHours: Record<string, unknown> | null;
+  instagramBio: string | null;
+  followerCount: number | null;
+  profilePictureUrl: string | null;
 }
 
 @Injectable()
@@ -247,6 +288,194 @@ export class InstagramService {
       where: { instagramAccountId: igAccountId },
       include: { salon: true },
     });
+  }
+
+  async extractSalonProfile(salonId: string): Promise<ExtractedSalonProfile> {
+    const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
+    if (!connection) {
+      throw new NotFoundException({
+        errors: [
+          {
+            code: ErrorCodes.INSTAGRAM.CONNECTION_NOT_FOUND,
+            message: 'Instagram not connected',
+          },
+        ],
+      });
+    }
+
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    let accessToken: string;
+    try {
+      accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
+    } catch (err) {
+      this.logger.error('Failed to decrypt Instagram access token for profile extraction', err);
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.INSTAGRAM.PROFILE_EXTRACTION_FAILED,
+            message: 'Could not decrypt Instagram access token',
+          },
+        ],
+      });
+    }
+
+    // Fetch Instagram profile
+    let profile: InstagramFullProfileResponse | null = null;
+    try {
+      const profileRes = await fetch(
+        `https://graph.instagram.com/v22.0/me?fields=id,username,name,biography,profile_picture_url,website,followers_count,media_count&access_token=${encodeURIComponent(accessToken)}`,
+      );
+      if (profileRes.ok) {
+        profile = (await profileRes.json()) as InstagramFullProfileResponse;
+      } else {
+        const errBody = await profileRes.text();
+        this.logger.error(`Instagram profile fetch failed (HTTP ${profileRes.status}): ${errBody}`);
+      }
+    } catch (err) {
+      this.logger.error('Instagram profile fetch error', err);
+    }
+
+    // Fetch recent posts
+    let postCaptions: string[] = [];
+    try {
+      const mediaRes = await fetch(
+        `https://graph.instagram.com/v22.0/me/media?fields=id,caption,timestamp,media_type&limit=12&access_token=${encodeURIComponent(accessToken)}`,
+      );
+      if (mediaRes.ok) {
+        const mediaData = (await mediaRes.json()) as InstagramMediaResponse;
+        postCaptions = (mediaData.data ?? [])
+          .filter((item) => item.caption)
+          .map((item) => item.caption!);
+      } else {
+        const errBody = await mediaRes.text();
+        this.logger.warn(`Instagram media fetch failed (HTTP ${mediaRes.status}): ${errBody}`);
+      }
+    } catch (err) {
+      this.logger.warn('Instagram media fetch error (non-fatal)', err);
+    }
+
+    // Build empty result if profile fetch failed entirely
+    if (!profile) {
+      return {
+        name: connection.instagramUsername ?? '',
+        description: null,
+        phone: null,
+        address: null,
+        tone: null,
+        services: [],
+        businessHours: null,
+        instagramBio: null,
+        followerCount: null,
+        profilePictureUrl: null,
+      };
+    }
+
+    // Call Claude to extract structured data
+    const anthropicApiKey = this.config.get('anthropic.apiKey', { infer: true });
+    if (!anthropicApiKey) {
+      this.logger.warn('Anthropic API key not configured — returning raw profile data only');
+      return {
+        name: profile.name ?? profile.username ?? '',
+        description: profile.biography ?? null,
+        phone: null,
+        address: null,
+        tone: null,
+        services: [],
+        businessHours: null,
+        instagramBio: profile.biography ?? null,
+        followerCount: profile.followers_count ?? null,
+        profilePictureUrl: profile.profile_picture_url ?? null,
+      };
+    }
+
+    const systemPrompt = `You are a salon data extractor. Given an Instagram business profile bio and recent post captions from a beauty salon, extract the following structured JSON:
+
+{
+  "name": "salon name (from bio or username, cleaned up)",
+  "description": "one-sentence description of the salon based on the bio",
+  "phone": "phone number if found in bio, null otherwise",
+  "address": "physical address if found in bio, null otherwise",
+  "tone": "suggested AI tone based on the bio writing style (e.g. 'Professional yet warm and welcoming')",
+  "services": [
+    { "name": "service name", "price": "price as string like '45.00' or null", "durationMinutes": estimated_duration_or_null, "description": "short description or null" }
+  ],
+  "businessHours": null or { "monday": {"open": true, "start": "09:00", "end": "17:00"}, ... } if hours are mentioned
+}
+
+Only extract what is clearly stated or strongly implied. Do not invent data. For services, look at both the bio and post captions for mentions of services, prices, and durations. Return valid JSON only, no markdown.`;
+
+    const userContent = [
+      `Instagram username: @${profile.username ?? 'unknown'}`,
+      `Display name: ${profile.name ?? 'N/A'}`,
+      `Bio: ${profile.biography ?? '(empty)'}`,
+      `Website: ${profile.website ?? 'N/A'}`,
+      `Followers: ${profile.followers_count ?? 'N/A'}`,
+      '',
+      'Recent post captions:',
+      ...postCaptions.map((caption, i) => `${i + 1}. ${caption}`),
+    ].join('\n');
+
+    try {
+      const client = new Anthropic({ apiKey: anthropicApiKey });
+      const response = await client.messages.create({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 2048,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userContent }],
+      });
+
+      const textBlock = response.content.find(
+        (block): block is Anthropic.TextBlock => block.type === 'text',
+      );
+      const rawJson = textBlock?.text ?? '';
+
+      this.logger.log(
+        `Instagram profile extraction: in=${response.usage.input_tokens} out=${response.usage.output_tokens} tokens`,
+      );
+
+      const extracted = JSON.parse(rawJson) as Record<string, unknown>;
+
+      return {
+        name:
+          typeof extracted.name === 'string'
+            ? extracted.name
+            : (profile.name ?? profile.username ?? ''),
+        description: typeof extracted.description === 'string' ? extracted.description : null,
+        phone: typeof extracted.phone === 'string' ? extracted.phone : null,
+        address: typeof extracted.address === 'string' ? extracted.address : null,
+        tone: typeof extracted.tone === 'string' ? extracted.tone : null,
+        services: Array.isArray(extracted.services)
+          ? (extracted.services as Array<Record<string, unknown>>).map((s) => ({
+              name: typeof s.name === 'string' ? s.name : 'Unknown service',
+              price: typeof s.price === 'string' ? s.price : null,
+              durationMinutes: typeof s.durationMinutes === 'number' ? s.durationMinutes : null,
+              description: typeof s.description === 'string' ? s.description : null,
+            }))
+          : [],
+        businessHours:
+          extracted.businessHours != null && typeof extracted.businessHours === 'object'
+            ? (extracted.businessHours as Record<string, unknown>)
+            : null,
+        instagramBio: profile.biography ?? null,
+        followerCount: profile.followers_count ?? null,
+        profilePictureUrl: profile.profile_picture_url ?? null,
+      };
+    } catch (err) {
+      this.logger.error('Claude extraction failed for Instagram profile', err);
+      // Return partial data from the raw profile
+      return {
+        name: profile.name ?? profile.username ?? '',
+        description: profile.biography ?? null,
+        phone: null,
+        address: null,
+        tone: null,
+        services: [],
+        businessHours: null,
+        instagramBio: profile.biography ?? null,
+        followerCount: profile.followers_count ?? null,
+        profilePictureUrl: profile.profile_picture_url ?? null,
+      };
+    }
   }
 
   async sendMessage(salonId: string, recipientId: string, text: string): Promise<void> {

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Instagram, Loader2 } from 'lucide-react';
 
 import {
   Select,
@@ -47,6 +48,20 @@ export const salonProfileFormSchema = z.object({
 
 export type SalonProfileFormValues = z.infer<typeof salonProfileFormSchema>;
 
+// ── Auto-fill from Instagram ─────────────────────────────────────────────────
+export interface InstagramAutoFill {
+  /** Whether Instagram is connected for this salon */
+  connected: boolean;
+  /** The IG username for the "Extracted from @..." indicator */
+  username: string | null;
+  /** Whether extraction is currently in progress */
+  extracting: boolean;
+  /** Whether the form has been auto-filled from Instagram */
+  extracted: boolean;
+  /** Trigger the extraction */
+  onExtract: () => void;
+}
+
 // ── Component props ──────────────────────────────────────────────────────────
 export interface SalonProfileFormProps {
   defaultValues?: Partial<SalonProfileFormValues>;
@@ -54,6 +69,8 @@ export interface SalonProfileFormProps {
   isPending: boolean;
   submitLabel?: string;
   error?: Error | null;
+  /** Instagram auto-fill state. Omit to hide the feature. */
+  instagramAutoFill?: InstagramAutoFill;
 }
 
 // Shared className for editorial select triggers — matches the underline input
@@ -68,6 +85,7 @@ export function SalonProfileForm({
   isPending,
   submitLabel = 'Save',
   error,
+  instagramAutoFill,
 }: SalonProfileFormProps) {
   const {
     register,
@@ -107,6 +125,44 @@ export function SalonProfileForm({
       noValidate
       className="space-y-4 pb-16 sm:space-y-6 md:space-y-12 lg:pb-0"
     >
+      {/* Instagram auto-fill */}
+      {instagramAutoFill?.connected && !instagramAutoFill.extracted && (
+        <button
+          type="button"
+          disabled={instagramAutoFill.extracting}
+          onClick={instagramAutoFill.onExtract}
+          className="group flex w-full items-center gap-3 border border-border bg-transparent px-4 py-3 text-left transition-colors hover:border-accent/40 hover:bg-accent/[0.03] disabled:pointer-events-none disabled:opacity-60"
+        >
+          {instagramAutoFill.extracting ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" strokeWidth={1.5} />
+          ) : (
+            <Instagram
+              className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-accent"
+              strokeWidth={1.5}
+            />
+          )}
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[12px] font-medium tracking-[0.01em] text-foreground">
+              {instagramAutoFill.extracting
+                ? 'Extracting profile data...'
+                : 'Auto-fill from Instagram'}
+            </span>
+            <span className="text-[11px] italic text-muted-foreground/70">
+              {instagramAutoFill.extracting
+                ? 'Reading your bio and recent posts'
+                : 'Import your salon name, description, and contact info'}
+            </span>
+          </span>
+        </button>
+      )}
+
+      {instagramAutoFill?.extracted && instagramAutoFill.username && (
+        <div className="flex items-center gap-2 text-[11px] italic text-muted-foreground/70">
+          <Instagram className="h-3.5 w-3.5 text-accent/60" strokeWidth={1.5} />
+          <span>Extracted from @{instagramAutoFill.username}</span>
+        </div>
+      )}
+
       <EditorialField label="Salon name" htmlFor="salon-name" error={errors.name?.message}>
         <EditorialInput
           id="salon-name"

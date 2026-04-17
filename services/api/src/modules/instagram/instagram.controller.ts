@@ -104,6 +104,21 @@ export class InstagramController {
     return ApiResponseDto.ok({ connected: connection !== null, connection });
   }
 
+  @Post('extract-profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Extract salon profile data from connected Instagram account' })
+  async extractProfile(@CurrentUser() user: User) {
+    const salon = await this.prisma.salon.findUnique({ where: { userId: user.id } });
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+    const extracted = await this.instagramService.extractSalonProfile(salon.id);
+    return ApiResponseDto.ok(extracted);
+  }
+
   @Delete('disconnect')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
