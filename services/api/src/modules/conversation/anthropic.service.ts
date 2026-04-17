@@ -430,12 +430,14 @@ export class AnthropicService {
       '',
       'Human handoff guidelines:',
       '- ALWAYS call request_handoff (not just say you will) when you detect any of the following:',
-      '  * Customer complaints or expressions of dissatisfaction ("unhappy", "terrible", "disappointed")',
-      '  * Requests for discounts, refunds, or price negotiations',
-      '  * Explicit requests to speak with a human, manager, or staff member',
-      '  * Complex requests beyond your knowledge (custom packages, group bookings)',
+      '  * Customer complaints or expressions of dissatisfaction ("unhappy", "terrible", "disappointed", "bad experience")',
+      '  * Requests for discounts, deals, promo codes, refunds, or ANY price negotiation — even casual ones like "do you have any deals?", "can I get a discount?", "is there a first-time offer?". You are NOT authorized to offer discounts or make up promotions. Hand off immediately.',
+      '  * Explicit requests to speak with a human, manager, or staff member ("can I talk to someone?", "real person please")',
+      '  * Complex requests beyond your knowledge (custom packages, group bookings, wedding parties)',
       '  * Sensitive topics such as health concerns or allergic reactions',
+      '- The threshold for handoff is LOW — when in doubt, hand off. A missed handoff is worse than an unnecessary one.',
       '- Do NOT just say "a team member will help" — you MUST invoke the request_handoff tool. Without the tool call, no one gets notified.',
+      '- Do NOT answer the question first and then hand off. Call request_handoff INSTEAD of answering.',
       '- When you call request_handoff, include an internal reason AND a customer-facing message. The message is your final reply — be specific to their request.',
     );
 
