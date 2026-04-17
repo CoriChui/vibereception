@@ -378,6 +378,28 @@ export class AnthropicService {
     );
 
     if (options?.hasBooking) {
+      // Inject a staff-policy reminder right before the booking flow
+      // instructions. The staff policy block is above in the staff section,
+      // but the AI often short-circuits from check_availability straight to
+      // book_appointment without scrolling back up to the preflight.
+      if (staff.length > 0) {
+        const policyName = salon.staffAssignmentPolicy ?? 'ASK_CUSTOMER';
+        if (policyName === 'ASK_CUSTOMER') {
+          cacheableLines.push(
+            '',
+            'REMINDER — before every `book_appointment` call: did the customer tell you which stylist they want? If not, and 2+ stylists are qualified, you MUST ask first and STOP. Do NOT call `book_appointment` until you have a staff signal. Re-read the ASK_CUSTOMER preflight above.',
+          );
+        } else if (policyName === 'AUTO_LEAST_BOOKED') {
+          const s = salon.staffLeastBookedSuggestion;
+          if (s) {
+            cacheableLines.push(
+              '',
+              `REMINDER — on every \`book_appointment\` call where the customer did not request a specific stylist: you MUST include \`"staff_member_id": "${s.staffId}"\` (${s.staffName}). This is not optional.`,
+            );
+          }
+        }
+      }
+
       if (options.bookingTier === 'link') {
         cacheableLines.push(
           '',
@@ -393,7 +415,7 @@ export class AnthropicService {
           '',
           'IMPORTANT — Booking flow for this salon (direct booking):',
           '- When the customer asks about available times, ALWAYS call `check_availability` immediately — do NOT ask which service first. The service_name parameter is optional; omit it to get general availability.',
-          '- When the customer wants to book: ask for their name and email if not already provided, then call `book_appointment` — the booking will be confirmed directly.',
+          '- When the customer wants to book: ask for their name and email if not already provided. THEN, before calling `book_appointment`, run the staff preflight from the STAFF POLICY section above. If the policy requires asking the customer about staff preference, do that FIRST — do NOT call `book_appointment` until the staff question is resolved.',
           '- If direct booking fails, the system will automatically generate a scheduling link instead — present that link to the customer.',
         );
       } else {
