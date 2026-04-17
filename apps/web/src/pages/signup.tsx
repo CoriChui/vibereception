@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Instagram, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { authApi } from '@/lib/api-client';
@@ -244,12 +244,12 @@ export default function SignupPage() {
       >
         <span>© {toRoman(2026)} VibeReception</span>
         <div className="flex items-center gap-8">
-          <a href="#" className="transition-colors hover:text-foreground">
+          <Link to="/privacy" className="transition-colors hover:text-foreground">
             Privacy
-          </a>
-          <a href="#" className="transition-colors hover:text-foreground">
+          </Link>
+          <Link to="/terms" className="transition-colors hover:text-foreground">
             Terms
-          </a>
+          </Link>
         </div>
       </footer>
     </main>
