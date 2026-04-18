@@ -124,7 +124,6 @@ export default function BookingsPage() {
   const [newBookingDate, setNewBookingDate] = useState('');
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
   const [staffRange, setStaffRange] = useState<StaffRange>(7);
-  const [showSandbox, setShowSandbox] = useState(true);
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -183,10 +182,8 @@ export default function BookingsPage() {
   const weekBookings = weekData?.bookings ?? [];
   const activeWeekBookings = useMemo(() => {
     const active = ['CONFIRMED', 'PENDING'];
-    return weekBookings.filter(
-      (b) => active.includes(displayStatus(b)) && (showSandbox || !b.isSandbox),
-    );
-  }, [weekBookings, showSandbox]);
+    return weekBookings.filter((b) => active.includes(displayStatus(b)) && true);
+  }, [weekBookings]);
 
   // Group bookings by yyyy-mm-dd in the salon's timezone for fast cell lookup
   // Only show active bookings on the calendar grid. Terminal statuses
@@ -195,10 +192,8 @@ export default function BookingsPage() {
   // detail sheet.
   const activeBookings = useMemo(() => {
     const active = ['CONFIRMED', 'PENDING'];
-    return bookings.filter(
-      (b) => active.includes(displayStatus(b)) && (showSandbox || !b.isSandbox),
-    );
-  }, [bookings, showSandbox]);
+    return bookings.filter((b) => active.includes(displayStatus(b)) && true);
+  }, [bookings]);
 
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, BookingRecord[]>();
@@ -312,19 +307,6 @@ export default function BookingsPage() {
                     )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSandbox((v) => !v)}
-                  className={cn(
-                    'text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
-                    showSandbox
-                      ? 'text-accent hover:text-accent/80'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                  title="Show or hide Playground (sandbox) bookings"
-                >
-                  {showSandbox ? 'Playground: ON' : 'Playground'}
-                </button>
               </div>
             )}
 
@@ -355,19 +337,6 @@ export default function BookingsPage() {
                   {monthLabel}
                 </p>
                 <div className="flex items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setShowSandbox((v) => !v)}
-                    className={cn(
-                      'text-[10px] font-medium uppercase tracking-[0.22em] transition-colors',
-                      showSandbox
-                        ? 'text-accent hover:text-accent/80'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                    title="Show or hide Playground (sandbox) bookings"
-                  >
-                    {showSandbox ? 'Playground: ON' : 'Playground'}
-                  </button>
                   <button
                     type="button"
                     onClick={() => setCursor(currentMonth(tz))}
@@ -1471,7 +1440,7 @@ function HistoryList({
 
   const dateRange = (searchParams.get('range') as DatePreset) || 'all';
   const sort = (searchParams.get('sort') as 'asc' | 'desc') || 'desc';
-  const showSandbox = searchParams.get('sandbox') !== '0';
+  // Sandbox bookings always included — no toggle needed
   const providerFilter = searchParams.get('provider') ?? '';
   const staffFilter = searchParams.get('staff') ?? '';
 
@@ -1526,10 +1495,10 @@ function HistoryList({
       to: dateRangeValues.to,
       sort,
       limit: PAGE_SIZE,
-      sandbox: showSandbox || undefined,
+      sandbox: true,
       staffMemberId: staffFilter || undefined,
     }),
-    [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, showSandbox, staffFilter],
+    [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, staffFilter],
   );
 
   // First page query — TanStack Query manages loading/error/cache.
@@ -1583,32 +1552,18 @@ function HistoryList({
         from: dateRangeValues.from,
         to: dateRangeValues.to,
         sort,
-        sandbox: showSandbox || undefined,
+        sandbox: true,
         staffMemberId: staffFilter || undefined,
       });
     } finally {
       setIsExporting(false);
     }
-  }, [
-    statusFilter,
-    deferredSearch,
-    providerFilter,
-    dateRangeValues,
-    sort,
-    showSandbox,
-    staffFilter,
-  ]);
+  }, [statusFilter, deferredSearch, providerFilter, dateRangeValues, sort, staffFilter]);
 
   // Split sandbox bookings for separate section display
   const { prodBookings, sandboxBookings } = useMemo(() => {
-    if (!showSandbox) return { prodBookings: allBookings, sandboxBookings: [] };
-    const prod: BookingRecord[] = [];
-    const sandbox: BookingRecord[] = [];
-    for (const b of allBookings) {
-      (b.isSandbox ? sandbox : prod).push(b);
-    }
-    return { prodBookings: prod, sandboxBookings: sandbox };
-  }, [allBookings, showSandbox]);
+    return { prodBookings: allBookings, sandboxBookings: [] as BookingRecord[] };
+  }, [allBookings]);
 
   const remaining = total - allBookings.length;
 
@@ -1716,18 +1671,6 @@ function HistoryList({
           >
             <Download className="h-3 w-3" strokeWidth={1.5} />
             {isExporting ? 'Exporting...' : 'Export'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setParam('sandbox', showSandbox ? '0' : null)}
-            className={cn(
-              'shrink-0 px-2 py-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
-              showSandbox
-                ? 'text-accent hover:text-accent/80'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {showSandbox ? 'Playground: ON' : 'Playground'}
           </button>
         </div>
       </div>
