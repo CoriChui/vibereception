@@ -124,7 +124,7 @@ export default function BookingsPage() {
   const [newBookingDate, setNewBookingDate] = useState('');
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
   const [staffRange, setStaffRange] = useState<StaffRange>(7);
-  const [showSandbox, setShowSandbox] = useState(false);
+  const [showSandbox, setShowSandbox] = useState(true);
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -1471,7 +1471,7 @@ function HistoryList({
 
   const dateRange = (searchParams.get('range') as DatePreset) || 'all';
   const sort = (searchParams.get('sort') as 'asc' | 'desc') || 'desc';
-  const showSandbox = searchParams.get('sandbox') === '1';
+  const showSandbox = searchParams.get('sandbox') !== '0';
   const providerFilter = searchParams.get('provider') ?? '';
   const staffFilter = searchParams.get('staff') ?? '';
 
@@ -1719,7 +1719,7 @@ function HistoryList({
           </button>
           <button
             type="button"
-            onClick={() => setParam('sandbox', showSandbox ? null : '1')}
+            onClick={() => setParam('sandbox', showSandbox ? '0' : null)}
             className={cn(
               'shrink-0 px-2 py-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] transition-colors',
               showSandbox
