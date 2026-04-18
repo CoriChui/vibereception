@@ -607,46 +607,51 @@ export class AnthropicService {
         };
 
         if (response.stop_reason === 'tool_use' && onToolCall) {
-          const toolUseBlock = response.content.find(
+          const toolUseBlocks = response.content.filter(
             (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
           );
 
-          if (!toolUseBlock) {
+          if (toolUseBlocks.length === 0) {
             throw new Error('stop_reason is tool_use but no tool_use block found');
           }
 
-          this.logger.debug(`Tool call: ${toolUseBlock.name}`);
+          const toolResults: Anthropic.ToolResultBlockParam[] = [];
+          for (const toolUseBlock of toolUseBlocks) {
+            this.logger.debug(`Tool call: ${toolUseBlock.name}`);
 
-          const toolCallStartedAt = Date.now();
-          const toolResult = await onToolCall(
-            toolUseBlock.name,
-            toolUseBlock.input as Record<string, unknown>,
-          );
-          const toolCallMs = Date.now() - toolCallStartedAt;
+            const toolCallStartedAt = Date.now();
+            const toolResult = await onToolCall(
+              toolUseBlock.name,
+              toolUseBlock.input as Record<string, unknown>,
+            );
+            const toolCallMs = Date.now() - toolCallStartedAt;
 
-          logIterations.push({
-            stopReason: 'tool_use',
-            llmCallMs,
-            toolCallMs,
-            usage,
-            toolCall: {
-              name: toolUseBlock.name,
-              input: toolUseBlock.input,
-              result: toolResult,
-            },
-          });
+            logIterations.push({
+              stopReason: 'tool_use',
+              llmCallMs: toolUseBlocks.indexOf(toolUseBlock) === 0 ? llmCallMs : 0,
+              toolCallMs,
+              usage:
+                toolUseBlocks.indexOf(toolUseBlock) === 0
+                  ? usage
+                  : { inputTokens: 0, outputTokens: 0 },
+              toolCall: {
+                name: toolUseBlock.name,
+                input: toolUseBlock.input,
+                result: toolResult,
+              },
+            });
 
-          // Append assistant turn (with tool_use) and the tool result turn
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolUseBlock.id,
+              content: toolResult,
+            });
+          }
+
           anthropicMessages.push({ role: 'assistant', content: response.content });
           anthropicMessages.push({
             role: 'user',
-            content: [
-              {
-                type: 'tool_result',
-                tool_use_id: toolUseBlock.id,
-                content: toolResult,
-              },
-            ],
+            content: toolResults,
           });
 
           continue;
@@ -789,11 +794,11 @@ export class AnthropicService {
         };
 
         if (response.stop_reason === 'tool_use' && onToolCall) {
-          const toolUseBlock = response.content.find(
+          const toolUseBlocks = response.content.filter(
             (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
           );
 
-          if (!toolUseBlock) {
+          if (toolUseBlocks.length === 0) {
             throw new Error('stop_reason is tool_use but no tool_use block found');
           }
 
@@ -804,37 +809,46 @@ export class AnthropicService {
             intermediateTexts.push(intermediateTextBlock.text);
           }
 
-          this.logger.debug(`Tool call: ${toolUseBlock.name}`);
+          // Handle ALL tool_use blocks — Claude sometimes calls multiple
+          // tools in one response (e.g. check_availability for 3 days).
+          // Each needs a tool_result or Anthropic rejects the next request.
+          const toolResults: Anthropic.ToolResultBlockParam[] = [];
+          for (const toolUseBlock of toolUseBlocks) {
+            this.logger.debug(`Tool call: ${toolUseBlock.name}`);
 
-          const toolCallStartedAt = Date.now();
-          const toolResult = await onToolCall(
-            toolUseBlock.name,
-            toolUseBlock.input as Record<string, unknown>,
-          );
-          const toolCallMs = Date.now() - toolCallStartedAt;
+            const toolCallStartedAt = Date.now();
+            const toolResult = await onToolCall(
+              toolUseBlock.name,
+              toolUseBlock.input as Record<string, unknown>,
+            );
+            const toolCallMs = Date.now() - toolCallStartedAt;
 
-          logIterations.push({
-            stopReason: 'tool_use',
-            llmCallMs,
-            toolCallMs,
-            usage,
-            toolCall: {
-              name: toolUseBlock.name,
-              input: toolUseBlock.input,
-              result: toolResult,
-            },
-          });
+            logIterations.push({
+              stopReason: 'tool_use',
+              llmCallMs: toolUseBlocks.indexOf(toolUseBlock) === 0 ? llmCallMs : 0,
+              toolCallMs,
+              usage:
+                toolUseBlocks.indexOf(toolUseBlock) === 0
+                  ? usage
+                  : { inputTokens: 0, outputTokens: 0 },
+              toolCall: {
+                name: toolUseBlock.name,
+                input: toolUseBlock.input,
+                result: toolResult,
+              },
+            });
+
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolUseBlock.id,
+              content: toolResult,
+            });
+          }
 
           anthropicMessages.push({ role: 'assistant', content: response.content });
           anthropicMessages.push({
             role: 'user',
-            content: [
-              {
-                type: 'tool_result',
-                tool_use_id: toolUseBlock.id,
-                content: toolResult,
-              },
-            ],
+            content: toolResults,
           });
 
           continue;

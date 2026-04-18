@@ -13,7 +13,7 @@ import {
   DEFAULT_BUSINESS_HOURS,
   type BusinessHours,
 } from './business-hours-editor';
-import { salonApi, bookingApi } from '@/lib/api-client';
+import { salonApi } from '@/lib/api-client';
 
 /*
  * SetupStep — onboarding step 2 (after Booking).
@@ -36,31 +36,14 @@ interface SetupStepProps {
 }
 
 export function SetupStep({ salonId, onNext }: SetupStepProps) {
-  const { data: status, isLoading: statusLoading } = useQuery({
-    queryKey: ['booking-status'],
-    queryFn: () => bookingApi.getStatus(),
-  });
-
-  const isBuiltIn = status?.activeProvider === 'BUILT_IN';
-
-  if (statusLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
-      </div>
-    );
-  }
-
-  if (isBuiltIn) {
-    return <BuiltInSetup salonId={salonId} onNext={onNext} />;
-  }
-
-  return <ServicesSetup salonId={salonId} onNext={onNext} />;
+  // All providers need business hours — the AI uses them for availability
+  // checks regardless of which calendar is connected.
+  return <PhasedSetup salonId={salonId} onNext={onNext} />;
 }
 
-// ── Built-in: phased setup (hours → services) ──────────────────────
+// ── Phased setup (hours → services) for all providers ─────────────
 
-function BuiltInSetup({ salonId, onNext }: { salonId: string; onNext: () => void }) {
+function PhasedSetup({ salonId, onNext }: { salonId: string; onNext: () => void }) {
   const [phase, setPhase] = useState<'hours' | 'services'>('hours');
 
   if (phase === 'hours') {

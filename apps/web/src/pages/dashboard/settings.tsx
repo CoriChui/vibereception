@@ -268,6 +268,30 @@ export default function SettingsPage() {
               instagramAutoFill={instagramAutoFill}
             />
           )}
+
+          {/* ── Danger zone (Profile tab only) ── */}
+          <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-4">
+            <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+              Danger zone
+            </p>
+            <div className="space-y-2">
+              <p className="text-[15px] font-medium text-foreground">Delete all data</p>
+              <p className="max-w-[520px] text-[13px] leading-relaxed text-muted-foreground">
+                Permanently delete your salon, all conversations, bookings, customers, staff, and
+                connected integrations. This cannot be undone.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteConfirmInput('');
+                setShowDeleteConfirm(true);
+              }}
+              className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Delete everything
+            </button>
+          </div>
         </TabsContent>
 
         {/* ── Services ── */}
@@ -564,30 +588,6 @@ export default function SettingsPage() {
           )}
         </TabsContent>
       </Tabs>
-
-      {/* ── Danger zone ── */}
-      <div className="border-t border-border pt-8 sm:pt-10 md:pt-12 pb-8 sm:pb-10 md:pb-12 space-y-4">
-        <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-          Danger zone
-        </p>
-        <div className="space-y-2">
-          <p className="text-[15px] font-medium text-foreground">Delete all data</p>
-          <p className="max-w-[520px] text-[13px] leading-relaxed text-muted-foreground">
-            Permanently delete your salon, all conversations, bookings, customers, staff, and
-            connected integrations. This cannot be undone.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setDeleteConfirmInput('');
-            setShowDeleteConfirm(true);
-          }}
-          className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Delete everything
-        </button>
-      </div>
 
       {showDeleteConfirm && (
         <div

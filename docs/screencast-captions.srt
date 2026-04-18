@@ -1,0 +1,59 @@
+1
+00:00:00,000 --> 00:00:05,000
+VibeReception — AI receptionist for beauty salons
+
+2
+00:00:05,000 --> 00:00:12,000
+Signing in with test credentials
+
+3
+00:00:12,000 --> 00:00:20,000
+The salon owner's dashboard — overview of conversations, bookings, and leads
+
+4
+00:00:20,000 --> 00:00:28,000
+Conversation history from Instagram DMs
+
+5
+00:00:28,000 --> 00:00:35,000
+Bookings created by the AI from customer conversations
+
+6
+00:00:35,000 --> 00:00:42,000
+Staff members the AI can assign to bookings
+
+7
+00:00:42,000 --> 00:00:50,000
+The Playground runs the same AI pipeline that processes real Instagram DMs
+
+8
+00:00:50,000 --> 00:00:58,000
+Testing with a realistic customer message
+
+9
+00:00:58,000 --> 00:01:15,000
+The AI checks real-time availability and responds
+
+10
+00:01:15,000 --> 00:01:25,000
+The AI confirmed availability and asked for booking details
+
+11
+00:01:25,000 --> 00:01:35,000
+Customer confirms — the AI will create a real booking
+
+12
+00:01:35,000 --> 00:01:55,000
+Booking created via the book_appointment tool
+
+13
+00:01:55,000 --> 00:02:05,000
+The booking appears in the calendar
+
+14
+00:02:05,000 --> 00:02:15,000
+AI-created booking with customer details
+
+15
+00:02:15,000 --> 00:02:30,000
+In production, this pipeline runs automatically via the messages webhook. instagram_business_manage_messages enables receiving DMs and replying via sendMessage.
