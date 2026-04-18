@@ -26,7 +26,11 @@ async function bootstrap() {
     logger: getLogLevels(logLevel),
   });
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(cookieParser());
 
   app.setGlobalPrefix('api');
