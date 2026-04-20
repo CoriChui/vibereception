@@ -459,7 +459,7 @@ export default function SettingsPage() {
                       className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
                     />
                     <span className="text-muted-foreground">
-                      Active — <span className="font-medium text-foreground">$500/month</span>
+                      Active — <span className="font-medium text-foreground">$399/month</span>
                       {subscription?.currentPeriodEnd && (
                         <>
                           , renews on{' '}
@@ -584,7 +584,7 @@ export default function SettingsPage() {
                     className="font-display text-[36px] font-light leading-none text-foreground"
                     style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
                   >
-                    $500
+                    $399
                     <span className="text-[14px] font-light italic text-muted-foreground">
                       {' '}
                       / month
