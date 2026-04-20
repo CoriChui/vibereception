@@ -233,6 +233,33 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
       },
     });
 
+    // Backfill user email if still set to the synthesized Instagram address.
+    // Instagram OAuth doesn't provide email, so users who signed up via IG
+    // get ig_<id>@instagram.local. Now that they've connected Google, we
+    // have their real email — update it so notifications (handoff, password
+    // reset) reach them.
+    if (userInfo.email) {
+      const salon = await this.prisma.salon.findUnique({
+        where: { id: salonId },
+        select: { userId: true },
+      });
+      if (salon) {
+        const user = await this.prisma.user.findUnique({
+          where: { id: salon.userId },
+          select: { email: true },
+        });
+        if (user?.email.endsWith('@instagram.local')) {
+          await this.prisma.user.update({
+            where: { id: salon.userId },
+            data: { email: userInfo.email },
+          });
+          this.logger.log(
+            `Updated user email from ${user.email} to ${userInfo.email} (Google Calendar OAuth)`,
+          );
+        }
+      }
+    }
+
     // Fire-and-forget historical import — runs synchronously here for the
     // MVP. For larger calendars we'd push this to ImportJobRunner with a
     // GOOGLE_CALENDAR_API source; for now we cap at 12 months and let it

@@ -266,8 +266,11 @@ export class ConversationService {
     const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
     const bookingTier = bookingCapabilities?.tier ?? 'manual';
 
-    // 7. Build system prompt with booking tier + staff context
-    const { staffMembers, staffLeastBookedSuggestion } = await this.buildStaffContext(salon);
+    // 7. Build system prompt with booking tier + staff + customer context
+    const [{ staffMembers, staffLeastBookedSuggestion }, customerContext] = await Promise.all([
+      this.buildStaffContext(salon),
+      this.buildCustomerContext(salonId, externalUserId, isSandbox),
+    ]);
     const systemPrompt = this.anthropic.buildSystemPrompt(
       {
         name: salon.name,
@@ -284,6 +287,7 @@ export class ConversationService {
         staffMembers,
         staffAssignmentPolicy: salon.staffAssignmentPolicy,
         staffLeastBookedSuggestion,
+        customerContext,
       },
       { hasBooking, bookingTier },
     );
@@ -762,9 +766,12 @@ export class ConversationService {
     const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
     const bookingTier = bookingCapabilities?.tier ?? 'manual';
 
-    // 7. Build system prompt with staff context
-    const { staffMembers: staffCtx2, staffLeastBookedSuggestion: suggestion2 } =
-      await this.buildStaffContext(salon);
+    // 7. Build system prompt with staff + customer context
+    const [{ staffMembers: staffCtx2, staffLeastBookedSuggestion: suggestion2 }, customerCtx2] =
+      await Promise.all([
+        this.buildStaffContext(salon),
+        this.buildCustomerContext(salonId, externalUserId, isSandbox),
+      ]);
     const systemPrompt = this.anthropic.buildSystemPrompt(
       {
         name: salon.name,
@@ -781,6 +788,7 @@ export class ConversationService {
         staffMembers: staffCtx2,
         staffAssignmentPolicy: salon.staffAssignmentPolicy,
         staffLeastBookedSuggestion: suggestion2,
+        customerContext: customerCtx2,
       },
       { hasBooking, bookingTier },
     );
@@ -1216,34 +1224,47 @@ export class ConversationService {
     // Sandbox (Playground) threads have a synthetic externalUserId like
     // "playground-tester" that Instagram's Graph API rejects as invalid,
     // and the salon owner is the one running the test — they don't need
-    // to receive a holding DM or a handoff-notification email about their
-    // own test. Skip both side-effects for sandbox conversations.
+    // to receive a holding DM. Skip the Instagram DM but still send the
+    // email so the notification flow can be tested end-to-end.
     if (conversation.isSandbox) {
       this.logger.debug(
-        `triggerHandoff: skipping outbound DM + email for sandbox conversation ${conversationId}`,
+        `triggerHandoff: skipping outbound DM for sandbox conversation ${conversationId} (email still sent)`,
       );
-      return updated;
+      // Fall through to email below — only skip the Instagram DM.
     }
 
-    // Fire-and-forget: send holding DM to customer
-    try {
-      await this.instagramService.sendMessage(
-        salonId,
-        conversation.externalUserId,
-        customerMessage ?? HANDOFF_HOLDING_MESSAGE,
-      );
-    } catch (err) {
-      this.logger.error(
-        `triggerHandoff: failed to send holding DM for conversation ${conversationId}`,
-        err,
-      );
+    // Fire-and-forget: send holding DM to customer (skip for sandbox)
+    if (!conversation.isSandbox) {
+      try {
+        await this.instagramService.sendMessage(
+          salonId,
+          conversation.externalUserId,
+          customerMessage ?? HANDOFF_HOLDING_MESSAGE,
+        );
+      } catch (err) {
+        this.logger.error(
+          `triggerHandoff: failed to send holding DM for conversation ${conversationId}`,
+          err,
+        );
+      }
     }
 
-    // Load salon with user to get owner email
+    // Load salon + recent messages for the notification email
     try {
       const salon = await this.prisma.salon.findUnique({
         where: { id: salonId },
         include: { user: true },
+      });
+
+      // Grab the last few user+assistant messages so the owner has context
+      const recentMessages = await this.prisma.message.findMany({
+        where: {
+          conversationId,
+          role: { in: [MessageRole.USER, MessageRole.ASSISTANT] },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 6,
+        select: { role: true, content: true },
       });
 
       if (salon) {
@@ -1253,6 +1274,10 @@ export class ConversationService {
           conversation.externalUserName ?? null,
           reason,
           conversationId,
+          recentMessages.reverse().map((m) => ({
+            role: m.role as 'USER' | 'ASSISTANT',
+            content: m.content,
+          })),
         );
       }
     } catch (err) {
@@ -1558,5 +1583,132 @@ export class ConversationService {
       staffMembers,
       staffLeastBookedSuggestion: { staffId: winner.id, staffName: winner.name },
     };
+  }
+
+  /**
+   * Build a compact customer context string for injection into the AI
+   * system prompt. Returns null for first-time customers (no history).
+   *
+   * Data sources:
+   * - Lead record (notes, status, first/last contact dates)
+   * - Customer record matched by instagramId (name, booking history)
+   * - Past conversation count
+   *
+   * Token budget: ~800 tokens max. Excludes no-show/cancellation counts
+   * to avoid AI bias. Only positive/neutral signals.
+   */
+  private async buildCustomerContext(
+    salonId: string,
+    externalUserId: string,
+    isSandbox: boolean,
+  ): Promise<string | null> {
+    // Run all lookups in parallel
+    const [lead, customer, pastConversationCount] = await Promise.all([
+      this.prisma.lead.findFirst({
+        where: { salonId, externalUserId, channel: 'INSTAGRAM' },
+        select: {
+          status: true,
+          notes: true,
+          firstContactAt: true,
+          lastContactAt: true,
+        },
+      }),
+      this.prisma.customer.findFirst({
+        where: { salonId, instagramId: externalUserId, isSandbox, deletedAt: null },
+        select: {
+          name: true,
+          email: true,
+          phone: true,
+          firstSeenAt: true,
+          bookings: {
+            where: {
+              deletedAt: null,
+              isSandbox,
+              status: { in: ['CONFIRMED', 'COMPLETED', 'PENDING'] },
+            },
+            orderBy: { startTime: 'desc' as const },
+            take: 5,
+            select: {
+              serviceName: true,
+              startTime: true,
+              staffMemberName: true,
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.conversation.count({
+        where: {
+          salonId,
+          externalUserId,
+          channel: 'INSTAGRAM',
+          isSandbox,
+          status: 'CLOSED',
+        },
+      }),
+    ]);
+
+    // Nothing to inject for first-time customers with no history
+    if (!lead && !customer && pastConversationCount === 0) {
+      return null;
+    }
+
+    const lines: string[] = [];
+
+    // Customer profile
+    if (customer?.name) {
+      lines.push(`Customer name: ${customer.name}`);
+    }
+
+    // Visit history
+    const totalBookings = customer?.bookings.length ?? 0;
+    if (totalBookings > 0) {
+      lines.push(`Visit history: ${totalBookings} recent booking${totalBookings === 1 ? '' : 's'}`);
+      for (const b of customer!.bookings) {
+        const date = b.startTime.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
+        const staff = b.staffMemberName ? ` with ${b.staffMemberName}` : '';
+        lines.push(`  - ${b.serviceName}${staff} (${date})`);
+      }
+    }
+
+    // Preferred staff (most frequent from recent bookings)
+    if (customer?.bookings && customer.bookings.length >= 2) {
+      const staffCounts = new Map<string, number>();
+      for (const b of customer.bookings) {
+        if (b.staffMemberName) {
+          staffCounts.set(b.staffMemberName, (staffCounts.get(b.staffMemberName) ?? 0) + 1);
+        }
+      }
+      if (staffCounts.size > 0) {
+        const preferred = [...staffCounts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+        lines.push(`Preferred staff: ${preferred}`);
+      }
+    }
+
+    // Lead notes (staff-written observations)
+    if (lead?.notes) {
+      const truncated = lead.notes.length > 200 ? lead.notes.slice(0, 200) + '...' : lead.notes;
+      lines.push(`Staff notes: ${truncated}`);
+    }
+
+    // Past conversation count
+    if (pastConversationCount > 0) {
+      lines.push(`Previous conversations: ${pastConversationCount}`);
+    }
+
+    // First contact date
+    if (lead?.firstContactAt) {
+      const firstContact = lead.firstContactAt.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+      lines.push(`First contact: ${firstContact}`);
+    }
+
+    return lines.length > 0 ? lines.join('\n') : null;
   }
 }

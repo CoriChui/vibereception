@@ -31,6 +31,8 @@ interface SalonContext {
   staffAssignmentPolicy?: 'ASK_CUSTOMER' | 'LEAVE_UNASSIGNED' | 'AUTO_LEAST_BOOKED';
   /** Precomputed suggestion for AUTO_LEAST_BOOKED; keyed by staff id. */
   staffLeastBookedSuggestion?: { staffId: string; staffName: string } | null;
+  /** Pre-formatted customer context string (booking history, lead notes, preferences). */
+  customerContext?: string | null;
 }
 
 interface ConversationMessage {
@@ -448,7 +450,7 @@ export class AnthropicService {
       '  * Requests for discounts, deals, promo codes, refunds, or ANY price negotiation — even casual ones like "do you have any deals?", "can I get a discount?", "is there a first-time offer?". You are NOT authorized to offer discounts or make up promotions. Hand off immediately.',
       '  * Explicit requests to speak with a human, manager, or staff member ("can I talk to someone?", "real person please")',
       '  * Complex requests beyond your knowledge (custom packages, group bookings, wedding parties)',
-      '  * Customer references long-term personal history you cannot possibly know ("she always does my color", "what did I get last time?", "my stylist knows what I like") — hand off so the staff member who knows them can respond',
+      '  * Customer references long-term personal history you do not have context for — hand off so the staff member who knows them can respond. (If customer context IS provided below, use it to answer instead of handing off.)',
       '  * Sensitive topics such as health concerns or allergic reactions',
       '- The threshold for handoff is LOW — when in doubt, hand off. A missed handoff is worse than an unnecessary one.',
       '- Do NOT just say "a team member will help" — you MUST invoke the request_handoff tool. Without the tool call, no one gets notified.',
@@ -487,7 +489,7 @@ export class AnthropicService {
       calendarLines.push(`${weekday} ${iso}`);
     }
 
-    const dynamic = [
+    const dynamicLines = [
       `Current date and time: ${formattedNow} (ISO: ${isoNow})`,
       '',
       'MANDATORY DATE REFERENCE — you MUST use this table to determine the day of week for any date. Do NOT guess or compute weekdays from memory. Look up the date below:',
@@ -498,7 +500,23 @@ export class AnthropicService {
       '- "next [weekday]" means the NEXT upcoming occurrence of that weekday AFTER today. If today IS that weekday, "next [weekday]" means the one 7 days from now, NOT today.',
       '- "this [weekday]" means the occurrence in the current week (could be today if today is that weekday).',
       `- Example: If today is Friday Apr 10, "next Monday" = Mon Apr 13, "next Friday" = Fri Apr 17 (not today), "this Friday" = Fri Apr 10 (today).`,
-    ].join('\n');
+    ];
+
+    if (salon.customerContext) {
+      dynamicLines.push(
+        '',
+        'RETURNING CUSTOMER CONTEXT (use to provide better service):',
+        '- Do NOT say "I see from your records" or "according to our system". Use the context naturally.',
+        "- Use the customer's name when greeting them.",
+        '- When they say "same as last time", use the booking history to identify the service and staff.',
+        '- When they ask about a service that conflicts with a noted allergy or sensitivity, proactively mention it (e.g. "I should mention we have ammonia-free options since that\'s noted in your profile").',
+        '- Default to their preferred staff when booking, without asking.',
+        '---',
+        salon.customerContext,
+      );
+    }
+
+    const dynamic = dynamicLines.join('\n');
 
     return {
       cacheable: cacheableLines.join('\n'),

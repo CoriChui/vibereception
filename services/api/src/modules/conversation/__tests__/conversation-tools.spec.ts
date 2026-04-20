@@ -116,6 +116,7 @@ function createMockPrisma() {
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      count: jest.fn(),
     },
     message: {
       create: jest.fn(),
@@ -126,8 +127,12 @@ function createMockPrisma() {
       findMany: jest.fn(),
     },
     lead: {
+      findFirst: jest.fn(),
       upsert: jest.fn(),
       updateMany: jest.fn(),
+    },
+    customer: {
+      findFirst: jest.fn(),
     },
   } as unknown as PrismaService;
 }
@@ -217,6 +222,10 @@ function buildService(opts: {
   (mockPrisma.message.findMany as jest.Mock).mockResolvedValue([]);
   (mockPrisma.lead.upsert as jest.Mock).mockResolvedValue({ id: 'lead-1', status: 'NEW' });
   (mockPrisma.lead.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+  // Customer context injection stubs (buildCustomerContext)
+  (mockPrisma.lead.findFirst as jest.Mock).mockResolvedValue(null);
+  (mockPrisma.customer.findFirst as jest.Mock).mockResolvedValue(null);
+  (mockPrisma.conversation.count as jest.Mock).mockResolvedValue(0);
 
   // Allow test-specific overrides
   opts.prismaOverrides?.(mockPrisma);

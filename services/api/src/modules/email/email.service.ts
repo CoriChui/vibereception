@@ -110,6 +110,7 @@ export class EmailService {
     customerName: string | null,
     reason: string,
     conversationId: string,
+    recentMessages?: Array<{ role: 'USER' | 'ASSISTANT'; content: string }>,
   ): Promise<void> {
     const frontendUrl = this.configService.get('frontendUrl', { infer: true });
     const conversationUrl = `${frontendUrl}/dashboard/conversations/${conversationId}`;
@@ -121,7 +122,26 @@ export class EmailService {
       return;
     }
 
-    const customerLabel = customerName ? `@${customerName}` : 'A customer';
+    const customerLabel = customerName
+      ? `<a href="https://ig.me/m/${customerName}" style="color: #f2d0a4; text-decoration: none;">@${customerName}</a>`
+      : 'A customer';
+
+    // Build conversation snippet HTML
+    const snippetHtml = (recentMessages ?? [])
+      .map((m) => {
+        const label = m.role === 'USER' ? (customerName ? `@${customerName}` : 'Customer') : 'AI';
+        const isUser = m.role === 'USER';
+        const truncated = m.content.length > 200 ? m.content.slice(0, 200) + '...' : m.content;
+        const escaped = truncated
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        return `<tr><td style="padding: 0 0 16px;">
+          <p style="margin: 0 0 2px; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; color: ${isUser ? '#f2d0a4' : '#5a6478'};">${label}</p>
+          <p style="margin: 0; font-size: 13px; line-height: 1.6; color: ${isUser ? '#c4cad6' : '#6b7280'}; font-style: ${isUser ? 'normal' : 'italic'};">${escaped}</p>
+        </td></tr>`;
+      })
+      .join('');
 
     const html = `
 <!DOCTYPE html>
@@ -129,57 +149,108 @@ export class EmailService {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
 </head>
-<body style="margin: 0; padding: 0; background-color: #0c0e14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #0c0e14; min-height: 100vh;">
+<body style="margin: 0; padding: 0; background-color: #09090b; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #a1a1aa;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #09090b;">
     <tr>
-      <td align="center" style="padding: 48px 16px;">
+      <td align="center" style="padding: 60px 16px;">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width: 480px; width: 100%;">
+
+          <!-- Brand -->
           <tr>
-            <td align="center" style="padding-bottom: 32px;">
-              <img src="${frontendUrl}/logo.png" alt="VibeReception" width="40" height="40" style="display: block;" />
+            <td style="padding-bottom: 40px;">
+              <p style="margin: 0; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; color: #52525b;">VibeReception</p>
             </td>
           </tr>
+
+          <!-- Title -->
           <tr>
-            <td style="background-color: #121520; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 40px 32px;">
-              <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #e8ecf4;">
-                Conversation Needs Attention
-              </h1>
-              <p style="margin: 0 0 28px; font-size: 15px; line-height: 1.6; color: #8491a5;">
-                ${customerLabel} at <strong style="color: #c4cad6;">${salonName}</strong> needs human assistance.
+            <td style="padding-bottom: 12px;">
+              <h1 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 28px; font-weight: 300; font-style: italic; color: #fafafa; line-height: 1.1;">Needs your attention</h1>
+            </td>
+          </tr>
+
+          <!-- Champagne hairline -->
+          <tr>
+            <td style="padding-bottom: 28px;">
+              <div style="width: 48px; height: 1px; background-color: #f2d0a4;"></div>
+            </td>
+          </tr>
+
+          <!-- Subtitle -->
+          <tr>
+            <td style="padding-bottom: 32px;">
+              <p style="margin: 0; font-size: 14px; line-height: 1.7; color: #a1a1aa;">
+                ${customerLabel} at <span style="color: #fafafa;">${salonName}</span> needs human assistance.
               </p>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 28px; background-color: #0c0e14; border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 16px;">
+            </td>
+          </tr>
+
+          <!-- Reason -->
+          <tr>
+            <td style="padding-bottom: 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid #27272a; border-bottom: 1px solid #27272a;">
                 <tr>
-                  <td>
-                    <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #5a6478;">Reason</p>
-                    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #c4cad6;">${reason}</p>
+                  <td style="padding: 20px 0;">
+                    <p style="margin: 0 0 6px; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; color: #52525b;">Reason</p>
+                    <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #e4e4e7;">${reason}</p>
                   </td>
                 </tr>
               </table>
-              <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 28px;">
+            </td>
+          </tr>
+
+          ${
+            snippetHtml
+              ? `<!-- Conversation -->
+          <tr>
+            <td style="padding-bottom: 28px;">
+              <p style="margin: 0 0 16px; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; color: #52525b;">Conversation</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                ${snippetHtml}
+              </table>
+            </td>
+          </tr>`
+              : ''
+          }
+
+          <!-- CTA -->
+          <tr>
+            <td style="padding-bottom: 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="border-radius: 8px; background-color: #3B82F6;">
-                    <a href="${conversationUrl}" target="_blank" style="display: inline-block; padding: 12px 28px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none;">
-                      View Conversation
+                  <td style="background-color: #f2d0a4;">
+                    <a href="${conversationUrl}" target="_blank" style="display: inline-block; padding: 12px 32px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.15em; color: #09090b; text-decoration: none;">
+                      View conversation
                     </a>
                   </td>
                 </tr>
               </table>
-              <div style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 20px;">
-                <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #3e4555;">
-                  If the button doesn't work, copy and paste this URL into your browser:
-                </p>
-                <p style="margin: 4px 0 0; font-size: 12px; line-height: 1.5; word-break: break-all;">
-                  <a href="${conversationUrl}" style="color: #3B82F6; text-decoration: none;">${conversationUrl}</a>
-                </p>
-              </div>
             </td>
           </tr>
+
+          <!-- Hairline -->
           <tr>
-            <td align="center" style="padding-top: 24px;">
-              <p style="margin: 0; font-size: 12px; color: #3e4555;">
-                &copy; ${new Date().getFullYear()} VibeReception
+            <td style="padding-bottom: 20px;">
+              <div style="height: 1px; background-color: #27272a;"></div>
+            </td>
+          </tr>
+
+          <!-- Fallback URL -->
+          <tr>
+            <td style="padding-bottom: 40px;">
+              <p style="margin: 0 0 4px; font-size: 11px; color: #3f3f46;">If the button doesn't work:</p>
+              <p style="margin: 0; font-size: 11px; word-break: break-all;">
+                <a href="${conversationUrl}" style="color: #71717a; text-decoration: none;">${conversationUrl}</a>
               </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td>
+              <p style="margin: 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: #3f3f46;">&copy; ${new Date().getFullYear()} VibeReception</p>
             </td>
           </tr>
         </table>
