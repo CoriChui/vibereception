@@ -103,7 +103,7 @@ export default function ConversationsPage() {
               href="/dashboard/settings"
               className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-accent transition-colors hover:text-foreground"
             >
-              Settings
+              Enable
             </a>
           </div>
         )}

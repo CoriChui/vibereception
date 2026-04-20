@@ -193,6 +193,13 @@ export default function SettingsPage() {
     },
   });
 
+  const checkoutMutation = useMutation({
+    mutationFn: () => billingApi.createCheckoutSession(),
+    onSuccess: ({ url }) => {
+      window.location.href = url;
+    },
+  });
+
   // ── Delete all data ──────────────────────────────────────────────────────
 
   const deleteMutation = useMutation({
@@ -487,17 +494,27 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex items-center gap-6 pt-2">
-              <EditorialSubmitButton
-                type="button"
-                onClick={() => billingPortalMutation.mutate()}
-                loading={billingPortalMutation.isPending}
-              >
-                {isActive || isTrialing ? 'Manage billing' : 'Start 14-day free trial'}
-              </EditorialSubmitButton>
-              {!isActive && !isTrialing && (
-                <span className="text-[11px] italic text-muted-foreground/70">
-                  Card required · Cancel anytime during the trial
-                </span>
+              {isActive || isTrialing ? (
+                <EditorialSubmitButton
+                  type="button"
+                  onClick={() => billingPortalMutation.mutate()}
+                  loading={billingPortalMutation.isPending}
+                >
+                  Manage billing
+                </EditorialSubmitButton>
+              ) : (
+                <>
+                  <EditorialSubmitButton
+                    type="button"
+                    onClick={() => checkoutMutation.mutate()}
+                    loading={checkoutMutation.isPending}
+                  >
+                    Start 14-day free trial
+                  </EditorialSubmitButton>
+                  <span className="text-[11px] italic text-muted-foreground/70">
+                    Card required · Cancel anytime during the trial
+                  </span>
+                </>
               )}
             </div>
           </div>

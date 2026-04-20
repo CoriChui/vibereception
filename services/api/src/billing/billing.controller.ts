@@ -7,6 +7,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { extractClientIp } from '../common/extract-client-ip.js';
 import { ApiResponseDto } from '../common/dto/api-response.dto.js';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../config/configuration.js';
 import { BillingService } from './billing.service.js';
 import { CreateCheckoutDto } from './dto/create-checkout.dto.js';
 import { CheckoutResponseDto } from './dto/checkout-response.dto.js';
@@ -16,7 +18,14 @@ import { PaymentMethodResponseDto } from './dto/payment-method-response.dto.js';
 @ApiTags('billing')
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billingService: BillingService) {}
+  private readonly defaultPriceId: string;
+
+  constructor(
+    private readonly billingService: BillingService,
+    private readonly configService: ConfigService<AppConfig, true>,
+  ) {
+    this.defaultPriceId = this.configService.get('stripe.proPriceId', { infer: true });
+  }
 
   @Post('checkout')
   @UseGuards(JwtAuthGuard)
@@ -30,9 +39,10 @@ export class BillingController {
     @CurrentUser() user: User,
     @Req() req: Request,
   ): Promise<ApiResponseDto<CheckoutResponseDto>> {
+    const priceId = dto.priceId || this.defaultPriceId;
     const url = await this.billingService.createCheckoutSession(
       user.id,
-      dto.priceId,
+      priceId,
       {
         fbp: dto.fbp,
         fbc: dto.fbc,

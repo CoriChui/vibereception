@@ -928,11 +928,10 @@ export const onboardingApi = {
 };
 
 export const billingApi = {
-  createCheckoutSession(priceId: string): Promise<{ url: string }> {
+  createCheckoutSession(): Promise<{ url: string }> {
     return apiClient<{ url: string }>('/billing/checkout', {
       method: 'POST',
       body: {
-        priceId,
         ...getMetaCookies(),
         ...getUtmParams(),
         eventSourceUrl: window.location.href,
