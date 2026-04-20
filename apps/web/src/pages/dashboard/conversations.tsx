@@ -84,10 +84,29 @@ export default function ConversationsPage() {
     fetchNextPage,
   });
 
+  const aiAutoReply = (salon as Record<string, unknown> | undefined)?.aiAutoReplyEnabled as
+    | boolean
+    | undefined;
+
   return (
     <div className="flex h-full flex-col max-w-4xl">
       <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
         <PageHeader title="Conversations" description={description} />
+
+        {aiAutoReply === false && (
+          <div className="flex items-center gap-3 border border-border bg-accent/[0.04] px-4 py-3">
+            <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-muted-foreground/40" />
+            <p className="flex-1 text-[12px] leading-relaxed text-muted-foreground">
+              AI auto-reply is off. Messages are saved but the AI is not responding.
+            </p>
+            <a
+              href="/dashboard/settings"
+              className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-accent transition-colors hover:text-foreground"
+            >
+              Settings
+            </a>
+          </div>
+        )}
 
         <div className="relative">
           <Search

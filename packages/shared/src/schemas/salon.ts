@@ -59,6 +59,7 @@ export const UpdateSalonRequestSchema = z.object({
   staffAssignmentPolicy: StaffAssignmentPolicySchema.optional(),
   emailOnHandoff: z.boolean().optional(),
   emailOnBooking: z.boolean().optional(),
+  aiAutoReplyEnabled: z.boolean().optional(),
 });
 
 export type UpdateSalonRequest = z.infer<typeof UpdateSalonRequestSchema>;

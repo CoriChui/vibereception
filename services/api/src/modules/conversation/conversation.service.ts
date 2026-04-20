@@ -252,6 +252,21 @@ export class ConversationService {
       };
     }
 
+    // 4b. AI auto-reply gate: skip Claude if the salon has auto-reply disabled.
+    //     Sandbox (Playground) conversations always get AI — the toggle only
+    //     gates real Instagram DM replies. The message is already saved above,
+    //     so it appears in the Conversations dashboard even without AI.
+    if (!isSandbox && !salon.aiAutoReplyEnabled) {
+      this.logger.log(`AI auto-reply disabled for salon ${salonId} — message saved, skipping AI`);
+      return {
+        conversationId: conversation.id,
+        userMessageId: userMessage.id,
+        assistantMessageId: null,
+        assistantContent: null,
+        handedOff: false,
+      };
+    }
+
     // 5. Load full conversation history for LLM context
     const history = await this.prisma.message.findMany({
       where: { conversationId: conversation.id },

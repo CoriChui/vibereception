@@ -114,6 +114,10 @@ class UpdateSalonDto {
   @IsBoolean()
   @IsOptional()
   emailOnBooking?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  aiAutoReplyEnabled?: boolean;
 }
 
 class CreateSalonServiceDto {

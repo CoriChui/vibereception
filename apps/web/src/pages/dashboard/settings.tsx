@@ -693,8 +693,11 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
   const { toast } = useToast();
 
   const mutation = useMutation({
-    mutationFn: (body: { emailOnHandoff?: boolean; emailOnBooking?: boolean }) =>
-      salonApi.updateSalon('', body),
+    mutationFn: (body: {
+      emailOnHandoff?: boolean;
+      emailOnBooking?: boolean;
+      aiAutoReplyEnabled?: boolean;
+    }) => salonApi.updateSalon('', body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['salon'] });
       toast({ message: 'Saved.' });
@@ -703,10 +706,26 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
 
   const emailOnHandoff = (salon?.emailOnHandoff as boolean) ?? true;
   const emailOnBooking = (salon?.emailOnBooking as boolean) ?? true;
+  const aiAutoReply = (salon?.aiAutoReplyEnabled as boolean) ?? true;
 
   return (
     <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-6">
       <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+        AI
+      </p>
+      <div className="space-y-2">
+        <EditorialToggle
+          checked={aiAutoReply}
+          onChange={(v) => mutation.mutate({ aiAutoReplyEnabled: v })}
+          label="AI auto-reply"
+        />
+        <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
+          When enabled, the AI automatically responds to Instagram DMs. Turn off to handle messages
+          manually.
+        </p>
+      </div>
+
+      <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground pt-4">
         Notifications
       </p>
       <div className="space-y-2">

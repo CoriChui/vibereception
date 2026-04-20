@@ -102,6 +102,7 @@ model Salon {
   staffAssignmentPolicy  StaffAssignmentPolicy @default(ASK_CUSTOMER) @map("staff_assignment_policy")
   emailOnHandoff         Boolean               @default(true) @map("email_on_handoff")
   emailOnBooking         Boolean               @default(true) @map("email_on_booking")
+  aiAutoReplyEnabled     Boolean               @default(true) @map("ai_auto_reply_enabled")
   userId                 String                @unique @map("user_id")
   createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz
