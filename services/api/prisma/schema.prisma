@@ -100,6 +100,8 @@ model Salon {
   businessHours          Json?                 @map("business_hours")
   activeBookingProvider  BookingProvider       @default(BUILT_IN) @map("active_booking_provider")
   staffAssignmentPolicy  StaffAssignmentPolicy @default(ASK_CUSTOMER) @map("staff_assignment_policy")
+  emailOnHandoff         Boolean               @default(true) @map("email_on_handoff")
+  emailOnBooking         Boolean               @default(true) @map("email_on_booking")
   userId                 String                @unique @map("user_id")
   createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz

@@ -4,7 +4,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
+import { EditorialSubmitButton, EditorialToggle } from '@/components/ui/editorial-sheet';
 import { useToast } from '@/components/ui/editorial-toast';
 import { SalonProfileForm } from '@/components/salon/salon-profile-form';
 import { ServicesCatalog } from '@/components/salon/services-catalog';
@@ -247,7 +247,7 @@ export default function SettingsPage() {
         </TabsList>
 
         {/* ── Profile ── */}
-        <TabsContent value="profile" className="mt-4 sm:mt-6 md:mt-10">
+        <TabsContent value="profile" className="mt-4 sm:mt-6 md:mt-10 pb-20">
           <p
             className="mb-4 sm:mb-6 md:mb-10 font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
@@ -268,6 +268,9 @@ export default function SettingsPage() {
               instagramAutoFill={instagramAutoFill}
             />
           )}
+
+          {/* ── Notifications ── */}
+          <NotificationToggles salon={salon} />
 
           {/* ── Danger zone (Profile tab only) ── */}
           <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-4">
@@ -680,5 +683,52 @@ function BenefitItem({
         </p>
       </div>
     </li>
+  );
+}
+
+// ── Notification toggles ─────────────────────────────────────────────────
+
+function NotificationToggles({ salon }: { salon: Record<string, unknown> | undefined }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const mutation = useMutation({
+    mutationFn: (body: { emailOnHandoff?: boolean; emailOnBooking?: boolean }) =>
+      salonApi.updateSalon('', body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['salon'] });
+      toast({ message: 'Saved.' });
+    },
+  });
+
+  const emailOnHandoff = (salon?.emailOnHandoff as boolean) ?? true;
+  const emailOnBooking = (salon?.emailOnBooking as boolean) ?? true;
+
+  return (
+    <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-6">
+      <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+        Notifications
+      </p>
+      <div className="space-y-2">
+        <EditorialToggle
+          checked={emailOnHandoff}
+          onChange={(v) => mutation.mutate({ emailOnHandoff: v })}
+          label="Email on handoff"
+        />
+        <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
+          Get notified when AI escalates a conversation to you.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <EditorialToggle
+          checked={emailOnBooking}
+          onChange={(v) => mutation.mutate({ emailOnBooking: v })}
+          label="Email on new booking"
+        />
+        <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
+          Get notified when AI creates a booking on your behalf.
+        </p>
+      </div>
+    </div>
   );
 }

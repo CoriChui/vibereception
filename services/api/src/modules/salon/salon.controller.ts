@@ -106,6 +106,14 @@ class UpdateSalonDto {
   @IsEnum(StaffAssignmentPolicy)
   @IsOptional()
   staffAssignmentPolicy?: StaffAssignmentPolicy;
+
+  @IsBoolean()
+  @IsOptional()
+  emailOnHandoff?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  emailOnBooking?: boolean;
 }
 
 class CreateSalonServiceDto {

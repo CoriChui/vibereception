@@ -433,14 +433,24 @@ export class ConversationService {
             conversationId: conversation.id,
             notes: input.notes as string | undefined,
             staffMemberId: (input.staff_member_id as string | undefined) ?? null,
-            // Propagate the sandbox flag so AI-created bookings from the
-            // Playground stay tagged and excluded from the real calendar.
             isSandbox,
-            // Lead dedup key — drives the NEW/ENGAGED → BOOKED auto-advance
-            // inside BookingService after the adapter confirms the booking.
             externalUserId,
             channel,
           });
+
+          // Fire-and-forget booking notification email
+          if ((result as Record<string, unknown>).type === 'booking') {
+            void this.sendBookingNotificationEmail(
+              salonId,
+              serviceName,
+              parseToolDate(input.start_time as string),
+              (input.duration_minutes as number) ?? service?.durationMinutes ?? 60,
+              (input.customer_name as string) ?? conversation.externalUserName ?? null,
+              (result as Record<string, unknown>).staffMemberName as string | undefined,
+              isSandbox,
+            ).catch((err) => this.logger.error('Failed to send booking notification email', err));
+          }
+
           return JSON.stringify(result);
         } catch (err) {
           this.logger.error('book_appointment failed', err);
@@ -926,11 +936,23 @@ export class ConversationService {
             notes: input.notes as string | undefined,
             staffMemberId: (input.staff_member_id as string | undefined) ?? null,
             isSandbox,
-            // Lead dedup key — drives the NEW/ENGAGED → BOOKED auto-advance
-            // inside BookingService after the adapter confirms the booking.
             externalUserId,
             channel,
           });
+
+          // Fire-and-forget booking notification email
+          if ((result as Record<string, unknown>).type === 'booking') {
+            void this.sendBookingNotificationEmail(
+              salonId,
+              serviceName,
+              parseToolDate(input.start_time as string),
+              (input.duration_minutes as number) ?? service?.durationMinutes ?? 60,
+              (input.customer_name as string) ?? conversation.externalUserName ?? null,
+              (result as Record<string, unknown>).staffMemberName as string | undefined,
+              isSandbox,
+            ).catch((err) => this.logger.error('Failed to send booking notification email', err));
+          }
+
           return JSON.stringify(result);
         } catch (err) {
           this.logger.error('book_appointment failed', err);
@@ -1267,7 +1289,7 @@ export class ConversationService {
         select: { role: true, content: true },
       });
 
-      if (salon) {
+      if (salon?.emailOnHandoff) {
         await this.emailService.sendHandoffNotificationEmail(
           salon.user.email,
           salon.name,
@@ -1583,6 +1605,36 @@ export class ConversationService {
       staffMembers,
       staffLeastBookedSuggestion: { staffId: winner.id, staffName: winner.name },
     };
+  }
+
+  /** Fire-and-forget: send email to salon owner when AI creates a booking. */
+  private async sendBookingNotificationEmail(
+    salonId: string,
+    serviceName: string,
+    startTime: Date,
+    durationMinutes: number,
+    customerName: string | null,
+    staffMemberName?: string | null,
+    isSandbox = false,
+  ): Promise<void> {
+    if (isSandbox) return;
+
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      include: { user: true },
+    });
+    if (!salon?.emailOnBooking) return;
+
+    await this.emailService.sendBookingNotificationEmail(
+      salon.user.email,
+      salon.name,
+      salon.timezone,
+      serviceName,
+      startTime,
+      durationMinutes,
+      customerName,
+      staffMemberName ?? null,
+    );
   }
 
   /**
