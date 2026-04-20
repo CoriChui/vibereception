@@ -10,7 +10,13 @@ import {
   Pie,
   Tooltip,
 } from 'recharts';
-import { insightsApi, type InsightsData } from '@/lib/api-client';
+import {
+  insightsApi,
+  conversationApi,
+  leadApi,
+  salonApi,
+  type InsightsData,
+} from '@/lib/api-client';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard, StatCardSkeleton } from '@/components/dashboard/stat-card';
 
@@ -245,7 +251,36 @@ function ChartSkeleton({ height = 'h-[200px]' }: { height?: string }) {
 
 // ── Main page ────────────────────────────────────────────────────────
 
+const REFETCH_INTERVAL = 30_000;
+
 export default function InsightsPage() {
+  const { data: salon } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+  });
+  const salonId = salon?.id;
+
+  const { data: activeConvs, isLoading: loadingActive } = useQuery({
+    queryKey: ['conversations', salonId, 'active'],
+    queryFn: () => conversationApi.list(salonId!, { status: 'ACTIVE', limit: 1 }),
+    enabled: !!salonId,
+    refetchInterval: REFETCH_INTERVAL,
+  });
+  const { data: handoffConvs, isLoading: loadingHandoff } = useQuery({
+    queryKey: ['conversations', salonId, 'handoff'],
+    queryFn: () => conversationApi.list(salonId!, { status: 'HANDOFF', limit: 1 }),
+    enabled: !!salonId,
+    refetchInterval: REFETCH_INTERVAL,
+  });
+  const { data: newLeads, isLoading: loadingLeads } = useQuery({
+    queryKey: ['leads', salonId, 'new'],
+    queryFn: () => leadApi.list(salonId!, { status: 'NEW', limit: 1 }),
+    enabled: !!salonId,
+    refetchInterval: REFETCH_INTERVAL,
+  });
+
+  const liveLoading = !salonId || loadingActive || loadingHandoff || loadingLeads;
+
   const { data, isLoading } = useQuery({
     queryKey: ['insights'],
     queryFn: () => insightsApi.get(),
@@ -260,11 +295,42 @@ export default function InsightsPage() {
   return (
     <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8 md:space-y-10 max-w-4xl">
       <PageHeader
-        title="Insights"
-        description="A look at how your salon is performing this month."
+        title="Overview"
+        description="A quiet pulse of everything VibeReception is handling for you right now."
       />
 
-      {/* ── Stat cards ─────────────────────────────────────────── */}
+      {/* ── Live stats (real-time, 30s refresh) ──────────────────── */}
+      <div className="grid gap-px border border-border bg-border sm:grid-cols-3">
+        {liveLoading ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : (
+          <>
+            <StatCard
+              label="Active conversations"
+              value={activeConvs?.pagination.total ?? 0}
+              description="Currently handled by AI"
+            />
+            <StatCard
+              label="Needs attention"
+              value={handoffConvs?.pagination.total ?? 0}
+              description="Awaiting human handoff"
+              variant="warning"
+            />
+            <StatCard
+              label="New leads"
+              value={newLeads?.pagination.total ?? 0}
+              description="Not yet engaged"
+            />
+          </>
+        )}
+      </div>
+
+      {/* ── Monthly stats ────────────────────────────────────────── */}
+      <SectionTitle>This month</SectionTitle>
       <div className="grid gap-px border border-border bg-border sm:grid-cols-3">
         {isLoading ? (
           <>

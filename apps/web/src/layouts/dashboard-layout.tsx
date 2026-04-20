@@ -31,7 +31,6 @@ import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
   { label: 'Overview', to: '/dashboard', end: true },
-  { label: 'Insights', to: '/dashboard/insights', end: false },
   { label: 'Playground', to: '/dashboard/playground', end: false },
   { label: 'Conversations', to: '/dashboard/conversations', end: false },
   { label: 'Leads', to: '/dashboard/leads', end: false },
