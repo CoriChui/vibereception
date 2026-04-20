@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth-context';
 import { onboardingApi } from '@/lib/api-client';
 
 const OverviewPage = lazy(() => import('@/pages/dashboard/overview'));
+const InsightsPage = lazy(() => import('@/pages/dashboard/insights'));
 const PlaygroundPage = lazy(() => import('@/pages/dashboard/playground'));
 const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
 const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
@@ -151,6 +152,14 @@ export function AppRoutes() {
             element={
               <Suspense>
                 <OverviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="insights"
+            element={
+              <Suspense>
+                <InsightsPage />
               </Suspense>
             }
           />

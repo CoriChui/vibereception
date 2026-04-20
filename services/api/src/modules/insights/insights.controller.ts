@@ -1,0 +1,34 @@
+import { Controller, Get, NotFoundException, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { User } from '@prisma/client';
+import { ErrorCodes } from '@receptionist/shared';
+import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
+import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
+import { SalonService } from '../salon/salon.service.js';
+import { InsightsService } from './insights.service.js';
+
+@ApiTags('insights')
+@Controller('salon/insights')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class InsightsController {
+  constructor(
+    private readonly insightsService: InsightsService,
+    private readonly salonService: SalonService,
+  ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get salon insights and analytics for the current month' })
+  async getInsights(@CurrentUser() user: User) {
+    const salon = await this.salonService.findByUserId(user.id);
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+
+    const insights = await this.insightsService.getInsights(salon.id);
+    return ApiResponseDto.ok(insights);
+  }
+}

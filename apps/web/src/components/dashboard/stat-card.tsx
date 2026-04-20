@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /*
@@ -10,7 +11,7 @@ import { cn } from '@/lib/utils';
 export interface StatCardProps {
   label: string;
   value: string | number;
-  description?: string;
+  description?: ReactNode;
   variant?: 'default' | 'warning';
 }
 

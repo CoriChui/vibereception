@@ -13,6 +13,7 @@ import { BookingModule } from './modules/booking/booking.module.js';
 import { LeadModule } from './modules/lead/lead.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 import { configuration } from './config/configuration.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { configuration } from './config/configuration.js';
     LeadModule,
     OnboardingModule,
     StaffModule,
+    InsightsModule,
   ],
 })
 export class AppModule {}

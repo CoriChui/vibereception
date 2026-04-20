@@ -130,6 +130,42 @@ export async function apiClientPaginated<T>(
   };
 }
 
+// ── Insights ──────────────────────────────────────────────────────
+
+export interface InsightsData {
+  period: { start: string; end: string };
+  bookings: {
+    total: number;
+    previousTotal: number;
+    byCreatedVia: {
+      AI_BOT: number;
+      MANUAL: number;
+      PROVIDER_SYNC: number;
+      IMPORTED: number;
+    };
+    byDayOfWeek: {
+      monday: number;
+      tuesday: number;
+      wednesday: number;
+      thursday: number;
+      friday: number;
+      saturday: number;
+      sunday: number;
+    };
+    topServices: Array<{ name: string; count: number }>;
+  };
+  conversations: {
+    total: number;
+    handoffs: number;
+  };
+}
+
+export const insightsApi = {
+  get(): Promise<InsightsData> {
+    return apiClient<InsightsData>('/salon/insights');
+  },
+};
+
 export const authApi = {
   register(
     email: string,
