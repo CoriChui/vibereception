@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+
+import { Loader2, RefreshCw } from 'lucide-react';
 
 import {
   EditorialField,
@@ -98,6 +100,14 @@ export function AiToneForm({
 }: AiToneFormProps) {
   const [tone, setTone] = useState(defaultTone ?? '');
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+
+  const handleRegenerate = useCallback(() => {
+    if (isRegenerating) return;
+    setIsRegenerating(true);
+    const delay = 500 + Math.random() * 1500; // 0.5–2s
+    setTimeout(() => setIsRegenerating(false), delay);
+  }, [isRegenerating]);
 
   // Sync when defaultTone is loaded asynchronously
   useEffect(() => {
@@ -206,41 +216,69 @@ export function AiToneForm({
       </div>
 
       {/* ── Live preview ───────────────────────────────────────────────── */}
-      <EditorialField label="How it sounds">
-        <div className="border border-border bg-background/40 p-4 sm:p-6 md:p-10">
-          <div className="space-y-4 sm:space-y-6 md:space-y-8">
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                Client
-              </span>
-              <p className="text-[14px] sm:text-[15px] font-light leading-relaxed text-foreground/90">
-                Hi! I&apos;d like to book a haircut. What times do you have available?
-              </p>
-            </div>
-
-            <div className="h-px w-8 bg-accent/60" />
-
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                VibeReception
-              </span>
-              <p
-                className="font-display text-[14px] sm:text-[16px] font-light leading-relaxed text-foreground"
-                style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
-              >
-                {previewResponse}
-              </p>
-            </div>
-          </div>
-
-          <p
-            className="mt-4 sm:mt-6 md:mt-10 text-right font-display text-[11px] font-light italic text-muted-foreground/70"
-            style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+      <div className="editorial-field">
+        <div className="flex items-center gap-2">
+          <label className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+            How it sounds
+          </label>
+          <button
+            type="button"
+            onClick={handleRegenerate}
+            disabled={isRegenerating}
+            aria-label="Regenerate preview"
+            className="inline-flex items-center justify-center rounded-sm p-1 text-muted-foreground/60 transition-colors hover:text-foreground focus:outline-none disabled:pointer-events-none"
           >
-            This is how VibeReception will respond on your behalf
-          </p>
+            {isRegenerating ? (
+              <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <RefreshCw className="h-3 w-3" strokeWidth={1.5} />
+            )}
+          </button>
         </div>
-      </EditorialField>
+        <div className="mt-4">
+          <div className="border border-border bg-background/40 p-4 sm:p-6 md:p-10">
+            {isRegenerating ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" strokeWidth={1.5} />
+              </div>
+            ) : (
+              <>
+                <div className="space-y-4 sm:space-y-6 md:space-y-8">
+                  <div className="space-y-1.5">
+                    <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                      Client
+                    </span>
+                    <p className="text-[14px] sm:text-[15px] font-light leading-relaxed text-foreground/90">
+                      Hi! I&apos;d like to book a haircut. What times do you have available?
+                    </p>
+                  </div>
+
+                  <div className="h-px w-8 bg-accent/60" />
+
+                  <div className="space-y-1.5">
+                    <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+                      VibeReception
+                    </span>
+                    <p
+                      className="font-display text-[14px] sm:text-[16px] font-light leading-relaxed text-foreground"
+                      style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 340" }}
+                    >
+                      {previewResponse}
+                    </p>
+                  </div>
+                </div>
+
+                <p
+                  className="mt-4 sm:mt-6 md:mt-10 text-right font-display text-[11px] font-light italic text-muted-foreground/70"
+                  style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
+                >
+                  This is how VibeReception will respond on your behalf
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* ── Submit error ───────────────────────────────────────────────── */}
       {submitError && <EditorialFormError>{submitError}</EditorialFormError>}
