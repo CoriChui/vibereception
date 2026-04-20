@@ -22,7 +22,7 @@ interface LongLivedTokenResponse {
   expires_in: number;
 }
 
-interface InstagramUserProfileResponse {
+interface _InstagramUserProfileResponse {
   id: string;
   username?: string;
 }
@@ -100,6 +100,7 @@ export class InstagramService {
     expiresIn: number;
     igUserId: string;
     username: string | null;
+    displayName: string | null;
   }> {
     const appId = this.config.get('instagram.appId', { infer: true });
     const appSecret = this.config.get('instagram.appSecret', { infer: true });
@@ -166,15 +167,17 @@ export class InstagramService {
     // `id` as a JSON string here, so no precision issue — we prefer this over
     // the numeric `user_id` from the token exchange response.
     let username: string | null = null;
+    let displayName: string | null = null;
     let canonicalId: string | null = null;
     try {
       const profileRes = await fetch(
-        `https://graph.instagram.com/v25.0/me?fields=id,username&access_token=${encodeURIComponent(longToken)}`,
+        `https://graph.instagram.com/v25.0/me?fields=id,username,name&access_token=${encodeURIComponent(longToken)}`,
       );
       if (profileRes.ok) {
-        const profileData = (await profileRes.json()) as InstagramUserProfileResponse;
-        username = profileData.username ?? null;
-        canonicalId = profileData.id ?? null;
+        const profileData = (await profileRes.json()) as Record<string, unknown>;
+        username = (profileData.username as string) ?? null;
+        displayName = (profileData.name as string) ?? null;
+        canonicalId = (profileData.id as string) ?? null;
       }
     } catch (err) {
       this.logger.warn('Failed to fetch IG profile (non-fatal)', err);
@@ -185,6 +188,7 @@ export class InstagramService {
       expiresIn,
       igUserId: canonicalId ?? igUserId,
       username,
+      displayName,
     };
   }
 

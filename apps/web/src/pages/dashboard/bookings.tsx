@@ -1126,6 +1126,12 @@ function NewBookingSheet({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const { data: salon } = useQuery({
+    queryKey: ['salon', 'me'],
+    queryFn: () => salonApi.getSalon(),
+  });
+  const salonServices = salon?.services?.filter((s) => s.isActive) ?? [];
+
   const [serviceName, setServiceName] = useState('');
   const [selectedDate, setSelectedDate] = useState(prefillDate ?? '');
   const [selectedTime, setSelectedTime] = useState('');
@@ -1192,12 +1198,29 @@ function NewBookingSheet({
     <EditorialSheetContent title="New booking" subtitle="Create a manual booking entry.">
       <EditorialSheetBody>
         <div className="space-y-4 sm:space-y-6 md:space-y-8">
-          <EditorialField label="Service name">
-            <EditorialInput
-              placeholder="e.g. Balayage, Gel manicure"
-              value={serviceName}
-              onChange={(e) => setServiceName(e.target.value)}
-            />
+          <EditorialField label="Service">
+            {salonServices.length > 0 ? (
+              <EditorialSelect
+                value={serviceName}
+                onChange={(val) => {
+                  setServiceName(val);
+                  const svc = salonServices.find((s) => s.name === val);
+                  if (svc) setDurationMinutes(svc.durationMinutes);
+                }}
+                options={salonServices.map((s) => ({
+                  value: s.name,
+                  label: s.name,
+                  sublabel: `$${s.price} · ${s.durationMinutes} min`,
+                }))}
+                placeholder="Select a service"
+              />
+            ) : (
+              <EditorialInput
+                placeholder="e.g. Balayage, Gel manicure"
+                value={serviceName}
+                onChange={(e) => setServiceName(e.target.value)}
+              />
+            )}
           </EditorialField>
 
           {/* Date — inline calendar */}

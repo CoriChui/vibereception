@@ -214,8 +214,13 @@ export class AuthService {
    * The connection is fully populated so the new user skips onboarding Step 3.
    */
   async signInWithInstagram(code: string, meta?: MetaContextDto): Promise<AuthResult> {
-    const { accessToken, expiresIn, igUserId, username } =
-      await this.instagramService.exchangeCodeForAccessToken(code);
+    const {
+      accessToken,
+      expiresIn,
+      igUserId,
+      username,
+      displayName: igDisplayName,
+    } = await this.instagramService.exchangeCodeForAccessToken(code);
 
     // Try to find an existing user by Instagram user ID.
     let user = await this.usersService.findByInstagramUserId(igUserId);
@@ -257,7 +262,7 @@ export class AuthService {
       // Synthesized email since Instagram OAuth doesn't return one. Format makes it
       // easy to identify these accounts and they can update it later.
       const synthesizedEmail = `ig_${igUserId}@instagram.local`;
-      const displayName = username ?? `IG User ${igUserId}`;
+      const displayName = igDisplayName ?? username ?? `IG User ${igUserId}`;
 
       const created = await this.prisma.$transaction(async (tx) => {
         const newUser = await tx.user.create({
@@ -270,7 +275,7 @@ export class AuthService {
         const newSalon = await tx.salon.create({
           data: {
             userId: newUser.id,
-            name: username ? `@${username}` : displayName,
+            name: igDisplayName ?? (username ? `@${username}` : displayName),
             timezone: 'America/New_York',
           },
         });
