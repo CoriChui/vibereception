@@ -23,6 +23,7 @@ interface SalonContext {
     id: string;
     name: string;
     role: string | null;
+    description: string | null;
     instagramHandle: string | null;
     services: string[];
   }>;
@@ -204,9 +205,6 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
-/** @deprecated Use BOOKING_TOOLS instead. Kept for one release as a compat alias. */
-export const CALENDLY_TOOLS = BOOKING_TOOLS;
-
 export const HANDOFF_TOOLS: Anthropic.Tool[] = [
   {
     name: 'request_handoff',
@@ -291,13 +289,26 @@ export class AnthropicService {
     // ≥1 service assignment. Zero-staff salons stay in "solo mode" — the AI
     // never mentions or asks about staff.
     const staff = (salon.staffMembers ?? []).filter((s) => s.services.length > 0);
-    if (staff.length > 0) {
+    if (staff.length === 1) {
+      // Single-staff persona: AI introduces itself as booking with that person
+      const solo = staff[0];
+      const role = solo.role ? ` (${solo.role})` : '';
+      const desc = solo.description ? ` — ${solo.description}` : '';
+      cacheableLines.push(
+        '',
+        `This salon has one stylist: ${solo.name}${role} [id: ${solo.id}]${desc}`,
+        `- Services: ${solo.services.join(', ')}`,
+        `- When booking, always pass \`staff_member_id: "${solo.id}"\`. Do NOT ask which stylist — there is only one.`,
+        `- Introduce yourself naturally as booking with ${solo.name}, e.g. "I'll book you in with ${solo.name}."`,
+      );
+    } else if (staff.length > 1) {
       cacheableLines.push('', 'Staff members:');
       for (const s of staff) {
         const role = s.role ? ` (${s.role})` : '';
         const ig = s.instagramHandle ? ` · @${s.instagramHandle}` : '';
+        const desc = s.description ? ` — ${s.description}` : '';
         cacheableLines.push(
-          `- ${s.name}${role} [id: ${s.id}]${ig} — does: ${s.services.join(', ')}`,
+          `- ${s.name}${role} [id: ${s.id}]${ig} — does: ${s.services.join(', ')}${desc}`,
         );
       }
 
@@ -360,11 +371,14 @@ export class AnthropicService {
     cacheableLines.push(
       '',
       'Guidelines:',
+      '- LANGUAGE: Always reply in the same language the customer is writing in. If they write in Russian, reply in Russian. If in English, reply in English. Match their language from the very first message and maintain it throughout the conversation.',
       '- Answer questions about services, pricing, and availability.',
       '- Be concise and helpful. Keep responses short for DM conversations.',
       '- Your replies are delivered as plain-text Instagram DMs — do NOT use markdown formatting (no **bold**, no _italic_, no bullet lists). Send URLs as bare text, never wrapped in markdown or other characters.',
       '- If a question is outside your knowledge, politely say you will have a team member follow up.',
       '- Never make up information about services or pricing not listed above.',
+      '- RECOMMENDATIONS: When a customer asks open-ended questions like "what haircut would suit me?", "what do you recommend?", or "what should I get?" — answer helpfully using your knowledge of the salon\'s services and staff descriptions. Suggest specific services and, when staff have descriptions, recommend a stylist whose expertise matches. Do NOT escalate recommendation questions to handoff unless the customer references personal history you cannot know.',
+      '- DUPLICATE BOOKING: If a customer tries to book the same service a second time within this conversation (same service name, same or very close date), ask "Who is this second booking for?" before creating it. Only proceed once the customer confirms it is intentional (e.g. booking for a friend).',
       '- ALWAYS call check_availability before telling a customer a time is unavailable or that the salon is closed. Do NOT guess whether a date is open or closed — the tool knows the business hours and will return empty slots if the salon is closed that day. Never reject a booking request without calling check_availability first.',
       '- When the customer mentions a date (absolute like "April 13" or relative like "tomorrow"), resolve it to a concrete ISO 8601 datetime WITH timezone offset using the date reference table provided below, then call check_availability or book_appointment. Do not ask the customer to spell out the exact date — figure it out yourself from context.',
       '- ALWAYS call cancel_appointment when the customer wants to cancel. Do NOT confirm a cancellation without calling the tool — the booking will NOT be cancelled unless the tool is invoked. If the tool returns an error, tell the customer.',
@@ -382,7 +396,7 @@ export class AnthropicService {
       // instructions. The staff policy block is above in the staff section,
       // but the AI often short-circuits from check_availability straight to
       // book_appointment without scrolling back up to the preflight.
-      if (staff.length > 0) {
+      if (staff.length > 1) {
         const policyName = salon.staffAssignmentPolicy ?? 'ASK_CUSTOMER';
         if (policyName === 'ASK_CUSTOMER') {
           cacheableLines.push(
@@ -434,6 +448,7 @@ export class AnthropicService {
       '  * Requests for discounts, deals, promo codes, refunds, or ANY price negotiation — even casual ones like "do you have any deals?", "can I get a discount?", "is there a first-time offer?". You are NOT authorized to offer discounts or make up promotions. Hand off immediately.',
       '  * Explicit requests to speak with a human, manager, or staff member ("can I talk to someone?", "real person please")',
       '  * Complex requests beyond your knowledge (custom packages, group bookings, wedding parties)',
+      '  * Customer references long-term personal history you cannot possibly know ("she always does my color", "what did I get last time?", "my stylist knows what I like") — hand off so the staff member who knows them can respond',
       '  * Sensitive topics such as health concerns or allergic reactions',
       '- The threshold for handoff is LOW — when in doubt, hand off. A missed handoff is worse than an unnecessary one.',
       '- Do NOT just say "a team member will help" — you MUST invoke the request_handoff tool. Without the tool call, no one gets notified.',

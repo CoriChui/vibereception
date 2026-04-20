@@ -461,6 +461,7 @@ describe('AI conversation — comprehensive coverage', () => {
             id: s.id,
             name: s.name,
             role: s.role,
+            description: s.description,
             instagramHandle: s.instagramHandle,
             services: s.serviceAssignments.map((a) => a.salonService.name),
           })),

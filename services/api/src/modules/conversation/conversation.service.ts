@@ -1508,6 +1508,7 @@ export class ConversationService {
       id: string;
       name: string;
       role: string | null;
+      description: string | null;
       instagramHandle: string | null;
       services: string[];
     }>;
@@ -1518,6 +1519,7 @@ export class ConversationService {
         id: s.id,
         name: s.name,
         role: s.role,
+        description: s.description,
         instagramHandle: s.instagramHandle,
         services: s.serviceAssignments
           .map((a) => a.salonService.name)

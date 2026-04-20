@@ -134,7 +134,7 @@ function DayOfWeekChart({ data }: { data: InsightsData['bookings']['byDayOfWeek'
   const maxCount = Math.max(...chartData.map((d) => d.count), 1);
 
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <ResponsiveContainer width="100%" height={160}>
       <BarChart data={chartData} margin={{ top: 8, right: 0, bottom: 0, left: -20 }}>
         <XAxis
           dataKey="day"
@@ -173,14 +173,14 @@ function CreatedViaChart({ data }: { data: InsightsData['bookings']['byCreatedVi
 
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-8">
-      <ResponsiveContainer width={160} height={160}>
+      <ResponsiveContainer width={130} height={130}>
         <PieChart>
           <Pie
             data={chartData}
             cx="50%"
             cy="50%"
-            innerRadius={45}
-            outerRadius={72}
+            innerRadius={36}
+            outerRadius={58}
             dataKey="value"
             strokeWidth={0}
           >
@@ -245,7 +245,7 @@ function TopServicesChart({ data }: { data: InsightsData['bookings']['topService
 
 // ── Skeleton ─────────────────────────────────────────────────────────
 
-function ChartSkeleton({ height = 'h-[200px]' }: { height?: string }) {
+function ChartSkeleton({ height = 'h-[160px]' }: { height?: string }) {
   return <div className={`${height} w-full animate-pulse bg-muted/30`} />;
 }
 
@@ -330,44 +330,46 @@ export default function InsightsPage() {
       </div>
 
       {/* ── Monthly stats ────────────────────────────────────────── */}
-      <SectionTitle>This month</SectionTitle>
-      <div className="grid gap-px border border-border bg-border sm:grid-cols-3">
-        {isLoading ? (
-          <>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-          </>
-        ) : (
-          <>
-            <StatCard
-              label="Bookings"
-              value={data?.bookings.total ?? 0}
-              description={
-                data ? (
-                  <PercentBadge
-                    current={data.bookings.total}
-                    previous={data.bookings.previousTotal}
-                  />
-                ) : undefined
-              }
-            />
-            <StatCard label="Conversations" value={data?.conversations.total ?? 0} />
-            <StatCard
-              label="Handoff rate"
-              value={`${handoffRate}%`}
-              description={`${data?.conversations.handoffs ?? 0} escalated`}
-            />
-          </>
-        )}
-      </div>
+      <section className="space-y-3 sm:space-y-4">
+        <SectionTitle>This month</SectionTitle>
+        <div className="grid gap-px border border-border bg-border sm:grid-cols-3">
+          {isLoading ? (
+            <>
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+            </>
+          ) : (
+            <>
+              <StatCard
+                label="Bookings"
+                value={data?.bookings.total ?? 0}
+                description={
+                  data ? (
+                    <PercentBadge
+                      current={data.bookings.total}
+                      previous={data.bookings.previousTotal}
+                    />
+                  ) : undefined
+                }
+              />
+              <StatCard label="Conversations" value={data?.conversations.total ?? 0} />
+              <StatCard
+                label="Handoff rate"
+                value={`${handoffRate}%`}
+                description={`${data?.conversations.handoffs ?? 0} escalated`}
+              />
+            </>
+          )}
+        </div>
+      </section>
 
       {/* ── Booking source breakdown ───────────────────────────── */}
-      <section className="space-y-4">
+      <section className="space-y-3 sm:space-y-4">
         <SectionTitle>Booking sources</SectionTitle>
-        <div className="border border-border bg-background p-6 sm:p-8">
+        <div className="border border-border bg-background p-4 sm:p-6 md:p-8">
           {isLoading ? (
-            <ChartSkeleton height="h-[160px]" />
+            <ChartSkeleton height="h-[130px]" />
           ) : (
             <CreatedViaChart data={data!.bookings.byCreatedVia} />
           )}
@@ -375,17 +377,17 @@ export default function InsightsPage() {
       </section>
 
       {/* ── Two-column: Day of week + Top services ─────────────── */}
-      <div className="grid gap-6 sm:gap-8 lg:grid-cols-2">
-        <section className="space-y-4">
+      <div className="grid gap-4 sm:gap-6 md:gap-8 lg:grid-cols-2">
+        <section className="space-y-3 sm:space-y-4">
           <SectionTitle>Busiest days</SectionTitle>
-          <div className="border border-border bg-background p-6 sm:p-8">
+          <div className="border border-border bg-background p-4 sm:p-6 md:p-8">
             {isLoading ? <ChartSkeleton /> : <DayOfWeekChart data={data!.bookings.byDayOfWeek} />}
           </div>
         </section>
 
-        <section className="space-y-4">
+        <section className="space-y-3 sm:space-y-4">
           <SectionTitle>Top services</SectionTitle>
-          <div className="border border-border bg-background p-6 sm:p-8">
+          <div className="border border-border bg-background p-4 sm:p-6 md:p-8">
             {isLoading ? <ChartSkeleton /> : <TopServicesChart data={data!.bookings.topServices} />}
           </div>
         </section>

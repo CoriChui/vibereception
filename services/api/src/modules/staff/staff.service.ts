@@ -69,10 +69,16 @@ export class StaffService {
 
   async create(
     salonId: string,
-    data: { name: string; role?: string; instagramHandle?: string | null },
+    data: {
+      name: string;
+      role?: string;
+      description?: string | null;
+      instagramHandle?: string | null;
+    },
   ): Promise<StaffWithServices> {
     const name = normalizeName(data.name);
     const role = data.role ? data.role.trim() : null;
+    const description = data.description?.trim() || null;
     const instagramHandle = stripInstagramHandle(data.instagramHandle);
 
     try {
@@ -81,6 +87,7 @@ export class StaffService {
           salonId,
           name,
           role,
+          description,
           instagramHandle,
         },
         include: staffWithServicesInclude,
@@ -106,6 +113,7 @@ export class StaffService {
     data: {
       name?: string;
       role?: string;
+      description?: string | null;
       instagramHandle?: string | null;
       isActive?: boolean;
     },
@@ -117,6 +125,7 @@ export class StaffService {
     const patch: Prisma.StaffMemberUpdateInput = {};
     if (data.name !== undefined) patch.name = normalizeName(data.name);
     if (data.role !== undefined) patch.role = data.role ? data.role.trim() : null;
+    if (data.description !== undefined) patch.description = data.description?.trim() || null;
     if (data.instagramHandle !== undefined) {
       patch.instagramHandle = stripInstagramHandle(data.instagramHandle);
     }

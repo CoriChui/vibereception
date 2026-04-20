@@ -153,6 +153,7 @@ model StaffMember {
   salonId         String    @map("salon_id")
   name            String    @map("name")
   role            String?   @map("role")
+  description     String?   @map("description")
   instagramHandle String?   @map("instagram_handle")
   isActive        Boolean   @default(true) @map("is_active")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz

@@ -24,24 +24,24 @@ export function StatCard({ label, value, description, variant = 'default' }: Sta
   const isLiveAlert = variant === 'warning' && Number.isFinite(numericValue) && numericValue > 0;
 
   return (
-    <div className="relative flex flex-col gap-4 bg-background p-8">
-      <div className="flex items-center gap-3">
+    <div className="relative flex flex-col gap-2 bg-background p-4 sm:gap-3 sm:p-6 md:gap-4 md:p-8">
+      <div className="flex items-center gap-2 sm:gap-3">
         <span
           aria-hidden="true"
           className={cn(
-            'block h-[7px] w-[7px] rounded-full',
+            'block h-[6px] w-[6px] rounded-full sm:h-[7px] sm:w-[7px]',
             isLiveAlert
               ? 'bg-destructive shadow-[0_0_0_3px_hsl(var(--destructive)/0.18)]'
               : 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]',
           )}
         />
-        <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+        <span className="text-[9px] font-medium uppercase tracking-[0.25em] text-muted-foreground sm:text-[10px]">
           {label}
         </span>
       </div>
 
       <p
-        className="font-display text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground tabular-nums"
+        className="font-display text-[28px] font-light leading-[0.9] tracking-[-0.02em] text-foreground tabular-nums sm:text-[36px] md:text-[44px]"
         style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
       >
         {value}
@@ -49,7 +49,7 @@ export function StatCard({ label, value, description, variant = 'default' }: Sta
 
       {description && (
         <p
-          className="font-display text-[13px] font-light italic leading-snug text-muted-foreground"
+          className="font-display text-[12px] font-light italic leading-snug text-muted-foreground sm:text-[13px]"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
           {description}
@@ -61,13 +61,13 @@ export function StatCard({ label, value, description, variant = 'default' }: Sta
 
 export function StatCardSkeleton() {
   return (
-    <div className="relative flex flex-col gap-4 bg-background p-8">
-      <div className="flex items-center gap-3">
-        <div className="h-[7px] w-[7px] animate-pulse rounded-full bg-muted" />
-        <div className="h-2.5 w-28 animate-pulse bg-muted" />
+    <div className="relative flex flex-col gap-2 bg-background p-4 sm:gap-3 sm:p-6 md:gap-4 md:p-8">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div className="h-[6px] w-[6px] animate-pulse rounded-full bg-muted sm:h-[7px] sm:w-[7px]" />
+        <div className="h-2.5 w-24 animate-pulse bg-muted sm:w-28" />
       </div>
-      <div className="h-10 w-20 animate-pulse bg-muted" />
-      <div className="h-3 w-36 animate-pulse bg-muted" />
+      <div className="h-7 w-14 animate-pulse bg-muted sm:h-9 sm:w-18 md:h-10 md:w-20" />
+      <div className="h-3 w-28 animate-pulse bg-muted sm:w-36" />
     </div>
   );
 }

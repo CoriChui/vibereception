@@ -956,6 +956,7 @@ export interface StaffMemberRow {
   salonId: string;
   name: string;
   role: string | null;
+  description: string | null;
   instagramHandle: string | null;
   isActive: boolean;
   createdAt: string;
@@ -979,13 +980,20 @@ export const staffApi = {
   create(body: {
     name: string;
     role?: string;
+    description?: string;
     instagramHandle?: string;
   }): Promise<{ staff: StaffMemberRow }> {
     return apiClient<{ staff: StaffMemberRow }>('/staff', { method: 'POST', body });
   },
   update(
     id: string,
-    body: { name?: string; role?: string; instagramHandle?: string; isActive?: boolean },
+    body: {
+      name?: string;
+      role?: string;
+      description?: string;
+      instagramHandle?: string;
+      isActive?: boolean;
+    },
   ): Promise<{ staff: StaffMemberRow }> {
     return apiClient<{ staff: StaffMemberRow }>(`/staff/${id}`, { method: 'PATCH', body });
   },

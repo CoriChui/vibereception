@@ -51,6 +51,11 @@ class CreateStaffDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(500)
+  description?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(30)
   @Matches(/^@?[a-zA-Z0-9._]{1,30}$/, {
     message: 'Instagram handle must be alphanumeric, underscores, or dots (max 30 chars)',
@@ -69,6 +74,11 @@ class UpdateStaffDto {
   @IsOptional()
   @MaxLength(100)
   role?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  description?: string;
 
   @IsString()
   @IsOptional()

@@ -267,6 +267,12 @@ function StaffListRow({
           services.join('  ·  ')
         )}
       </span>
+
+      {staff.description && (
+        <span className="text-[11px] italic leading-relaxed text-muted-foreground/60 line-clamp-2">
+          {staff.description}
+        </span>
+      )}
     </button>
   );
 }
@@ -341,6 +347,7 @@ function StaffFormSheet({
 }) {
   const [name, setName] = useState(staff?.name ?? '');
   const [role, setRole] = useState(staff?.role ?? '');
+  const [description, setDescription] = useState(staff?.description ?? '');
   const [instagram, setInstagram] = useState(staff?.instagramHandle ?? '');
   const [isActive, setIsActive] = useState(staff?.isActive ?? true);
   const [staffTab, setStaffTab] = useState<'services' | 'schedule'>('services');
@@ -386,6 +393,7 @@ function StaffFormSheet({
       const payload = {
         name: name.trim(),
         role: role.trim() || undefined,
+        description: description.trim() || undefined,
         instagramHandle: handle || undefined,
       };
       const saved = staff
@@ -489,6 +497,18 @@ function StaffFormSheet({
                 onChange={(e) => setRole(e.target.value)}
                 placeholder="Senior stylist"
                 maxLength={100}
+              />
+            </EditorialField>
+
+            <EditorialField label="Description" htmlFor="staff-desc">
+              <textarea
+                id="staff-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Specializes in balayage and color corrections. 8 years experience with curly hair."
+                maxLength={500}
+                rows={3}
+                className="w-full resize-none border-0 border-b border-border bg-transparent px-0 pb-2 text-[14px] text-foreground placeholder:text-muted-foreground/50 focus:border-accent focus:outline-none"
               />
             </EditorialField>
 

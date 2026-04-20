@@ -693,6 +693,7 @@ describe('AI conversation × staff CRUD', () => {
         id: string;
         name: string;
         role: string | null;
+        description: string | null;
         instagramHandle: string | null;
         services: string[];
       }>,
@@ -715,7 +716,51 @@ describe('AI conversation × staff CRUD', () => {
       );
     }
 
+    const twoStaff = [
+      {
+        id: 'staff-1',
+        name: 'Maria',
+        role: null,
+        description: null,
+        instagramHandle: null,
+        services: ['Haircut'],
+      },
+      {
+        id: 'staff-2',
+        name: 'Anna',
+        role: null,
+        description: null,
+        instagramHandle: null,
+        services: ['Haircut'],
+      },
+    ];
+
     it('ASK_CUSTOMER: prompt tells AI to ask which staff', async () => {
+      const { salonId } = await createSalon({ policy: 'ASK_CUSTOMER' });
+      const prompt = renderPrompt(salonId, twoStaff, 'ASK_CUSTOMER');
+      expect(prompt.cacheable).toContain('ASK_CUSTOMER');
+      expect(prompt.cacheable).toMatch(/ask the customer/i);
+    });
+
+    it('LEAVE_UNASSIGNED: prompt tells AI not to ask or assign unless explicit', async () => {
+      const { salonId } = await createSalon({ policy: 'LEAVE_UNASSIGNED' });
+      const prompt = renderPrompt(salonId, twoStaff, 'LEAVE_UNASSIGNED');
+      expect(prompt.cacheable).toContain('LEAVE_UNASSIGNED');
+      expect(prompt.cacheable).toMatch(/don't ask|do not ask/i);
+    });
+
+    it('AUTO_LEAST_BOOKED: prompt includes the precomputed suggestion', async () => {
+      const { salonId } = await createSalon({ policy: 'AUTO_LEAST_BOOKED' });
+      const prompt = renderPrompt(salonId, twoStaff, 'AUTO_LEAST_BOOKED', {
+        staffId: 'staff-1',
+        staffName: 'Maria',
+      });
+      expect(prompt.cacheable).toContain('AUTO_LEAST_BOOKED');
+      expect(prompt.cacheable).toContain('Maria');
+      expect(prompt.cacheable).toMatch(/least-booked|must pass|not optional/i);
+    });
+
+    it('single-staff persona: prompt uses personal intro instead of policy', async () => {
       const { salonId } = await createSalon({ policy: 'ASK_CUSTOMER' });
       const prompt = renderPrompt(
         salonId,
@@ -723,55 +768,18 @@ describe('AI conversation × staff CRUD', () => {
           {
             id: 'staff-1',
             name: 'Maria',
-            role: null,
+            role: 'Senior Stylist',
+            description: 'Balayage specialist',
             instagramHandle: null,
             services: ['Haircut'],
           },
         ],
         'ASK_CUSTOMER',
       );
-      expect(prompt.cacheable).toContain('ASK_CUSTOMER');
-      expect(prompt.cacheable).toMatch(/ask the customer/i);
-    });
-
-    it('LEAVE_UNASSIGNED: prompt tells AI not to ask or assign unless explicit', async () => {
-      const { salonId } = await createSalon({ policy: 'LEAVE_UNASSIGNED' });
-      const prompt = renderPrompt(
-        salonId,
-        [
-          {
-            id: 'staff-1',
-            name: 'Maria',
-            role: null,
-            instagramHandle: null,
-            services: ['Haircut'],
-          },
-        ],
-        'LEAVE_UNASSIGNED',
-      );
-      expect(prompt.cacheable).toContain('LEAVE_UNASSIGNED');
-      expect(prompt.cacheable).toMatch(/don't ask|do not ask/i);
-    });
-
-    it('AUTO_LEAST_BOOKED: prompt includes the precomputed suggestion', async () => {
-      const { salonId } = await createSalon({ policy: 'AUTO_LEAST_BOOKED' });
-      const prompt = renderPrompt(
-        salonId,
-        [
-          {
-            id: 'staff-1',
-            name: 'Maria',
-            role: null,
-            instagramHandle: null,
-            services: ['Haircut'],
-          },
-        ],
-        'AUTO_LEAST_BOOKED',
-        { staffId: 'staff-1', staffName: 'Maria' },
-      );
-      expect(prompt.cacheable).toContain('AUTO_LEAST_BOOKED');
-      expect(prompt.cacheable).toContain('Maria');
-      expect(prompt.cacheable).toMatch(/least-booked|must pass|not optional/i);
+      expect(prompt.cacheable).toContain('one stylist: Maria');
+      expect(prompt.cacheable).toContain('Balayage specialist');
+      expect(prompt.cacheable).not.toContain('ASK_CUSTOMER');
+      expect(prompt.cacheable).not.toContain('Staff members:');
     });
   });
 });
