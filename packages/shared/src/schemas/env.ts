@@ -74,9 +74,10 @@ export const ApiEnvSchema = z.object({
   GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
   GOOGLE_ADS_REFRESH_TOKEN: z.string().optional(),
 
-  // Resend (optional — password reset emails)
-  RESEND_API_KEY: z.string().optional(),
-  RESEND_FROM_EMAIL: z.string().optional(),
+  // MailerSend (optional — transactional emails: password reset, handoff notifications)
+  MAILERSEND_API_KEY: z.string().optional(),
+  MAILERSEND_FROM_EMAIL: z.string().optional(),
+  MAILERSEND_FROM_NAME: z.string().optional(),
 
   // Anthropic (AI Conversation Engine)
   ANTHROPIC_API_KEY: z.string().optional(),

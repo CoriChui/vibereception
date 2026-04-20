@@ -47,9 +47,10 @@ export interface AppConfig {
     measurementId: string;
     apiSecret: string;
   };
-  resend: {
+  mailersend: {
     apiKey: string;
     fromEmail: string;
+    fromName: string;
   };
   anthropic: {
     apiKey: string;
@@ -123,9 +124,10 @@ export const configuration = (): AppConfig => {
       measurementId: env.GA4_MEASUREMENT_ID ?? '',
       apiSecret: env.GA4_API_SECRET ?? '',
     },
-    resend: {
-      apiKey: env.RESEND_API_KEY ?? '',
-      fromEmail: env.RESEND_FROM_EMAIL ?? 'noreply@example.com',
+    mailersend: {
+      apiKey: env.MAILERSEND_API_KEY ?? '',
+      fromEmail: env.MAILERSEND_FROM_EMAIL ?? 'noreply@example.com',
+      fromName: env.MAILERSEND_FROM_NAME ?? 'VibeReception',
     },
     anthropic: {
       apiKey: env.ANTHROPIC_API_KEY ?? '',

@@ -1,18 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Resend } from 'resend';
+import { MailerSend, EmailParams, Sender, Recipient } from 'mailersend';
 import type { AppConfig } from '../../config/configuration.js';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private readonly resend: Resend | null;
-  private readonly fromEmail: string;
+  private readonly mailerSend: MailerSend | null;
+  private readonly sender: Sender;
 
   constructor(private readonly configService: ConfigService<AppConfig, true>) {
-    const apiKey = this.configService.get('resend.apiKey', { infer: true });
-    this.fromEmail = this.configService.get('resend.fromEmail', { infer: true });
-    this.resend = apiKey ? new Resend(apiKey) : null;
+    const apiKey = this.configService.get('mailersend.apiKey', { infer: true });
+    const fromEmail = this.configService.get('mailersend.fromEmail', { infer: true });
+    const fromName = this.configService.get('mailersend.fromName', { infer: true });
+    this.sender = new Sender(fromEmail, fromName);
+    this.mailerSend = apiKey ? new MailerSend({ apiKey }) : null;
   }
 
   /** Send a password reset email with a tokenized link. */
@@ -20,9 +22,9 @@ export class EmailService {
     const frontendUrl = this.configService.get('frontendUrl', { infer: true });
     const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
 
-    if (!this.resend) {
+    if (!this.mailerSend) {
       this.logger.warn(
-        `RESEND_API_KEY not configured — password reset email not sent. Reset URL: ${resetUrl}`,
+        `MAILERSEND_API_KEY not configured — password reset email not sent. Reset URL: ${resetUrl}`,
       );
       return;
     }
@@ -39,20 +41,18 @@ export class EmailService {
     <tr>
       <td align="center" style="padding: 48px 16px;">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width: 480px; width: 100%;">
-          <!-- Logo -->
           <tr>
             <td align="center" style="padding-bottom: 32px;">
-              <img src="${frontendUrl}/logo.png" alt="Receptionist" width="40" height="40" style="display: block;" />
+              <img src="${frontendUrl}/logo.png" alt="VibeReception" width="40" height="40" style="display: block;" />
             </td>
           </tr>
-          <!-- Card -->
           <tr>
             <td style="background-color: #121520; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 40px 32px;">
               <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #e8ecf4;">
                 Reset your password
               </h1>
               <p style="margin: 0 0 28px; font-size: 15px; line-height: 1.6; color: #8491a5;">
-                We received a request to reset the password for your Receptionist account. Click the button below to choose a new password.
+                We received a request to reset the password for your VibeReception account. Click the button below to choose a new password.
               </p>
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 28px;">
                 <tr>
@@ -76,11 +76,10 @@ export class EmailService {
               </div>
             </td>
           </tr>
-          <!-- Footer -->
           <tr>
             <td align="center" style="padding-top: 24px;">
               <p style="margin: 0; font-size: 12px; color: #3e4555;">
-                &copy; ${new Date().getFullYear()} Receptionist &mdash; AI Bot Deployment Platform
+                &copy; ${new Date().getFullYear()} VibeReception
               </p>
             </td>
           </tr>
@@ -92,12 +91,13 @@ export class EmailService {
 </html>`.trim();
 
     try {
-      await this.resend.emails.send({
-        from: `Receptionist <${this.fromEmail}>`,
-        to,
-        subject: 'Reset your Receptionist password',
-        html,
-      });
+      const emailParams = new EmailParams()
+        .setFrom(this.sender)
+        .setTo([new Recipient(to)])
+        .setSubject('Reset your VibeReception password')
+        .setHtml(html);
+
+      await this.mailerSend.email.send(emailParams);
     } catch (error) {
       this.logger.error('Failed to send password reset email', error);
     }
@@ -112,16 +112,16 @@ export class EmailService {
     conversationId: string,
   ): Promise<void> {
     const frontendUrl = this.configService.get('frontendUrl', { infer: true });
-    const conversationUrl = `${frontendUrl}/conversations/${conversationId}`;
+    const conversationUrl = `${frontendUrl}/dashboard/conversations/${conversationId}`;
 
-    if (!this.resend) {
+    if (!this.mailerSend) {
       this.logger.warn(
-        `RESEND_API_KEY not configured — handoff notification email not sent. Conversation URL: ${conversationUrl}`,
+        `MAILERSEND_API_KEY not configured — handoff notification email not sent. Conversation URL: ${conversationUrl}`,
       );
       return;
     }
 
-    const customerLabel = customerName ?? 'A customer';
+    const customerLabel = customerName ? `@${customerName}` : 'A customer';
 
     const html = `
 <!DOCTYPE html>
@@ -135,20 +135,18 @@ export class EmailService {
     <tr>
       <td align="center" style="padding: 48px 16px;">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width: 480px; width: 100%;">
-          <!-- Logo -->
           <tr>
             <td align="center" style="padding-bottom: 32px;">
-              <img src="${frontendUrl}/logo.png" alt="Receptionist" width="40" height="40" style="display: block;" />
+              <img src="${frontendUrl}/logo.png" alt="VibeReception" width="40" height="40" style="display: block;" />
             </td>
           </tr>
-          <!-- Card -->
           <tr>
             <td style="background-color: #121520; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 40px 32px;">
               <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #e8ecf4;">
                 Conversation Needs Attention
               </h1>
               <p style="margin: 0 0 28px; font-size: 15px; line-height: 1.6; color: #8491a5;">
-                ${customerLabel} at <strong style="color: #c4cad6;">${salonName}</strong> requires human assistance and could not be handled automatically.
+                ${customerLabel} at <strong style="color: #c4cad6;">${salonName}</strong> needs human assistance.
               </p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 28px; background-color: #0c0e14; border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 16px;">
                 <tr>
@@ -177,11 +175,10 @@ export class EmailService {
               </div>
             </td>
           </tr>
-          <!-- Footer -->
           <tr>
             <td align="center" style="padding-top: 24px;">
               <p style="margin: 0; font-size: 12px; color: #3e4555;">
-                &copy; ${new Date().getFullYear()} Receptionist &mdash; AI Bot Deployment Platform
+                &copy; ${new Date().getFullYear()} VibeReception
               </p>
             </td>
           </tr>
@@ -193,12 +190,13 @@ export class EmailService {
 </html>`.trim();
 
     try {
-      await this.resend.emails.send({
-        from: `Receptionist <${this.fromEmail}>`,
-        to,
-        subject: `[Receptionist] Conversation needs attention — ${salonName}`,
-        html,
-      });
+      const emailParams = new EmailParams()
+        .setFrom(this.sender)
+        .setTo([new Recipient(to)])
+        .setSubject(`Conversation needs attention — ${salonName}`)
+        .setHtml(html);
+
+      await this.mailerSend.email.send(emailParams);
     } catch (error) {
       this.logger.error('Failed to send handoff notification email', error);
     }
