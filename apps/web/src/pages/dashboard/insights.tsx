@@ -19,6 +19,7 @@ import {
 } from '@/lib/api-client';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard, StatCardSkeleton } from '@/components/dashboard/stat-card';
+import { UpgradeBanner } from '@/components/dashboard/upgrade-gate';
 
 /*
  * Insights page — editorial analytics dashboard.
@@ -298,6 +299,8 @@ export default function InsightsPage() {
         title="Overview"
         description="A quiet pulse of everything VibeReception is handling for you right now."
       />
+
+      <UpgradeBanner feature="AI receptionist" />
 
       {/* ── Live stats (real-time, 30s refresh) ──────────────────── */}
       <div className="grid gap-px border border-border bg-border sm:grid-cols-3">

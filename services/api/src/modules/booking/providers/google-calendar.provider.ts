@@ -249,13 +249,17 @@ export class GoogleCalendarBookingProvider implements BookingProvider, OnModuleI
           select: { email: true },
         });
         if (user?.email.endsWith('@instagram.local')) {
-          await this.prisma.user.update({
-            where: { id: salon.userId },
-            data: { email: userInfo.email },
-          });
-          this.logger.log(
-            `Updated user email from ${user.email} to ${userInfo.email} (Google Calendar OAuth)`,
-          );
+          try {
+            await this.prisma.user.update({
+              where: { id: salon.userId },
+              data: { email: userInfo.email },
+            });
+            this.logger.log(
+              `Updated user email from ${user.email} to ${userInfo.email} (Google Calendar OAuth)`,
+            );
+          } catch {
+            // Non-fatal: email may already belong to another user (unique constraint)
+          }
         }
       }
     }

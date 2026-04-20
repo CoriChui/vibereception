@@ -10,6 +10,7 @@ import PrivacyPage from '@/pages/privacy';
 import TermsPage from '@/pages/terms';
 import DataDeletionPage from '@/pages/data-deletion';
 import DashboardLayout from '@/layouts/dashboard-layout';
+import { UpgradeGate } from '@/components/dashboard/upgrade-gate';
 import { useAuth } from '@/lib/auth-context';
 import { onboardingApi } from '@/lib/api-client';
 
@@ -213,9 +214,11 @@ export function AppRoutes() {
           <Route
             path="staff"
             element={
-              <Suspense>
-                <StaffPage />
-              </Suspense>
+              <UpgradeGate feature="Staff management">
+                <Suspense>
+                  <StaffPage />
+                </Suspense>
+              </UpgradeGate>
             }
           />
           <Route
