@@ -61,7 +61,7 @@ function PercentBadge({ current, previous }: { current: number; previous: number
   return (
     <span
       className={`inline-block text-[11px] font-medium tracking-wide ${
-        isPositive ? 'text-emerald-400' : 'text-red-400'
+        isPositive ? 'text-accent' : 'text-muted-foreground'
       }`}
     >
       {text} vs last month
