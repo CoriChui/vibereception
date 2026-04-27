@@ -228,9 +228,14 @@ export class InstagramController {
               this.logger.warn(`Webhook: no connection for IG account ${event.recipient!.id}`);
               return;
             }
+            const userName = await this.instagramService.fetchUserName(
+              connection.salon.id,
+              event.sender!.id,
+            );
             const result = await this.conversationService.processInboundMessage({
               salonId: connection.salon.id,
               externalUserId: event.sender!.id,
+              externalUserName: userName,
               channel: ConversationChannel.INSTAGRAM,
               content: event.message!.text!,
               externalMessageId: event.message!.mid,

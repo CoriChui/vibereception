@@ -482,6 +482,28 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
     }
   }
 
+  async fetchUserName(salonId: string, userId: string): Promise<string | undefined> {
+    const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
+    if (!connection) return undefined;
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    let accessToken: string;
+    try {
+      accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
+    } catch {
+      return undefined;
+    }
+    try {
+      const res = await fetch(
+        `https://graph.instagram.com/v25.0/${userId}?fields=name,username&access_token=${encodeURIComponent(accessToken)}`,
+      );
+      if (!res.ok) return undefined;
+      const data = (await res.json()) as { name?: string; username?: string };
+      return data.name || data.username || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async sendMessage(salonId: string, recipientId: string, text: string): Promise<void> {
     const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
     if (!connection) {

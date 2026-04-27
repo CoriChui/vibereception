@@ -1537,6 +1537,12 @@ export class ConversationService {
     });
 
     if (existing) {
+      if (externalUserName && !existing.externalUserName) {
+        void this.prisma.conversation.update({
+          where: { id: existing.id },
+          data: { externalUserName },
+        });
+      }
       return existing;
     }
 
