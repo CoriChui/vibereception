@@ -163,21 +163,22 @@ export class InstagramService {
     const longToken = longTokenData.access_token;
     const expiresIn = longTokenData.expires_in;
 
-    // Step 3: Fetch the canonical profile id + username. The Graph API returns
-    // `id` as a JSON string here, so no precision issue — we prefer this over
-    // the numeric `user_id` from the token exchange response.
+    // Step 3: Fetch the canonical profile id + username. The Graph API `/me`
+    // returns two IDs: `id` (app-scoped) and `user_id` (the Instagram-scoped
+    // ID used in webhook payloads as sender/recipient). We must store `user_id`
+    // so that `findConnectionByIgAccountId` can match inbound webhook events.
     let username: string | null = null;
     let displayName: string | null = null;
     let canonicalId: string | null = null;
     try {
       const profileRes = await fetch(
-        `https://graph.instagram.com/v25.0/me?fields=id,username,name&access_token=${encodeURIComponent(longToken)}`,
+        `https://graph.instagram.com/v25.0/me?fields=id,username,name,user_id&access_token=${encodeURIComponent(longToken)}`,
       );
       if (profileRes.ok) {
         const profileData = (await profileRes.json()) as Record<string, unknown>;
         username = (profileData.username as string) ?? null;
         displayName = (profileData.name as string) ?? null;
-        canonicalId = (profileData.id as string) ?? null;
+        canonicalId = (profileData.user_id as string) ?? (profileData.id as string) ?? null;
       }
     } catch (err) {
       this.logger.warn('Failed to fetch IG profile (non-fatal)', err);
