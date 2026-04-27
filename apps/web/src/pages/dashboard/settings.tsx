@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Instagram, Loader2 } from 'lucide-react';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { EditorialSubmitButton, EditorialToggle } from '@/components/ui/editorial-sheet';
@@ -278,6 +278,48 @@ export default function SettingsPage() {
 
           {/* ── Notifications ── */}
           <NotificationToggles salon={salon} />
+
+          {/* ── Instagram connection ── */}
+          <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-4">
+            <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
+              Instagram
+            </p>
+            {igConnected ? (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Instagram className="h-4 w-4 text-accent/70" strokeWidth={1.5} />
+                  <span className="text-[13px] text-foreground">
+                    Connected as <span className="font-medium">@{igUsername ?? 'unknown'}</span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await apiClient('/instagram/disconnect', { method: 'DELETE' });
+                    void queryClient.invalidateQueries({ queryKey: ['instagram'] });
+                    toast({ message: 'Instagram disconnected.' });
+                  }}
+                  className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between">
+                <p className="text-[13px] text-muted-foreground">No Instagram account connected.</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const { url } = await apiClient<{ url: string }>('/instagram/auth-url');
+                    window.location.href = url;
+                  }}
+                  className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Connect
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* ── Danger zone (Profile tab only) ── */}
           <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-4">
