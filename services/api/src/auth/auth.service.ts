@@ -222,8 +222,28 @@ export class AuthService {
       displayName: igDisplayName,
     } = await this.instagramService.exchangeCodeForAccessToken(code);
 
-    // Try to find an existing user by Instagram user ID.
+    // Try to find an existing user by Instagram user ID. Fall back to
+    // looking up via instagramConnection.instagramAccountId — older accounts
+    // may have the app-scoped ID stored in users.instagramUserId before the
+    // user_id fix, but the connection table was patched or re-created with
+    // the correct webhook-format ID.
     let user = await this.usersService.findByInstagramUserId(igUserId);
+    if (!user) {
+      const conn = await this.prisma.instagramConnection.findFirst({
+        where: { instagramAccountId: igUserId },
+        include: { salon: { select: { userId: true } } },
+      });
+      if (conn) {
+        user = await this.prisma.user.findUnique({ where: { id: conn.salon.userId } });
+        // Migrate the stale instagramUserId so future logins match directly.
+        if (user) {
+          await this.prisma.user.update({
+            where: { id: user.id },
+            data: { instagramUserId: igUserId },
+          });
+        }
+      }
+    }
     let isNewUser = false;
 
     if (user) {
