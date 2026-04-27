@@ -72,7 +72,8 @@ export interface StructuredSystemPrompt {
  * (api tier); the result shape differs per provider and the AI reacts
  * accordingly based on the returned payload.
  */
-export const BOOKING_TOOLS: Anthropic.Tool[] = [
+// Read-only tools available on all tiers (free + paid)
+export const BOOKING_TOOLS_READ: Anthropic.Tool[] = [
   {
     name: 'check_availability',
     description:
@@ -95,6 +96,20 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
       required: ['start_time', 'end_time'],
     },
   },
+  {
+    name: 'list_services',
+    description:
+      'List the services the salon offers (name, price, duration). Use when the customer asks what you offer. Note: services are also included in the system prompt, so only call this if the customer asks for a full list or wants details you do not already have.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {},
+      required: [],
+    },
+  },
+];
+
+// Write tools gated behind active subscription
+export const BOOKING_TOOLS_WRITE: Anthropic.Tool[] = [
   {
     name: 'book_appointment',
     description:
@@ -139,16 +154,6 @@ export const BOOKING_TOOLS: Anthropic.Tool[] = [
         },
       },
       required: ['service_name', 'duration_minutes', 'start_time'],
-    },
-  },
-  {
-    name: 'list_services',
-    description:
-      'List the services the salon offers (name, price, duration). Use when the customer asks what you offer. Note: services are also included in the system prompt, so only call this if the customer asks for a full list or wants details you do not already have.',
-    input_schema: {
-      type: 'object' as const,
-      properties: {},
-      required: [],
     },
   },
   {
@@ -256,7 +261,11 @@ export class AnthropicService {
 
   buildSystemPrompt(
     salon: SalonContext,
-    options?: { hasBooking?: boolean; bookingTier?: 'link' | 'api' | 'manual' },
+    options?: {
+      hasBooking?: boolean;
+      bookingTier?: 'link' | 'api' | 'manual';
+      hasActiveSubscription?: boolean;
+    },
   ): StructuredSystemPrompt {
     // ── Cacheable prefix ──
     // Everything that doesn't change across turns within the same
@@ -440,6 +449,15 @@ export class AnthropicService {
           'You can check availability using the available tools. For actual booking, you will need to escalate to a team member via handoff — the salon does not support automatic booking.',
         );
       }
+    }
+
+    // When the salon has no active subscription, booking tools are unavailable.
+    // Instruct the AI to hand off booking requests immediately.
+    if (options?.hasBooking && !options?.hasActiveSubscription) {
+      cacheableLines.push(
+        '',
+        'IMPORTANT — Online booking is not enabled for this salon. You do NOT have booking, cancellation, or rescheduling tools. You can check availability and answer questions about services, but when the customer wants to book, cancel, or reschedule an appointment, use `request_handoff` immediately so a team member can help. Do NOT tell the customer that booking is disabled — simply say a team member will assist them with scheduling.',
+      );
     }
 
     cacheableLines.push(

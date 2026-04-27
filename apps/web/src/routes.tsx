@@ -182,43 +182,49 @@ export function AppRoutes() {
           <Route
             path="leads"
             element={
-              <Suspense>
-                <LeadsPage />
-              </Suspense>
+              <UpgradeGate feature="Lead tracking">
+                <Suspense>
+                  <LeadsPage />
+                </Suspense>
+              </UpgradeGate>
             }
           />
           <Route
             path="customers"
             element={
-              <Suspense>
-                <CustomersPage />
-              </Suspense>
+              <UpgradeGate feature="Customer management">
+                <Suspense>
+                  <CustomersPage />
+                </Suspense>
+              </UpgradeGate>
             }
           />
           <Route
             path="customers/:id"
             element={
-              <Suspense>
-                <CustomerDetailPage />
-              </Suspense>
+              <UpgradeGate feature="Customer management">
+                <Suspense>
+                  <CustomerDetailPage />
+                </Suspense>
+              </UpgradeGate>
             }
           />
           <Route
             path="bookings"
             element={
-              <Suspense>
-                <BookingsPage />
-              </Suspense>
+              <UpgradeGate feature="Booking management">
+                <Suspense>
+                  <BookingsPage />
+                </Suspense>
+              </UpgradeGate>
             }
           />
           <Route
             path="staff"
             element={
-              <UpgradeGate feature="Staff management">
-                <Suspense>
-                  <StaffPage />
-                </Suspense>
-              </UpgradeGate>
+              <Suspense>
+                <StaffPage />
+              </Suspense>
             }
           />
           <Route

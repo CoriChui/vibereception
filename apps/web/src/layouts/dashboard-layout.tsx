@@ -14,11 +14,12 @@ export function useMobileTitle(title: string | null) {
   }, [title, setTitle]);
 }
 import { useQuery } from '@tanstack/react-query';
-import { Menu, LogOut } from 'lucide-react';
+import { Menu, LogOut, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { salonApi } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { useSubscription } from '@/lib/hooks/use-subscription';
 import { cn } from '@/lib/utils';
 
 /*
@@ -30,50 +31,63 @@ import { cn } from '@/lib/utils';
  */
 
 const NAV_ITEMS = [
-  { label: 'Overview', to: '/dashboard', end: true },
-  { label: 'Playground', to: '/dashboard/playground', end: false },
-  { label: 'Conversations', to: '/dashboard/conversations', end: false },
-  { label: 'Leads', to: '/dashboard/leads', end: false },
-  { label: 'Bookings', to: '/dashboard/bookings', end: false },
-  { label: 'Customers', to: '/dashboard/customers', end: false },
-  { label: 'Staff', to: '/dashboard/staff', end: false },
-  { label: 'Settings', to: '/dashboard/settings', end: false },
+  { label: 'Overview', to: '/dashboard', end: true, gated: false },
+  { label: 'Playground', to: '/dashboard/playground', end: false, gated: false },
+  { label: 'Conversations', to: '/dashboard/conversations', end: false, gated: false },
+  { label: 'Leads', to: '/dashboard/leads', end: false, gated: true },
+  { label: 'Bookings', to: '/dashboard/bookings', end: false, gated: true },
+  { label: 'Customers', to: '/dashboard/customers', end: false, gated: true },
+  { label: 'Staff', to: '/dashboard/staff', end: false, gated: false },
+  { label: 'Settings', to: '/dashboard/settings', end: false, gated: false },
 ] as const;
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
+  const { isPaid } = useSubscription();
   return (
     <nav className="flex flex-col">
-      {NAV_ITEMS.map(({ label, to, end }, index) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              'group flex items-baseline justify-between border-b border-border py-5 min-h-[44px] transition-colors',
-              isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <span className="flex items-baseline gap-4">
-                <span className="font-display text-[10px] font-light tabular-nums tracking-widest">
-                  {String(index + 1).padStart(2, '0')}
+      {NAV_ITEMS.map(({ label, to, end, gated }, index) => {
+        const locked = gated && !isPaid;
+        return (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                'group flex items-baseline justify-between border-b border-border py-5 min-h-[44px] transition-colors',
+                locked
+                  ? 'text-muted-foreground/40'
+                  : isActive
+                    ? 'text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span className="flex items-baseline gap-4">
+                  <span className="font-display text-[10px] font-light tabular-nums tracking-widest">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className="text-[13px] font-medium tracking-wide">{label}</span>
+                  {locked && <Lock className="h-2.5 w-2.5 opacity-40" strokeWidth={1.5} />}
                 </span>
-                <span className="text-[13px] font-medium tracking-wide">{label}</span>
-              </span>
-              <span
-                className={cn(
-                  'h-px w-6 bg-accent transition-all',
-                  isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-50',
-                )}
-              />
-            </>
-          )}
-        </NavLink>
-      ))}
+                <span
+                  className={cn(
+                    'h-px w-6 bg-accent transition-all',
+                    locked
+                      ? 'opacity-0'
+                      : isActive
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover:opacity-50',
+                  )}
+                />
+              </>
+            )}
+          </NavLink>
+        );
+      })}
     </nav>
   );
 }

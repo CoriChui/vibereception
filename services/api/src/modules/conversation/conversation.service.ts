@@ -23,7 +23,12 @@ import { BookingService } from '../booking/booking.service.js';
 import { EmailService } from '../email/email.service.js';
 import { InstagramService } from '../instagram/instagram.service.js';
 import { LeadService } from '../lead/lead.service.js';
-import { AnthropicService, BOOKING_TOOLS, HANDOFF_TOOLS } from './anthropic.service.js';
+import {
+  AnthropicService,
+  BOOKING_TOOLS_READ,
+  BOOKING_TOOLS_WRITE,
+  HANDOFF_TOOLS,
+} from './anthropic.service.js';
 import { DateTime } from 'luxon';
 
 const conversationWithMessagesInclude = {
@@ -281,6 +286,21 @@ export class ConversationService {
     const hasBooking = bookingCapabilities?.canCheckAvailability ?? false;
     const bookingTier = bookingCapabilities?.tier ?? 'manual';
 
+    // 6b. Check subscription status — write tools (book/cancel/reschedule)
+    //     are gated behind an active subscription. Sandbox bypasses the gate.
+    const hasActiveSubscription =
+      isSandbox ||
+      (await this.prisma.subscription
+        .findFirst({
+          where: {
+            userId: salon.userId,
+            status: { in: ['trialing', 'active'] },
+            OR: [{ trialEnd: null }, { trialEnd: { gte: new Date() } }],
+          },
+          select: { id: true },
+        })
+        .then((s) => !!s));
+
     // 7. Build system prompt with booking tier + staff + customer context
     const [{ staffMembers, staffLeastBookedSuggestion }, customerContext] = await Promise.all([
       this.buildStaffContext(salon),
@@ -304,7 +324,7 @@ export class ConversationService {
         staffLeastBookedSuggestion,
         customerContext,
       },
-      { hasBooking, bookingTier },
+      { hasBooking, bookingTier, hasActiveSubscription },
     );
 
     // 8. Filter history to user/assistant messages only and map to AnthropicService format.
@@ -326,10 +346,15 @@ export class ConversationService {
             : msg.content,
       }));
 
-    // 9. Build tools list — HANDOFF_TOOLS always included, BOOKING_TOOLS when the
-    //    active provider declares any capability (all tiers support at least
-    //    check_availability or book_appointment)
-    const tools = hasBooking ? [...HANDOFF_TOOLS, ...BOOKING_TOOLS] : [...HANDOFF_TOOLS];
+    // 9. Build tools list — read-only booking tools always included when the
+    //    provider supports them; write tools gated by hasActiveSubscription.
+    const tools = hasBooking
+      ? [
+          ...HANDOFF_TOOLS,
+          ...BOOKING_TOOLS_READ,
+          ...(hasActiveSubscription ? BOOKING_TOOLS_WRITE : []),
+        ]
+      : [...HANDOFF_TOOLS];
 
     // 10. Track whether a handoff was triggered during tool execution
     let handoffTriggered = false;
@@ -833,8 +858,10 @@ export class ConversationService {
             : msg.content,
       }));
 
-    // 9. Build tools list
-    const tools = hasBooking ? [...HANDOFF_TOOLS, ...BOOKING_TOOLS] : [...HANDOFF_TOOLS];
+    // 9. Build tools list — streaming is Playground-only (sandbox), so all tools included
+    const tools = hasBooking
+      ? [...HANDOFF_TOOLS, ...BOOKING_TOOLS_READ, ...BOOKING_TOOLS_WRITE]
+      : [...HANDOFF_TOOLS];
 
     // 10. Track handoff
     let handoffTriggered = false;
