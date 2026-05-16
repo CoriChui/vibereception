@@ -1,47 +1,75 @@
 1
-00:00:00,000 --> 00:00:07,000
-Signing in with Instagram OAuth
+00:00:00,500 --> 00:00:03,500
+Signing in via Instagram OAuth
 
 2
-00:00:08,000 --> 00:00:10,000
-Dashboard overview
+00:00:04,000 --> 00:00:07,500
+Granting permissions: profile access, comments, and message management
 
 3
-00:00:11,000 --> 00:00:13,000
-AI Playground — runs the same pipeline as real Instagram DMs
+00:00:08,000 --> 00:00:14,500
+Authorization granted — redirecting to VibeReception dashboard
 
 4
-00:00:14,000 --> 00:00:16,000
-Conversation history
+00:00:15,000 --> 00:00:19,500
+Dashboard loaded — salon overview
 
 5
-00:00:17,000 --> 00:00:20,000
-Bookings calendar
+00:00:20,000 --> 00:00:28,500
+Settings → Instagram section: connected as @vibereception_salon
 
 6
-00:00:21,000 --> 00:00:23,000
-Opening Playground to test the AI
+00:00:29,000 --> 00:00:32,500
+Switching to customer's Instagram account to send a DM
 
 7
-00:00:24,000 --> 00:00:43,000
-Sending: "Book a woman haircut for Monday at 1pm"
+00:00:33,000 --> 00:01:00,500
+Customer types a booking request to the business account
 
 8
-00:00:44,000 --> 00:00:47,000
-AI calls check_availability tool
+00:01:01,000 --> 00:01:04,500
+Message sent: "Book a woman haircut for Wednesday at 12pm"
 
 9
-00:00:48,000 --> 00:00:51,000
-Booking confirmed via book_appointment tool
+00:01:05,000 --> 00:01:14,500
+AI detects a possible mismatch — name "Konstantin" with "Woman Haircut" — and asks to confirm the intended service before booking
 
 10
-00:00:52,000 --> 00:00:54,000
-Conversation recorded in history
+00:01:15,000 --> 00:01:20,500
+Customer confirms: Man Haircut
 
 11
-00:00:55,000 --> 00:00:58,000
-Booking visible in calendar
+00:01:21,000 --> 00:01:27,500
+Message sent — AI processes the correction
 
 12
-00:00:59,000 --> 00:01:01,000
-Booking details — created by AI
+00:01:28,000 --> 00:01:33,500
+Booking confirmed via AI: Man Haircut, Wednesday April 29 at 12:00 PM
+
+13
+00:01:34,000 --> 00:01:36,500
+Back to VibeReception — opening Conversations
+
+14
+00:01:37,000 --> 00:01:40,500
+Conversation list shows the new thread from Instagram
+
+15
+00:01:41,000 --> 00:01:47,500
+Full conversation thread — AI handled the entire booking flow automatically
+
+16
+00:01:48,000 --> 00:01:53,500
+Switching to the salon's native Instagram account
+
+17
+00:01:54,000 --> 00:02:05,500
+Same conversation visible in Instagram DMs — messages delivered to the native client
+
+18
+00:02:06,000 --> 00:02:09,500
+Back to VibeReception — opening Bookings
+
+19
+00:02:10,000 --> 00:02:18,000
+Booking created by AI visible in the calendar — Man Haircut, Wed Apr 29, 12:00 PM

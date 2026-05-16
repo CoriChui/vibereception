@@ -24,7 +24,7 @@ dev:
     stripe listen --forward-to localhost:4730/api/billing/webhook > /tmp/receptionist-stripe.log 2>&1 &
     STRIPE_PID=$!
     trap "kill $TUNNEL_PID $STRIPE_PID 2>/dev/null || true" EXIT
-    echo "cloudflare tunnel started (pid $TUNNEL_PID) → https://dev.kaonstudio.uk"
+    echo "cloudflare tunnel started (pid $TUNNEL_PID) → https://vibereception.kaonstudio.uk"
     echo "stripe webhook listener started (pid $STRIPE_PID) → forwarding to /api/billing/webhook"
     echo "  (logs: /tmp/receptionist-tunnel.log, /tmp/receptionist-stripe.log)"
     pnpm dev
