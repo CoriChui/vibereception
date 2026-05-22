@@ -144,14 +144,12 @@ export class InstagramService {
       client_secret: appSecret,
       access_token: shortToken,
     });
-    // Instagram requires POST on this endpoint despite docs showing GET — the
-    // live API rejects GET with IGApiException code 100 "Unsupported request -
-    // method type: get". Same params, just moved to a form-encoded body.
-    const longTokenRes = await fetch('https://graph.instagram.com/access_token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: longTokenParams.toString(),
-    });
+    this.logger.log(
+      `[ig-debug] short-lived token len=${shortToken?.length ?? 0} prefix=${shortToken?.slice(0, 12) ?? ''}... igUserId=${igUserId}`,
+    );
+    const longTokenRes = await fetch(
+      `https://graph.instagram.com/access_token?${longTokenParams.toString()}`,
+    );
     if (!longTokenRes.ok) {
       const err = await longTokenRes.text();
       this.logger.error('Long-lived token exchange failed', err);
