@@ -19,6 +19,7 @@ describe('InstagramController.receiveWebhook — voice attachment', () => {
     fetchUserName: jest.Mock;
     transcribeVoiceMessage: jest.Mock;
     sendMessage: jest.Mock;
+    sendSenderAction: jest.Mock;
   };
   let conversationService: { processInboundMessage: jest.Mock };
 
@@ -34,6 +35,7 @@ describe('InstagramController.receiveWebhook — voice attachment', () => {
       fetchUserName: jest.fn().mockResolvedValue('Alice'),
       transcribeVoiceMessage: jest.fn().mockResolvedValue(TRANSCRIPT),
       sendMessage: jest.fn().mockResolvedValue(undefined),
+      sendSenderAction: jest.fn().mockResolvedValue(undefined),
     };
     conversationService = {
       processInboundMessage: jest.fn().mockResolvedValue({

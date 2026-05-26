@@ -241,6 +241,21 @@ export class InstagramController {
               return;
             }
 
+            // Show read receipt + typing indicator immediately, in parallel.
+            // Both calls are no-throw; failures are logged but never block AI.
+            await Promise.all([
+              this.instagramService.sendSenderAction(
+                connection.salon.id,
+                event.sender!.id,
+                'mark_seen',
+              ),
+              this.instagramService.sendSenderAction(
+                connection.salon.id,
+                event.sender!.id,
+                'typing_on',
+              ),
+            ]);
+
             let content: string;
             if (hasText) {
               content = event.message!.text!;

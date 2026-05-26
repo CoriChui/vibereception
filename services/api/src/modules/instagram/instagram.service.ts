@@ -553,6 +553,47 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
     return transcription.text;
   }
 
+  async sendSenderAction(
+    salonId: string,
+    recipientId: string,
+    action: 'mark_seen' | 'typing_on' | 'typing_off',
+  ): Promise<void> {
+    const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
+    if (!connection) return;
+
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    let accessToken: string;
+    try {
+      accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
+    } catch (err) {
+      this.logger.error('Failed to decrypt access token for sender action', err);
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `https://graph.instagram.com/v25.0/${connection.instagramAccountId}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            recipient: { id: recipientId },
+            sender_action: action,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const errBody = await res.text();
+        this.logger.warn(`sendSenderAction(${action}) failed for salon ${salonId}: ${errBody}`);
+      }
+    } catch (err) {
+      this.logger.warn(`sendSenderAction(${action}) fetch error for salon ${salonId}`, err);
+    }
+  }
+
   async sendMessage(salonId: string, recipientId: string, text: string): Promise<void> {
     const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
     if (!connection) {
