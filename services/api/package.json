@@ -45,6 +45,7 @@
     "http-proxy": "^1.18.1",
     "luxon": "^3.7.2",
     "mailersend": "^2.8.0",
+    "openai": "^6.39.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdf-parse": "^2.4.5",

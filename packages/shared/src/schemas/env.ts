@@ -82,6 +82,9 @@ export const ApiEnvSchema = z.object({
   // Anthropic (AI Conversation Engine)
   ANTHROPIC_API_KEY: z.string().optional(),
 
+  // OpenAI (Whisper transcription for Instagram voice DMs)
+  OPENAI_API_KEY: z.string().optional(),
+
   // Instagram (Meta Graph API)
   INSTAGRAM_APP_ID: z.string().optional(),
   INSTAGRAM_APP_SECRET: z.string().optional(),

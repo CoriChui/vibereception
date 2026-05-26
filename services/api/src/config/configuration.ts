@@ -55,6 +55,9 @@ export interface AppConfig {
   anthropic: {
     apiKey: string;
   };
+  openai: {
+    apiKey: string;
+  };
   instagram: {
     appId: string;
     appSecret: string;
@@ -131,6 +134,9 @@ export const configuration = (): AppConfig => {
     },
     anthropic: {
       apiKey: env.ANTHROPIC_API_KEY ?? '',
+    },
+    openai: {
+      apiKey: env.OPENAI_API_KEY ?? '',
     },
     instagram: {
       appId: env.INSTAGRAM_APP_ID ?? '',

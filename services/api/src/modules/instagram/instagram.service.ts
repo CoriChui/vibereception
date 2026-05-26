@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { ConfigService } from '@nestjs/config';
 import type { InstagramConnection } from '@prisma/client';
 import Anthropic from '@anthropic-ai/sdk';
+import OpenAI, { toFile } from 'openai';
 import { ErrorCodes } from '@receptionist/shared';
 import type { AppConfig } from '../../config/configuration.js';
 import { decrypt, encrypt } from '../../common/crypto.js';
@@ -506,6 +507,43 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
     } catch {
       return undefined;
     }
+  }
+
+  async transcribeVoiceMessage(salonId: string, audioUrl: string): Promise<string> {
+    const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
+    if (!connection) {
+      throw new NotFoundException({
+        errors: [
+          { code: ErrorCodes.INSTAGRAM.CONNECTION_NOT_FOUND, message: 'Instagram not connected' },
+        ],
+      });
+    }
+    const encryptionKey = this.config.get('encryptionKey', { infer: true });
+    const accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
+
+    const audioRes = await fetch(audioUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!audioRes.ok) {
+      const errBody = await audioRes.text().catch(() => '');
+      this.logger.error(`Voice audio download failed (${audioRes.status}): ${errBody}`);
+      throw new BadRequestException({
+        errors: [
+          {
+            code: ErrorCodes.INSTAGRAM.VOICE_TRANSCRIPTION_FAILED,
+            message: 'Failed to download voice attachment',
+          },
+        ],
+      });
+    }
+    const audioBuffer = await audioRes.arrayBuffer();
+
+    const openai = new OpenAI({ apiKey: this.config.get('openai.apiKey', { infer: true }) });
+    const transcription = await openai.audio.transcriptions.create({
+      file: await toFile(Buffer.from(audioBuffer), 'voice.mp4', { type: 'audio/mp4' }),
+      model: 'whisper-1',
+    });
+    return transcription.text;
   }
 
   async sendMessage(salonId: string, recipientId: string, text: string): Promise<void> {

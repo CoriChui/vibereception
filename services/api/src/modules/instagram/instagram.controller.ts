@@ -45,11 +45,19 @@ function authCookieOptions(isProduction: boolean) {
   };
 }
 
+interface WebhookAttachment {
+  type?: string;
+  payload?: { url?: string };
+}
+
 interface WebhookMessagingEntry {
   sender?: { id: string };
   recipient?: { id: string };
-  message?: { mid?: string; text?: string };
+  message?: { mid?: string; text?: string; attachments?: WebhookAttachment[] };
 }
+
+const VOICE_FALLBACK_MESSAGE =
+  "Sorry, I couldn't hear your voice message — could you type it instead?";
 
 interface WebhookEntry {
   messaging?: WebhookMessagingEntry[];
@@ -216,9 +224,13 @@ export class InstagramController {
     for (const entry of entries) {
       const messagingEvents = entry.messaging ?? [];
       for (const event of messagingEvents) {
-        if (!event.message?.text || !event.sender?.id || !event.recipient?.id) {
-          continue;
-        }
+        if (!event.sender?.id || !event.recipient?.id) continue;
+        const hasText = typeof event.message?.text === 'string' && event.message.text.length > 0;
+        const audioAttachment = event.message?.attachments?.find(
+          (a) => a.type === 'audio' && typeof a.payload?.url === 'string',
+        );
+        if (!hasText && !audioAttachment) continue;
+
         void (async () => {
           try {
             const connection = await this.instagramService.findConnectionByIgAccountId(
@@ -228,6 +240,35 @@ export class InstagramController {
               this.logger.warn(`Webhook: no connection for IG account ${event.recipient!.id}`);
               return;
             }
+
+            let content: string;
+            if (hasText) {
+              content = event.message!.text!;
+            } else {
+              try {
+                content = await this.instagramService.transcribeVoiceMessage(
+                  connection.salon.id,
+                  audioAttachment!.payload!.url!,
+                );
+              } catch (err) {
+                this.logger.error('Voice message transcription failed', err);
+                await this.instagramService.sendMessage(
+                  connection.salon.id,
+                  event.sender!.id,
+                  VOICE_FALLBACK_MESSAGE,
+                );
+                return;
+              }
+              if (!content || content.trim().length === 0) {
+                await this.instagramService.sendMessage(
+                  connection.salon.id,
+                  event.sender!.id,
+                  VOICE_FALLBACK_MESSAGE,
+                );
+                return;
+              }
+            }
+
             const userName = await this.instagramService.fetchUserName(
               connection.salon.id,
               event.sender!.id,
@@ -237,7 +278,7 @@ export class InstagramController {
               externalUserId: event.sender!.id,
               externalUserName: userName,
               channel: ConversationChannel.INSTAGRAM,
-              content: event.message!.text!,
+              content,
               externalMessageId: event.message!.mid,
             });
             // Skip sending the AI reply if handoff was triggered — the
