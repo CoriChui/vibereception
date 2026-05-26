@@ -47,7 +47,7 @@ describe('InstagramService.transcribeVoiceMessage', () => {
     config = {
       get: jest.fn((key: string) => {
         if (key === 'encryptionKey') return 'test-encryption-key';
-        if (key === 'openai.apiKey') return 'sk-test-openai';
+        if (key === 'groq.apiKey') return 'gsk-test-groq';
         return undefined;
       }),
     };
@@ -95,13 +95,28 @@ describe('InstagramService.transcribeVoiceMessage', () => {
     );
   });
 
-  it('calls OpenAI Whisper with the whisper-1 model', async () => {
+  it('calls Groq Whisper with the whisper-large-v3-turbo model', async () => {
     mockTranscriptionCreate.mockResolvedValue({ text: 'anything' });
 
     await service.transcribeVoiceMessage(SALON_ID, AUDIO_URL);
 
     expect(mockTranscriptionCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'whisper-1' }),
+      expect.objectContaining({ model: 'whisper-large-v3-turbo' }),
+    );
+  });
+
+  it('uses the Groq API host (api.groq.com) via the OpenAI-compatible base URL', async () => {
+    mockTranscriptionCreate.mockResolvedValue({ text: 'anything' });
+    const openAiModule = jest.requireMock('openai');
+    const openAiCtor = (openAiModule as { default: jest.Mock }).default;
+
+    await service.transcribeVoiceMessage(SALON_ID, AUDIO_URL);
+
+    expect(openAiCtor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'gsk-test-groq',
+        baseURL: expect.stringContaining('api.groq.com'),
+      }),
     );
   });
 

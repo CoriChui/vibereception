@@ -538,10 +538,17 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
     }
     const audioBuffer = await audioRes.arrayBuffer();
 
-    const openai = new OpenAI({ apiKey: this.config.get('openai.apiKey', { infer: true }) });
-    const transcription = await openai.audio.transcriptions.create({
+    // Groq exposes an OpenAI-compatible API at /openai/v1, so we reuse the
+    // OpenAI SDK with a custom baseURL. Groq's whisper-large-v3-turbo is ~9×
+    // cheaper ($0.04/hr vs $0.36/hr) and ~5× faster than OpenAI's whisper-1
+    // with comparable accuracy.
+    const groq = new OpenAI({
+      apiKey: this.config.get('groq.apiKey', { infer: true }),
+      baseURL: 'https://api.groq.com/openai/v1',
+    });
+    const transcription = await groq.audio.transcriptions.create({
       file: await toFile(Buffer.from(audioBuffer), 'voice.mp4', { type: 'audio/mp4' }),
-      model: 'whisper-1',
+      model: 'whisper-large-v3-turbo',
     });
     return transcription.text;
   }

@@ -58,6 +58,9 @@ export interface AppConfig {
   openai: {
     apiKey: string;
   };
+  groq: {
+    apiKey: string;
+  };
   instagram: {
     appId: string;
     appSecret: string;
@@ -137,6 +140,9 @@ export const configuration = (): AppConfig => {
     },
     openai: {
       apiKey: env.OPENAI_API_KEY ?? '',
+    },
+    groq: {
+      apiKey: env.GROQ_API_KEY ?? '',
     },
     instagram: {
       appId: env.INSTAGRAM_APP_ID ?? '',
