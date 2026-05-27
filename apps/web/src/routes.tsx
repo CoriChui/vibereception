@@ -15,7 +15,6 @@ import { useAuth } from '@/lib/auth-context';
 import { onboardingApi } from '@/lib/api-client';
 
 const HomePage = lazy(() => import('@/pages/dashboard/home'));
-const AnalyticsPage = lazy(() => import('@/pages/dashboard/insights'));
 const PlaygroundPage = lazy(() => import('@/pages/dashboard/playground'));
 const ConversationsPage = lazy(() => import('@/pages/dashboard/conversations'));
 const ConversationDetailPage = lazy(() => import('@/pages/dashboard/conversation-detail'));
@@ -156,14 +155,7 @@ export function AppRoutes() {
               </Suspense>
             }
           />
-          <Route
-            path="analytics"
-            element={
-              <Suspense>
-                <AnalyticsPage />
-              </Suspense>
-            }
-          />
+          <Route path="analytics" element={<Navigate to="/dashboard" replace />} />
           <Route
             path="playground"
             element={
