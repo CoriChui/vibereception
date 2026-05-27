@@ -218,10 +218,15 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
           </div>
         )}
 
-        <div className="flex items-center gap-4 sm:gap-6 pt-2">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-2">
           <EditorialSubmitButton type="button" onClick={() => setShowReimport(true)}>
             Re-import history
           </EditorialSubmitButton>
+          {enabled.length > 1 && (
+            <EditorialCancelButton type="button" onClick={() => setShowConnect(true)}>
+              Change provider
+            </EditorialCancelButton>
+          )}
           <EditorialCancelButton type="button" onClick={() => setShowDisconnect(true)}>
             Disconnect
           </EditorialCancelButton>
