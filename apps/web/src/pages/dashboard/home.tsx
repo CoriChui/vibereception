@@ -97,7 +97,7 @@ function TodaySection({ data, loading }: { data?: HomeSummaryData; loading: bool
             <StatCard
               label="Needs attention"
               value={data.today.needsAttention}
-              description="Awaiting handoff"
+              description="Awaiting your reply"
               variant="warning"
             />
           </>
@@ -138,7 +138,11 @@ function ThisWeekSection({ data, loading }: { data?: HomeSummaryData; loading: b
               description={wow ?? 'No prior week to compare'}
             />
             <StatCard label="Conversion" value={`${conversionRate}%`} description="DM → booking" />
-            <StatCard label="Handoffs" value={data.thisWeek.handoffs} description="Passed to you" />
+            <StatCard
+              label="Taken over"
+              value={data.thisWeek.handoffs}
+              description="Conversations you took over"
+            />
           </>
         )}
       </div>

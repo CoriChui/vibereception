@@ -291,7 +291,7 @@ export default function PlaygroundPage() {
               <MessageBubble key={msg.id} message={msg} />
             ))}
             {/* Handoff notice — shown after the AI reply when the AI chose to
-              escalate this turn to a human via request_handoff. In real
+              escalate this turn to a human via escalate_to_human. In real
               Instagram this state triggers an outbound holding DM + email
               to the salon owner; in Playground both are suppressed so the
               salon owner can preview the handoff UX without triggering
