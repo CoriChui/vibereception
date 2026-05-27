@@ -133,6 +133,22 @@ export default function ConversationDetailPage() {
     },
   });
 
+  const takeOverMutation = useMutation({
+    mutationFn: () => conversationApi.takeOver(salonId, conversationId!),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+  });
+
+  const handBackMutation = useMutation({
+    mutationFn: () => conversationApi.handBackToAi(salonId, conversationId!),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+  });
+
   const userName = conversation
     ? (conversation.externalUserName ?? conversation.externalUserId)
     : '—';
@@ -149,12 +165,37 @@ export default function ConversationDetailPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 pb-16 sm:p-6 md:p-10 lg:pb-10">
       <header className="hidden space-y-4 md:space-y-6 lg:block">
-        <h1
-          className="font-display text-[36px] md:text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
-          style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
-        >
-          {userName}
-        </h1>
+        <div className="flex items-start justify-between gap-6">
+          <h1
+            className="font-display text-[36px] md:text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
+            style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
+          >
+            {userName}
+          </h1>
+          {conversation && (
+            <div className="pt-2">
+              {conversation.assignedTo === 'AI' ? (
+                <button
+                  type="button"
+                  onClick={() => takeOverMutation.mutate()}
+                  disabled={takeOverMutation.isPending}
+                  className="text-[10px] uppercase tracking-[0.2em] text-accent hover:underline disabled:opacity-50"
+                >
+                  {takeOverMutation.isPending ? 'Taking over…' : 'Take over →'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handBackMutation.mutate()}
+                  disabled={handBackMutation.isPending}
+                  className="text-[10px] uppercase tracking-[0.2em] text-accent hover:underline disabled:opacity-50"
+                >
+                  {handBackMutation.isPending ? 'Handing back…' : 'Hand back to AI →'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <div className="h-px w-12 bg-accent" />
       </header>
 
@@ -176,6 +217,27 @@ export default function ConversationDetailPage() {
           <span className="text-[11px] font-light italic text-muted-foreground">
             {conversation.externalUserId}
           </span>
+          <div className="ml-auto">
+            {conversation.assignedTo === 'AI' ? (
+              <button
+                type="button"
+                onClick={() => takeOverMutation.mutate()}
+                disabled={takeOverMutation.isPending}
+                className="text-[10px] uppercase tracking-[0.2em] text-accent hover:underline disabled:opacity-50"
+              >
+                {takeOverMutation.isPending ? 'Taking over…' : 'Take over →'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handBackMutation.mutate()}
+                disabled={handBackMutation.isPending}
+                className="text-[10px] uppercase tracking-[0.2em] text-accent hover:underline disabled:opacity-50"
+              >
+                {handBackMutation.isPending ? 'Handing back…' : 'Hand back to AI →'}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
