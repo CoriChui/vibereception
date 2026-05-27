@@ -243,10 +243,10 @@ export class ConversationService {
       },
     });
 
-    // 4a. If conversation is in HANDOFF status, queue the message for staff and return early
-    if (conversation.status === ConversationStatus.HANDOFF) {
+    // 4a. If conversation is assigned to a human owner, queue the message for the owner and skip AI
+    if (conversation.assignedTo === 'HUMAN') {
       this.logger.log(
-        `Conversation ${conversation.id} is in HANDOFF — message queued for staff, skipping AI`,
+        `Conversation ${conversation.id} assignedTo=HUMAN — message queued for owner, skipping AI`,
       );
       return {
         conversationId: conversation.id,
@@ -816,10 +816,10 @@ export class ConversationService {
       },
     });
 
-    // 4a. If conversation is in HANDOFF status, skip AI
-    if (conversation.status === ConversationStatus.HANDOFF) {
+    // 4a. If conversation is assigned to a human owner, skip AI
+    if (conversation.assignedTo === 'HUMAN') {
       this.logger.log(
-        `Conversation ${conversation.id} is in HANDOFF — message queued for staff, skipping AI`,
+        `Conversation ${conversation.id} assignedTo=HUMAN — message queued for owner, skipping AI`,
       );
       return {
         conversationId: conversation.id,

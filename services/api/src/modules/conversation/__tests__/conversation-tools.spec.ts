@@ -935,7 +935,7 @@ describe('ConversationService tool handlers', () => {
       );
     });
 
-    it('skips AI when conversation is in HANDOFF status', async () => {
+    it('skips AI when conversation is assigned to HUMAN', async () => {
       const { service, mockPrisma, mockAnthropicService } = buildService({
         toolName: 'list_services',
         toolInput: {},
@@ -944,6 +944,7 @@ describe('ConversationService tool handlers', () => {
       (mockPrisma.conversation.findFirst as jest.Mock).mockResolvedValue({
         ...TEST_CONVERSATION,
         status: 'HANDOFF',
+        assignedTo: 'HUMAN',
       });
 
       const result = await service.processInboundMessage(INBOUND_PARAMS);
