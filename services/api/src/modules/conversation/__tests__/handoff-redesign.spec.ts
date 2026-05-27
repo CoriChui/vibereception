@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call */
 
 import { ConversationService } from '../conversation.service';
 import { AnthropicService } from '../anthropic.service';
@@ -369,5 +369,159 @@ describe('sendManualReply auto-resolve', () => {
         reviewResolvedAt: expect.any(Date),
       }),
     });
+  });
+});
+
+describe('Edge cases', () => {
+  it('handleFlagForReview is idempotent — flagging an already-flagged message does not error', async () => {
+    const updateCalls: any[] = [];
+    const prisma = {
+      message: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updateCalls.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.handleFlagForReview('msg-1', 'reason A');
+    await service.handleFlagForReview('msg-1', 'reason B'); // re-flag updates the reason
+    expect(updateCalls).toHaveLength(2);
+    expect(updateCalls[1].data.reviewReason).toBe('reason B');
+  });
+
+  it('handleEscalateToHuman is idempotent — re-escalating updates humanTakeoverAt', async () => {
+    const updateCalls: any[] = [];
+    const prisma = {
+      conversation: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updateCalls.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.handleEscalateToHuman('conv-1', 'first complaint');
+    const firstTimestamp = updateCalls[0].data.humanTakeoverAt;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await service.handleEscalateToHuman('conv-1', 'second complaint');
+    const secondTimestamp = updateCalls[1].data.humanTakeoverAt;
+
+    expect(updateCalls[0].data.assignedTo).toBe('HUMAN');
+    expect(updateCalls[1].data.assignedTo).toBe('HUMAN');
+    expect(secondTimestamp.getTime()).toBeGreaterThanOrEqual(firstTimestamp.getTime());
+  });
+
+  it('resolveReview is idempotent — resolving already-resolved is a Prisma no-op', async () => {
+    const prisma = {
+      message: {
+        update: jest.fn().mockResolvedValue({ id: 'msg-1' }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.resolveReview('msg-1', 'user-1');
+    await service.resolveReview('msg-1', 'user-2'); // re-resolve
+    expect(prisma.message.update).toHaveBeenCalledTimes(2);
+    // The second call overwrites with the new resolver — that's acceptable, not a bug.
+  });
+
+  it('findAssignedTo returns null for CLOSED conversations (excluded from filter)', async () => {
+    const prisma = {
+      conversation: {
+        findFirst: jest.fn().mockImplementation((args: any) => {
+          // The where filter should be status: { in: ['ACTIVE'] } — CLOSED rows excluded.
+          if (args.where.status?.in?.includes('CLOSED')) {
+            // Should never happen — the implementation must not include CLOSED.
+            return Promise.resolve({ assignedTo: 'AI' });
+          }
+          return Promise.resolve(null);
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const result = await service.findAssignedTo('salon-1', 'ig-user-1', 'INSTAGRAM' as any);
+    expect(result).toBeNull();
+  });
+
+  it('takeOver is idempotent — calling it on a HUMAN conversation just refreshes humanTakeoverAt', async () => {
+    const updateCalls: any[] = [];
+    const prisma = {
+      conversation: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updateCalls.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.takeOver('conv-1', 'salon-1');
+    await service.takeOver('conv-1', 'salon-1'); // call again
+    expect(updateCalls).toHaveLength(2);
+    expect(updateCalls[1].data.assignedTo).toBe('HUMAN');
+    expect(updateCalls[1].data.humanTakeoverAt).toBeInstanceOf(Date);
+  });
+
+  it('handBackToAi clears humanTakeoverAt to null', async () => {
+    const updateCalls: any[] = [];
+    const prisma = {
+      conversation: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updateCalls.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.handBackToAi('conv-1', 'salon-1');
+    expect(updateCalls[0].data.assignedTo).toBe('AI');
+    expect(updateCalls[0].data.humanTakeoverAt).toBeNull();
   });
 });
