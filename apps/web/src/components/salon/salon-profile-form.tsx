@@ -21,7 +21,11 @@ import {
 } from '@/components/ui/editorial-sheet';
 
 // ── Timezones ───────────────────────────────────────────────────────────────
-const US_TIMEZONES = [
+// Curated list covering the regions where VibeReception salons exist or are
+// likely to onboard soon. On first onboarding we auto-select the user's
+// browser-resolved timezone (via Intl) so most users never have to touch it.
+const COMMON_TIMEZONES = [
+  // Americas
   { value: 'America/New_York', label: 'Eastern Time (ET)' },
   { value: 'America/Chicago', label: 'Central Time (CT)' },
   { value: 'America/Denver', label: 'Mountain Time (MT)' },
@@ -29,7 +33,54 @@ const US_TIMEZONES = [
   { value: 'America/Anchorage', label: 'Alaska Time (AKT)' },
   { value: 'Pacific/Honolulu', label: 'Hawaii Time (HT)' },
   { value: 'America/Phoenix', label: 'Arizona (no DST)' },
+  { value: 'America/Toronto', label: 'Toronto / Montreal' },
+  { value: 'America/Vancouver', label: 'Vancouver' },
+  { value: 'America/Mexico_City', label: 'Mexico City' },
+  { value: 'America/Sao_Paulo', label: 'São Paulo' },
+  // Europe
+  { value: 'Europe/London', label: 'London / Dublin' },
+  { value: 'Europe/Paris', label: 'Paris' },
+  { value: 'Europe/Berlin', label: 'Berlin / Amsterdam' },
+  { value: 'Europe/Madrid', label: 'Madrid / Lisbon' },
+  { value: 'Europe/Rome', label: 'Rome' },
+  { value: 'Europe/Warsaw', label: 'Warsaw' },
+  { value: 'Europe/Bucharest', label: 'Bucharest' },
+  { value: 'Europe/Riga', label: 'Riga / Tallinn / Vilnius' },
+  { value: 'Europe/Helsinki', label: 'Helsinki' },
+  { value: 'Europe/Athens', label: 'Athens / Sofia' },
+  { value: 'Europe/Istanbul', label: 'Istanbul' },
+  { value: 'Europe/Moscow', label: 'Moscow / St. Petersburg' },
+  { value: 'Europe/Kiev', label: 'Kyiv' },
+  // Middle East / Africa
+  { value: 'Asia/Dubai', label: 'Dubai / Abu Dhabi' },
+  { value: 'Asia/Jerusalem', label: 'Tel Aviv / Jerusalem' },
+  { value: 'Africa/Cairo', label: 'Cairo' },
+  { value: 'Africa/Johannesburg', label: 'Johannesburg' },
+  // Asia / Pacific
+  { value: 'Asia/Almaty', label: 'Almaty / Tashkent' },
+  { value: 'Asia/Bangkok', label: 'Bangkok / Jakarta' },
+  { value: 'Asia/Singapore', label: 'Singapore / Kuala Lumpur' },
+  { value: 'Asia/Hong_Kong', label: 'Hong Kong' },
+  { value: 'Asia/Shanghai', label: 'Shanghai / Beijing' },
+  { value: 'Asia/Tokyo', label: 'Tokyo' },
+  { value: 'Asia/Seoul', label: 'Seoul' },
+  { value: 'Australia/Sydney', label: 'Sydney / Melbourne' },
+  { value: 'Australia/Perth', label: 'Perth' },
+  { value: 'Pacific/Auckland', label: 'Auckland' },
 ] as const;
+
+/**
+ * Resolve the user's local IANA timezone via Intl. Falls back to
+ * America/New_York when the browser doesn't expose one (rare).
+ */
+function detectBrowserTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz || 'America/New_York';
+  } catch {
+    return 'America/New_York';
+  }
+}
 
 // ── Form schema ──────────────────────────────────────────────────────────────
 //
@@ -102,7 +153,7 @@ export function SalonProfileForm({
       description: '',
       phone: '',
       address: '',
-      timezone: 'America/New_York',
+      timezone: detectBrowserTimezone(),
       currency: 'USD',
       ...defaultValues,
     },
@@ -224,24 +275,33 @@ export function SalonProfileForm({
         <Controller
           control={control}
           name="timezone"
-          render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger
-                id="salon-timezone"
-                className={EDITORIAL_SELECT_TRIGGER}
-                aria-invalid={!!errors.timezone}
-              >
-                <SelectValue placeholder="Select timezone" />
-              </SelectTrigger>
-              <SelectContent>
-                {US_TIMEZONES.map((tz) => (
-                  <SelectItem key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          render={({ field }) => {
+            // Ensure the current value is always present in the dropdown.
+            // If the salon has a timezone outside our curated list
+            // (e.g. saved from a different region), graft it in at the top.
+            const inList = COMMON_TIMEZONES.some((tz) => tz.value === field.value);
+            const options = inList
+              ? COMMON_TIMEZONES
+              : [{ value: field.value, label: field.value }, ...COMMON_TIMEZONES];
+            return (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger
+                  id="salon-timezone"
+                  className={EDITORIAL_SELECT_TRIGGER}
+                  aria-invalid={!!errors.timezone}
+                >
+                  <SelectValue placeholder="Select timezone" />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((tz) => (
+                    <SelectItem key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            );
+          }}
         />
       </EditorialField>
 
