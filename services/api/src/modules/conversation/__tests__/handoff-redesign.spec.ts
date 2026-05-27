@@ -195,3 +195,60 @@ describe('processInboundMessage routing — assignedTo gate', () => {
     expect(result.handedOff).toBe(true);
   });
 });
+
+describe('sendManualReply auto-resolve', () => {
+  it('auto-resolves all open flags on the conversation when owner sends manual reply', async () => {
+    const conversationId = 'conv-1';
+    const salonId = 'salon-1';
+    const updateManyCalls: any[] = [];
+
+    const prisma = {
+      conversation: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: conversationId,
+          salonId,
+          status: 'HANDOFF',
+          assignedTo: 'HUMAN',
+          externalUserId: 'ig-1',
+          channel: 'INSTAGRAM',
+        }),
+        update: jest.fn().mockResolvedValue({ id: conversationId }),
+      },
+      message: {
+        create: jest.fn().mockResolvedValue({
+          id: 'staff-msg-1',
+          conversationId,
+          content: 'Sorry for delay',
+          role: 'ASSISTANT',
+          createdAt: new Date(),
+        }),
+        updateMany: jest.fn().mockImplementation((args: any) => {
+          updateManyCalls.push(args);
+          return Promise.resolve({ count: 2 });
+        }),
+      },
+      salon: { findUnique: jest.fn().mockResolvedValue({ userId: 'owner-1' }) },
+    };
+
+    const instagramService = { sendMessage: jest.fn().mockResolvedValue(undefined) };
+
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      instagramService as any,
+    );
+
+    await service.sendManualReply(conversationId, salonId, 'Hi! Sorry for the delay.');
+
+    expect(updateManyCalls[0]).toEqual({
+      where: { conversationId, needsReview: true, reviewResolvedAt: null },
+      data: expect.objectContaining({
+        needsReview: false,
+        reviewResolvedAt: expect.any(Date),
+      }),
+    });
+  });
+});

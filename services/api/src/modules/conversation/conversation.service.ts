@@ -1444,6 +1444,16 @@ export class ConversationService {
       },
     });
 
+    // Auto-resolve open flags — the owner just replied, treating that as acknowledgement
+    // of any flagged items in this conversation.
+    await this.prisma.message.updateMany({
+      where: { conversationId, needsReview: true, reviewResolvedAt: null },
+      data: {
+        needsReview: false,
+        reviewResolvedAt: new Date(),
+      },
+    });
+
     // Fire-and-forget: send DM to customer
     try {
       await this.instagramService.sendMessage(salonId, conversation.externalUserId, content);
