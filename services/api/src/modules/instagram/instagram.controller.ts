@@ -241,20 +241,30 @@ export class InstagramController {
               return;
             }
 
-            // Show read receipt + typing indicator immediately, in parallel.
-            // Both calls are no-throw; failures are logged but never block AI.
-            await Promise.all([
-              this.instagramService.sendSenderAction(
-                connection.salon.id,
-                event.sender!.id,
-                'mark_seen',
-              ),
-              this.instagramService.sendSenderAction(
+            // Peek at the conversation's assignedTo state — when the salon
+            // owner has taken over the thread, the AI won't respond, so
+            // `typing_on` would mislead the customer into expecting a reply.
+            const assignedTo = await this.conversationService.findAssignedTo(
+              connection.salon.id,
+              event.sender!.id,
+              ConversationChannel.INSTAGRAM,
+            );
+
+            // mark_seen always fires — the customer's message was read regardless of mode.
+            await this.instagramService.sendSenderAction(
+              connection.salon.id,
+              event.sender!.id,
+              'mark_seen',
+            );
+
+            // typing_on only fires when AI is actually going to respond.
+            if (assignedTo !== 'HUMAN') {
+              await this.instagramService.sendSenderAction(
                 connection.salon.id,
                 event.sender!.id,
                 'typing_on',
-              ),
-            ]);
+              );
+            }
 
             let content: string;
             if (hasText) {

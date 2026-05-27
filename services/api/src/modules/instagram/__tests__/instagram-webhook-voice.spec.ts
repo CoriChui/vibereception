@@ -21,7 +21,10 @@ describe('InstagramController.receiveWebhook — voice attachment', () => {
     sendMessage: jest.Mock;
     sendSenderAction: jest.Mock;
   };
-  let conversationService: { processInboundMessage: jest.Mock };
+  let conversationService: {
+    processInboundMessage: jest.Mock;
+    findAssignedTo: jest.Mock;
+  };
 
   const IG_ACCOUNT_ID = 'recipient-ig-1';
   const SENDER_ID = 'sender-igsid';
@@ -42,6 +45,7 @@ describe('InstagramController.receiveWebhook — voice attachment', () => {
         handedOff: false,
         assistantContent: 'Sure! Tomorrow at 3pm works.',
       }),
+      findAssignedTo: jest.fn().mockResolvedValue('AI'),
     };
 
     controller = new InstagramController(

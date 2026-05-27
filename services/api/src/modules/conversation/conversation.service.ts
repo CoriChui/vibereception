@@ -1603,6 +1603,31 @@ export class ConversationService {
     return { conversations, total };
   }
 
+  /**
+   * Peek at the assignedTo state for a conversation matching salon + external
+   * user + channel. Used by the Instagram webhook to decide whether to send
+   * `typing_on` — when the conversation has been taken over by a human owner,
+   * the AI won't respond, so showing a typing indicator would mislead the
+   * customer. Returns null when no active/handoff conversation exists.
+   */
+  async findAssignedTo(
+    salonId: string,
+    externalUserId: string,
+    channel: ConversationChannel,
+  ): Promise<'AI' | 'HUMAN' | null> {
+    const conversation = await this.prisma.conversation.findFirst({
+      where: {
+        salonId,
+        externalUserId,
+        channel,
+        isSandbox: false,
+        status: { in: ['ACTIVE', 'HANDOFF'] }, // keep HANDOFF until enum cleanup task
+      },
+      select: { assignedTo: true },
+    });
+    return conversation?.assignedTo ?? null;
+  }
+
   private async findOrCreateConversation(
     salonId: string,
     externalUserId: string,

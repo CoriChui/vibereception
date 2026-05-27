@@ -196,6 +196,48 @@ describe('processInboundMessage routing — assignedTo gate', () => {
   });
 });
 
+describe('findAssignedTo', () => {
+  it('returns the assignedTo state for an existing conversation', async () => {
+    const prisma = {
+      conversation: {
+        findFirst: jest.fn().mockResolvedValue({ assignedTo: 'HUMAN' }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const result = await service.findAssignedTo('salon-1', 'ig-user-123', 'INSTAGRAM' as any);
+
+    expect(result).toBe('HUMAN');
+  });
+
+  it('returns null when no conversation exists', async () => {
+    const prisma = {
+      conversation: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    const result = await service.findAssignedTo('salon-1', 'ig-user-123', 'INSTAGRAM' as any);
+
+    expect(result).toBe(null);
+  });
+});
+
 describe('sendManualReply auto-resolve', () => {
   it('auto-resolves all open flags on the conversation when owner sends manual reply', async () => {
     const conversationId = 'conv-1';
