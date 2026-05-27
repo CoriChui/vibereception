@@ -415,21 +415,6 @@ export class ConversationService {
         return JSON.stringify({ customer_reply: customerReply });
       }
 
-      if (name === 'request_handoff') {
-        const reason = (input.reason as string | undefined) ?? 'No reason provided';
-        handoffMessage = (input.message as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
-        try {
-          await this.triggerHandoff(conversation.id, salonId, reason, handoffMessage ?? undefined);
-          handoffTriggered = true;
-        } catch (err) {
-          this.logger.error('triggerHandoff failed during tool call', err);
-        }
-        return JSON.stringify({
-          success: true,
-          message: 'Handoff triggered. Staff will follow up.',
-        });
-      }
-
       if (name === 'check_availability') {
         try {
           // Resolve service name to serviceId so availability uses the correct
@@ -709,7 +694,7 @@ export class ConversationService {
     // standard holding message (the same text the customer receives via
     // DM in production) instead of whatever Claude generated — this keeps
     // the Playground preview accurate and avoids empty bubbles when Claude
-    // returns no text after request_handoff.
+    // returns no text after escalate_to_human.
     const savedContent = handoffTriggered
       ? (handoffMessage ?? HANDOFF_HOLDING_MESSAGE)
       : assistantContent;
@@ -945,21 +930,6 @@ export class ConversationService {
           this.logger.error('handleEscalateToHuman failed during tool call', err);
         }
         return JSON.stringify({ customer_reply: customerReply });
-      }
-
-      if (name === 'request_handoff') {
-        const reason = (input.reason as string | undefined) ?? 'No reason provided';
-        handoffMessage = (input.message as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
-        try {
-          await this.triggerHandoff(conversation.id, salonId, reason, handoffMessage ?? undefined);
-          handoffTriggered = true;
-        } catch (err) {
-          this.logger.error('triggerHandoff failed during tool call', err);
-        }
-        return JSON.stringify({
-          success: true,
-          message: 'Handoff triggered. Staff will follow up.',
-        });
       }
 
       if (name === 'check_availability') {

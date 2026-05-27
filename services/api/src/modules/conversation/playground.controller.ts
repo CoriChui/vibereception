@@ -217,7 +217,7 @@ export class PlaygroundController {
           if (!handoffSeen) sendEvent('text_delta', { text });
         },
         onToolCall: (name) => {
-          if (name === 'request_handoff') handoffSeen = true;
+          if (name === 'escalate_to_human') handoffSeen = true;
           sendEvent('tool_call', { name });
         },
       });

@@ -252,20 +252,6 @@ export const HANDOFF_TOOLS: Anthropic.Tool[] = [
       required: ['reason', 'customer_reply'],
     },
   },
-  // DEPRECATED — keep temporarily during rollout; removed in Phase 11
-  {
-    name: 'request_handoff',
-    description:
-      'DEPRECATED — use escalate_to_human instead. Falls back to escalate_to_human behavior.',
-    input_schema: {
-      type: 'object' as const,
-      properties: {
-        reason: { type: 'string' },
-        message: { type: 'string' },
-      },
-      required: ['reason', 'message'],
-    },
-  },
 ];
 
 const MAX_TOOL_ITERATIONS = 5;
@@ -510,7 +496,6 @@ export class AnthropicService {
       '  * Customer references long-term personal history you do not have context for',
       '- When you call escalate_to_human, you are giving up the wheel — the AI goes silent until the owner hands back.',
       '- Service-description questions, recommendation questions, simple availability questions → answer what you can and use flag_for_review for the gaps. Do NOT escalate.',
-      '- Do NOT use the deprecated request_handoff tool. Always use escalate_to_human (or flag_for_review) instead.',
     );
 
     // ── Dynamic suffix ──
@@ -746,7 +731,7 @@ export class AnthropicService {
         }
 
         // end_turn or no tools — extract and return text.
-        // Claude may return no text after a tool call like request_handoff
+        // Claude may return no text after a tool call like escalate_to_human
         // when the prompt says "don't send a holding message yourself".
         const textBlock = response.content.find(
           (block): block is Anthropic.TextBlock => block.type === 'text',
@@ -943,7 +928,7 @@ export class AnthropicService {
         }
 
         // end_turn or no tools — extract and return text.
-        // Claude may return no text after a tool call like request_handoff
+        // Claude may return no text after a tool call like escalate_to_human
         // when the prompt says "don't send a holding message yourself".
         const textBlock = response.content.find(
           (block): block is Anthropic.TextBlock => block.type === 'text',

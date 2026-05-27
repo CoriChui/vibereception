@@ -812,44 +812,38 @@ describe('ConversationService tool handlers', () => {
     });
   });
 
-  // ── request_handoff ────────────────────────────────────────────────
+  // ── escalate_to_human ──────────────────────────────────────────────
 
-  describe('request_handoff', () => {
-    it('returns success and triggers handoff on the conversation', async () => {
+  describe('escalate_to_human', () => {
+    it('returns success and escalates the conversation to HUMAN', async () => {
       const { service, mockPrisma } = buildService({
-        toolName: 'request_handoff',
+        toolName: 'escalate_to_human',
         toolInput: {
           reason: 'Customer wants refund',
-          message: 'Let me connect you with a team member who can help with your refund.',
+          customer_reply: 'Let me connect you with a team member who can help with your refund.',
         },
       });
 
       const result = await service.processInboundMessage(INBOUND_PARAMS);
 
-      // triggerHandoff updates conversation status to HANDOFF
+      // handleEscalateToHuman flips conversation.assignedTo to HUMAN and stamps humanTakeoverAt
       expect(mockPrisma.conversation.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: CONVERSATION_ID },
           data: expect.objectContaining({
-            status: 'HANDOFF',
             assignedTo: 'HUMAN',
+            humanTakeoverAt: expect.any(Date),
           }),
         }),
       );
-
-      // A SYSTEM message should be created recording the handoff reason
-      const messageCalls = (mockPrisma.message.create as jest.Mock).mock.calls;
-      const systemMessageCall = messageCalls.find((call: any) => call[0].data.role === 'SYSTEM');
-      expect(systemMessageCall).toBeDefined();
-      expect(systemMessageCall[0].data.content).toContain('Customer wants refund');
 
       // handedOff flag should be true
       expect(result.handedOff).toBe(true);
     });
 
-    it('uses default holding message when none provided', async () => {
+    it('uses default holding message when customer_reply not provided', async () => {
       const { service } = buildService({
-        toolName: 'request_handoff',
+        toolName: 'escalate_to_human',
         toolInput: {
           reason: 'Complex question',
         },
@@ -858,9 +852,9 @@ describe('ConversationService tool handlers', () => {
       const result = await service.processInboundMessage(INBOUND_PARAMS);
 
       expect(result.handedOff).toBe(true);
-      // The saved content should be the handoff message (or default holding)
-      // Since we set isSandbox, the DM send is skipped but the status change
-      // should still happen
+      // The saved content should be the handoff message (or default holding).
+      // Since isSandbox is set, the DM send is skipped but the assignedTo
+      // change should still happen.
     });
   });
 
