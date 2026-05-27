@@ -390,6 +390,31 @@ export class ConversationService {
     // 11. Build tool call handler — dispatches through BookingService
     //     regardless of which provider is active
     const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
+      if (name === 'flag_for_review') {
+        const reason = (input.reason as string | undefined) ?? 'AI flagged for review';
+        const customerReply = (input.customer_reply as string | undefined) ?? '';
+        try {
+          await this.handleFlagForReview(userMessage.id, reason);
+        } catch (err) {
+          this.logger.error('handleFlagForReview failed during tool call', err);
+        }
+        return JSON.stringify({ customer_reply: customerReply });
+      }
+
+      if (name === 'escalate_to_human') {
+        const reason = (input.reason as string | undefined) ?? 'AI escalated to human';
+        const customerReply =
+          (input.customer_reply as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
+        try {
+          await this.handleEscalateToHuman(conversation.id, reason);
+          handoffTriggered = true;
+          handoffMessage = customerReply;
+        } catch (err) {
+          this.logger.error('handleEscalateToHuman failed during tool call', err);
+        }
+        return JSON.stringify({ customer_reply: customerReply });
+      }
+
       if (name === 'request_handoff') {
         const reason = (input.reason as string | undefined) ?? 'No reason provided';
         handoffMessage = (input.message as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
@@ -782,7 +807,7 @@ export class ConversationService {
     }
 
     // 4. Save the user message
-    await this.prisma.message.create({
+    const userMessage = await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
         content,
@@ -896,6 +921,31 @@ export class ConversationService {
     const onToolCall = async (name: string, input: Record<string, unknown>): Promise<string> => {
       // Notify caller before dispatching
       notifyToolCall?.(name);
+
+      if (name === 'flag_for_review') {
+        const reason = (input.reason as string | undefined) ?? 'AI flagged for review';
+        const customerReply = (input.customer_reply as string | undefined) ?? '';
+        try {
+          await this.handleFlagForReview(userMessage.id, reason);
+        } catch (err) {
+          this.logger.error('handleFlagForReview failed during tool call', err);
+        }
+        return JSON.stringify({ customer_reply: customerReply });
+      }
+
+      if (name === 'escalate_to_human') {
+        const reason = (input.reason as string | undefined) ?? 'AI escalated to human';
+        const customerReply =
+          (input.customer_reply as string | undefined) ?? HANDOFF_HOLDING_MESSAGE;
+        try {
+          await this.handleEscalateToHuman(conversation.id, reason);
+          handoffTriggered = true;
+          handoffMessage = customerReply;
+        } catch (err) {
+          this.logger.error('handleEscalateToHuman failed during tool call', err);
+        }
+        return JSON.stringify({ customer_reply: customerReply });
+      }
 
       if (name === 'request_handoff') {
         const reason = (input.reason as string | undefined) ?? 'No reason provided';

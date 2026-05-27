@@ -121,6 +121,7 @@ function createMockPrisma() {
     message: {
       create: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
     },
     booking: {
       findFirst: jest.fn(),
@@ -220,6 +221,7 @@ function buildService(opts: {
     createdAt: new Date(),
   }));
   (mockPrisma.message.findMany as jest.Mock).mockResolvedValue([]);
+  (mockPrisma.message.update as jest.Mock).mockResolvedValue({ id: USER_MESSAGE_ID });
   (mockPrisma.lead.upsert as jest.Mock).mockResolvedValue({ id: 'lead-1', status: 'NEW' });
   (mockPrisma.lead.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
   // Customer context injection stubs (buildCustomerContext)
@@ -776,6 +778,37 @@ describe('ConversationService tool handlers', () => {
         durationMinutes: 60,
         description: 'Full haircut and style',
       });
+    });
+  });
+
+  // ── flag_for_review ────────────────────────────────────────────────
+
+  describe('flag_for_review', () => {
+    it('flag_for_review tool sets needsReview on the user message and saves customer_reply', async () => {
+      const { service, mockPrisma } = buildService({
+        toolName: 'flag_for_review',
+        toolInput: {
+          reason: 'unknown technique',
+          customer_reply: 'I can book you but a stylist will follow up on technique details',
+        },
+      });
+
+      const result = await service.processInboundMessage(INBOUND_PARAMS);
+
+      // message.update should be called to set needsReview on the user message
+      expect(mockPrisma.message.update).toHaveBeenCalledWith({
+        where: { id: USER_MESSAGE_ID },
+        data: {
+          needsReview: true,
+          reviewReason: 'unknown technique',
+        },
+      });
+
+      // Not a full handoff — conversation stays in AI hands
+      expect(result.handedOff).toBe(false);
+
+      // The assistant content (JSON-stringified tool result) should include the customer_reply text
+      expect(result.assistantContent).toContain('follow up');
     });
   });
 
