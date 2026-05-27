@@ -1917,4 +1917,62 @@ export class ConversationService {
     });
     this.logger.log(`Conversation ${conversationId} escalated to HUMAN: ${reason}`);
   }
+
+  /**
+   * Owner explicitly takes over a conversation from the AI.
+   * Sets assignedTo=HUMAN and stamps humanTakeoverAt so the inbound message
+   * gate (see `processInboundMessage`) routes future messages to the owner
+   * instead of Claude. Distinct from `triggerHandoff` — does not change
+   * conversation.status, send a holding DM, or fire a notification email.
+   * This is the new endpoint surface; `triggerHandoff` stays for now as a
+   * legacy alias and gets removed in Phase 11.
+   */
+  async takeOver(
+    conversationId: string,
+    salonId: string,
+  ): Promise<Awaited<ReturnType<typeof this.prisma.conversation.update>>> {
+    return this.prisma.conversation.update({
+      where: { id: conversationId, salonId },
+      data: {
+        assignedTo: ConversationAssignedTo.HUMAN,
+        humanTakeoverAt: new Date(),
+      },
+    });
+  }
+
+  /**
+   * Owner hands the conversation back to the AI. Clears humanTakeoverAt
+   * so future inbound messages get routed through Claude again.
+   * Distinct from `resolveHandoff('return_to_ai')` which also flips
+   * conversation.status — once Phase 11 lands, status is no longer the
+   * source of truth and this is the only method needed.
+   */
+  async handBackToAi(
+    conversationId: string,
+    salonId: string,
+  ): Promise<Awaited<ReturnType<typeof this.prisma.conversation.update>>> {
+    return this.prisma.conversation.update({
+      where: { id: conversationId, salonId },
+      data: {
+        assignedTo: ConversationAssignedTo.AI,
+        humanTakeoverAt: null,
+      },
+    });
+  }
+
+  /**
+   * Mark a single flagged message as reviewed. Idempotent: re-resolving an
+   * already-resolved message just overwrites the timestamp and resolver id.
+   * The owner identity is captured so we can show "resolved by X" later.
+   */
+  async resolveReview(messageId: string, userId: string): Promise<void> {
+    await this.prisma.message.update({
+      where: { id: messageId },
+      data: {
+        needsReview: false,
+        reviewResolvedAt: new Date(),
+        reviewResolvedById: userId,
+      },
+    });
+  }
 }

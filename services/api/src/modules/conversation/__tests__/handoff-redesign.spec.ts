@@ -238,6 +238,83 @@ describe('findAssignedTo', () => {
   });
 });
 
+describe('takeOver / handBackToAi / resolveReview service methods', () => {
+  it('takeOver sets assignedTo=HUMAN + humanTakeoverAt', async () => {
+    const updates: any[] = [];
+    const prisma = {
+      conversation: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updates.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    await service.takeOver('conv-1', 'salon-1');
+    expect(updates[0].data.assignedTo).toBe('HUMAN');
+    expect(updates[0].data.humanTakeoverAt).toBeInstanceOf(Date);
+  });
+
+  it('handBackToAi sets assignedTo=AI + humanTakeoverAt=null', async () => {
+    const updates: any[] = [];
+    const prisma = {
+      conversation: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updates.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    await service.handBackToAi('conv-1', 'salon-1');
+    expect(updates[0].data.assignedTo).toBe('AI');
+    expect(updates[0].data.humanTakeoverAt).toBeNull();
+  });
+
+  it('resolveReview marks message as resolved with timestamp + resolver id', async () => {
+    const updates: any[] = [];
+    const prisma = {
+      message: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updates.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    await service.resolveReview('msg-1', 'user-owner-1');
+    expect(updates[0]).toEqual({
+      where: { id: 'msg-1' },
+      data: {
+        needsReview: false,
+        reviewResolvedAt: expect.any(Date),
+        reviewResolvedById: 'user-owner-1',
+      },
+    });
+  });
+});
+
 describe('sendManualReply auto-resolve', () => {
   it('auto-resolves all open flags on the conversation when owner sends manual reply', async () => {
     const conversationId = 'conv-1';

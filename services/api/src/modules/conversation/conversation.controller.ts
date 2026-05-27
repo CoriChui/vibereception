@@ -134,6 +134,43 @@ export class ConversationController {
     return ApiResponseDto.ok(updatedConversation);
   }
 
+  @Post(':id/take-over')
+  @ApiOperation({ summary: 'Owner takes over the conversation; AI goes silent' })
+  async takeOver(
+    @Param('salonId') salonId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.verifySalonOwnership(salonId, user.id);
+    const updated = await this.conversationService.takeOver(id, salonId);
+    return ApiResponseDto.ok(updated);
+  }
+
+  @Post(':id/hand-back-to-ai')
+  @ApiOperation({ summary: 'Owner hands the conversation back to AI' })
+  async handBackToAi(
+    @Param('salonId') salonId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.verifySalonOwnership(salonId, user.id);
+    const updated = await this.conversationService.handBackToAi(id, salonId);
+    return ApiResponseDto.ok(updated);
+  }
+
+  @Post(':id/messages/:messageId/resolve-review')
+  @ApiOperation({ summary: 'Mark a flagged message as reviewed (no-op if already resolved)' })
+  async resolveReview(
+    @Param('salonId') salonId: string,
+    @Param('id') _id: string,
+    @Param('messageId') messageId: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.verifySalonOwnership(salonId, user.id);
+    await this.conversationService.resolveReview(messageId, user.id);
+    return ApiResponseDto.ok({ resolved: true });
+  }
+
   @Post(':id/reply')
   @ApiOperation({ summary: 'Send a manual staff reply in a conversation' })
   async sendManualReply(
