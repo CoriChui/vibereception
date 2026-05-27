@@ -424,6 +424,37 @@ export const conversationApi = {
     });
   },
 
+  takeOver(
+    salonId: string,
+    conversationId: string,
+  ): Promise<{ id: string; assignedTo: 'AI' | 'HUMAN' }> {
+    return apiClient<{ id: string; assignedTo: 'AI' | 'HUMAN' }>(
+      `/salons/${salonId}/conversations/${conversationId}/take-over`,
+      { method: 'POST' },
+    );
+  },
+
+  handBackToAi(
+    salonId: string,
+    conversationId: string,
+  ): Promise<{ id: string; assignedTo: 'AI' | 'HUMAN' }> {
+    return apiClient<{ id: string; assignedTo: 'AI' | 'HUMAN' }>(
+      `/salons/${salonId}/conversations/${conversationId}/hand-back-to-ai`,
+      { method: 'POST' },
+    );
+  },
+
+  resolveReview(
+    salonId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<{ resolved: true }> {
+    return apiClient<{ resolved: true }>(
+      `/salons/${salonId}/conversations/${conversationId}/messages/${messageId}/resolve-review`,
+      { method: 'POST' },
+    );
+  },
+
   sendReply(
     salonId: string,
     conversationId: string,

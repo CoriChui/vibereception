@@ -38,6 +38,10 @@ export const MessageSchema = z.object({
   externalMessageId: z.string().nullable(),
   metadata: z.unknown().nullable(),
   createdAt: z.string(),
+  needsReview: z.boolean().optional(),
+  reviewReason: z.string().nullable().optional(),
+  reviewResolvedAt: z.string().nullable().optional(),
+  reviewResolvedById: z.string().nullable().optional(),
 });
 
 export type Message = z.infer<typeof MessageSchema>;
