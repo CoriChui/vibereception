@@ -306,13 +306,13 @@ export class InstagramController {
               content,
               externalMessageId: event.message!.mid,
             });
-            // Skip sending the AI reply if handoff was triggered — the
-            // holding DM ("A team member will be with you shortly…") is
-            // already sent by triggerHandoff, and staff handles any
-            // follow-up in HANDOFF mode. We now always save the AI's
-            // closing text to the conversation thread, so assistantContent
-            // is populated on handoff too; the handedOff flag is the
-            // authoritative "skip outbound delivery" signal.
+            // Skip sending the AI reply if escalate_to_human was triggered —
+            // the holding DM ("A team member will be with you shortly…") was
+            // already sent inline by the escalate tool handler, and staff
+            // handles any follow-up. We always save the AI's closing text to
+            // the conversation thread, so assistantContent is populated on
+            // handoff too; the handedOff flag is the authoritative "skip
+            // outbound delivery" signal.
             if (!result.handedOff && result.assistantContent !== null) {
               await this.instagramService.sendMessage(
                 connection.salon.id,

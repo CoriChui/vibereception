@@ -651,7 +651,7 @@ describe('E2E Booking Flows (full pipeline)', () => {
   // ════════════════════════════════════════════════════════════════════
 
   describe('Scenario 6: Handoff flow', () => {
-    it('should set conversation to HANDOFF, record system message, and use handoff message', async () => {
+    it('should assign conversation to HUMAN, stamp humanTakeoverAt, and use handoff message', async () => {
       const { salonId } = await createTestSalon();
       await createTestService(salonId, { name: 'Men haircut' });
 

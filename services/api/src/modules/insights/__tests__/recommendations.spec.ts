@@ -78,7 +78,7 @@ describe('InsightsService.getRecommendations', () => {
       conversation: {
         count: jest.fn().mockImplementation((args: any) => {
           // Total convs this week: 100, handoffs: 10  → handle rate 90%
-          if (args?.where?.status === 'HANDOFF') return Promise.resolve(10);
+          if (args?.where?.assignedTo === 'HUMAN') return Promise.resolve(10);
           return Promise.resolve(100);
         }),
         findMany: jest.fn().mockResolvedValue([]),
@@ -102,7 +102,7 @@ describe('InsightsService.getRecommendations', () => {
     const prisma = mkPrisma({
       conversation: {
         count: jest.fn().mockImplementation((args: any) => {
-          if (args?.where?.status === 'HANDOFF') return Promise.resolve(40);
+          if (args?.where?.assignedTo === 'HUMAN') return Promise.resolve(40);
           return Promise.resolve(100);
         }),
         findMany: jest.fn().mockResolvedValue([]),

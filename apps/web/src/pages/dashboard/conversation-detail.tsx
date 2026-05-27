@@ -12,8 +12,6 @@ import {
   EditorialSheetFooter,
   EditorialSubmitButton,
   EditorialCancelButton,
-  EditorialField,
-  EditorialTextarea,
 } from '@/components/ui/editorial-sheet';
 import { useToast } from '@/components/ui/editorial-toast';
 import { StatusBadge } from '@/components/dashboard/status-badge';
@@ -40,8 +38,6 @@ export default function ConversationDetailPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [handoffSheetOpen, setHandoffSheetOpen] = useState(false);
-  const [handoffReason, setHandoffReason] = useState('');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -95,22 +91,8 @@ export default function ConversationDetailPage() {
     enabled: !!conversation,
   });
 
-  const { mutate: triggerHandoff, isPending: isHandoffPending } = useMutation({
-    mutationFn: () =>
-      conversationApi.triggerHandoff(salonId, conversationId!, { reason: handoffReason }),
-    onSuccess: () => {
-      setHandoffSheetOpen(false);
-      setHandoffReason('');
-      void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
-    },
-    onError: () => {
-      toast({ message: "Couldn't hand off. Try again." });
-    },
-  });
-
   const { mutate: returnToAi, isPending: isReturnPending } = useMutation({
-    mutationFn: () => conversationApi.resolve(salonId, conversationId!, { action: 'return_to_ai' }),
+    mutationFn: () => conversationApi.handBackToAi(salonId, conversationId!),
     onSuccess: () => {
       setConfirmAction(null);
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
@@ -122,7 +104,7 @@ export default function ConversationDetailPage() {
   });
 
   const { mutate: closeConversation, isPending: isClosePending } = useMutation({
-    mutationFn: () => conversationApi.resolve(salonId, conversationId!, { action: 'close' }),
+    mutationFn: () => conversationApi.close(salonId, conversationId!),
     onSuccess: () => {
       setConfirmAction(null);
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
@@ -138,6 +120,9 @@ export default function ConversationDetailPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: () => {
+      toast({ message: "Couldn't take over. Try again." });
     },
   });
 
@@ -158,9 +143,8 @@ export default function ConversationDetailPage() {
   const isHuman = conversation?.assignedTo === 'HUMAN';
   const isAi = conversation?.assignedTo === 'AI';
   const isClosed = conversation?.status === 'CLOSED';
-  const isHandoff = conversation?.status === 'HANDOFF';
 
-  const replyEnabled = isHuman && isHandoff && !isClosed;
+  const replyEnabled = isHuman && !isClosed;
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-4 pb-16 sm:p-6 md:p-10 lg:pb-10">
@@ -308,8 +292,8 @@ export default function ConversationDetailPage() {
               <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:flex lg:justify-center lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
                 <EditorialSubmitButton
                   type="button"
-                  onClick={() => setHandoffSheetOpen(true)}
-                  loading={isHandoffPending}
+                  onClick={() => takeOverMutation.mutate()}
+                  loading={takeOverMutation.isPending}
                   className="w-full lg:w-auto"
                 >
                   Take over
@@ -317,7 +301,7 @@ export default function ConversationDetailPage() {
               </div>
             )}
 
-            {!isClosed && isHuman && isHandoff && (
+            {!isClosed && isHuman && (
               <div className="flex flex-col gap-8">
                 <ReplyForm
                   salonId={salonId}
@@ -346,45 +330,6 @@ export default function ConversationDetailPage() {
           </div>
         </>
       )}
-
-      {/* Handoff editorial sheet */}
-      <EditorialSheet open={handoffSheetOpen} onOpenChange={setHandoffSheetOpen}>
-        <EditorialSheetContent
-          title="Take over"
-          subtitle="Reason shown on the timeline — the AI will stop responding until you return control."
-        >
-          <EditorialSheetBody>
-            <EditorialField label="Reason" htmlFor="handoff-reason">
-              <EditorialTextarea
-                id="handoff-reason"
-                value={handoffReason}
-                onChange={(e) => setHandoffReason(e.target.value)}
-                placeholder="e.g. Customer has a complex request requiring human judgement"
-                rows={4}
-              />
-            </EditorialField>
-          </EditorialSheetBody>
-          <EditorialSheetFooter>
-            <div className="flex-1" />
-            <EditorialCancelButton
-              type="button"
-              onClick={() => setHandoffSheetOpen(false)}
-              disabled={isHandoffPending}
-            >
-              Cancel
-            </EditorialCancelButton>
-            <EditorialSubmitButton
-              type="button"
-              onClick={() => triggerHandoff()}
-              disabled={!handoffReason.trim() || isHandoffPending}
-              loading={isHandoffPending}
-              loadingText="Taking over"
-            >
-              Take over
-            </EditorialSubmitButton>
-          </EditorialSheetFooter>
-        </EditorialSheetContent>
-      </EditorialSheet>
 
       {/* Confirm close / return-to-AI editorial sheet */}
       <EditorialSheet

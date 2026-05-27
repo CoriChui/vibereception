@@ -129,7 +129,12 @@ export class InsightsService {
         },
       }),
       this.prisma.conversation.count({
-        where: { salonId, isSandbox: false, status: 'HANDOFF' },
+        where: {
+          salonId,
+          isSandbox: false,
+          assignedTo: 'HUMAN',
+          status: { not: 'CLOSED' },
+        },
       }),
       this.prisma.conversation.count({
         where: { salonId, isSandbox: false, createdAt: { gte: startOfWeek } },
@@ -154,7 +159,7 @@ export class InsightsService {
         where: {
           salonId,
           isSandbox: false,
-          status: 'HANDOFF',
+          assignedTo: 'HUMAN',
           updatedAt: { gte: startOfWeek },
         },
       }),
@@ -234,7 +239,7 @@ export class InsightsService {
         where: {
           salonId,
           isSandbox: false,
-          status: 'HANDOFF',
+          assignedTo: 'HUMAN',
           createdAt: { gte: sevenDaysAgo },
         },
       }),
@@ -384,13 +389,13 @@ export class InsightsService {
         },
       }),
 
-      // Handoff conversations this month
+      // Handoff conversations this month (assigned to HUMAN at some point)
       this.prisma.conversation.count({
         where: {
           salonId,
           isSandbox: false,
           createdAt: { gte: currentMonthStart, lt: currentMonthEnd },
-          status: 'HANDOFF',
+          assignedTo: 'HUMAN',
         },
       }),
     ]);

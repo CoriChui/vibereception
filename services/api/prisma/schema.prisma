@@ -254,7 +254,6 @@ enum LeadLostReason {
 
 enum ConversationStatus {
   ACTIVE
-  HANDOFF
   CLOSED
 
   @@map("conversation_status")

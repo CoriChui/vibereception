@@ -155,6 +155,7 @@ interface ProcessInboundMessageStreamResult {
 
 interface FindConversationsBySalonParams {
   status?: ConversationStatus;
+  assignedTo?: ConversationAssignedTo;
   search?: string;
   limit: number;
   offset: number;
@@ -1253,127 +1254,6 @@ export class ConversationService {
     };
   }
 
-  async triggerHandoff(
-    conversationId: string,
-    salonId: string,
-    reason: string,
-    customerMessage?: string,
-  ): Promise<ConversationWithMessages> {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-    });
-
-    if (!conversation) {
-      throw new NotFoundException({
-        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
-      });
-    }
-
-    if (conversation.salonId !== salonId) {
-      throw new NotFoundException({
-        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
-      });
-    }
-
-    if (conversation.status !== ConversationStatus.ACTIVE) {
-      throw new BadRequestException({
-        errors: [
-          {
-            code: ErrorCodes.CONVERSATION.ALREADY_HANDED_OFF,
-            message: 'Conversation is not in ACTIVE status',
-          },
-        ],
-      });
-    }
-
-    // Update conversation status
-    const updated = await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        status: ConversationStatus.HANDOFF,
-        assignedTo: ConversationAssignedTo.HUMAN,
-      },
-      include: conversationWithMessagesInclude,
-    });
-
-    // Save SYSTEM message recording the handoff
-    await this.prisma.message.create({
-      data: {
-        conversationId,
-        content: `Conversation handed off to staff. Reason: ${reason}`,
-        role: MessageRole.SYSTEM,
-      },
-    });
-
-    // Sandbox (Playground) threads have a synthetic externalUserId like
-    // "playground-tester" that Instagram's Graph API rejects as invalid,
-    // and the salon owner is the one running the test — they don't need
-    // to receive a holding DM. Skip the Instagram DM but still send the
-    // email so the notification flow can be tested end-to-end.
-    if (conversation.isSandbox) {
-      this.logger.debug(
-        `triggerHandoff: skipping outbound DM for sandbox conversation ${conversationId} (email still sent)`,
-      );
-      // Fall through to email below — only skip the Instagram DM.
-    }
-
-    // Fire-and-forget: send holding DM to customer (skip for sandbox)
-    if (!conversation.isSandbox) {
-      try {
-        await this.instagramService.sendMessage(
-          salonId,
-          conversation.externalUserId,
-          customerMessage ?? HANDOFF_HOLDING_MESSAGE,
-        );
-      } catch (err) {
-        this.logger.error(
-          `triggerHandoff: failed to send holding DM for conversation ${conversationId}`,
-          err,
-        );
-      }
-    }
-
-    // Load salon + recent messages for the notification email
-    try {
-      const salon = await this.prisma.salon.findUnique({
-        where: { id: salonId },
-        include: { user: true },
-      });
-
-      // Grab the last few user+assistant messages so the owner has context
-      const recentMessages = await this.prisma.message.findMany({
-        where: {
-          conversationId,
-          role: { in: [MessageRole.USER, MessageRole.ASSISTANT] },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 6,
-        select: { role: true, content: true },
-      });
-
-      if (salon?.emailOnHandoff) {
-        await this.emailService.sendHandoffNotificationEmail(
-          salon.user.email,
-          salon.name,
-          conversation.externalUserName ?? null,
-          reason,
-          conversationId,
-          recentMessages.reverse().map((m) => ({
-            role: m.role as 'USER' | 'ASSISTANT',
-            content: m.content,
-          })),
-        );
-      }
-    } catch (err) {
-      this.logger.error(
-        `triggerHandoff: failed to send notification email for conversation ${conversationId}`,
-        err,
-      );
-    }
-
-    return updated;
-  }
-
   async sendManualReply(
     conversationId: string,
     salonId: string,
@@ -1395,12 +1275,12 @@ export class ConversationService {
       });
     }
 
-    if (conversation.status !== ConversationStatus.HANDOFF) {
+    if (conversation.assignedTo !== ConversationAssignedTo.HUMAN) {
       throw new BadRequestException({
         errors: [
           {
-            code: ErrorCodes.CONVERSATION.NOT_IN_HANDOFF,
-            message: 'Conversation is not in HANDOFF status',
+            code: ErrorCodes.CONVERSATION.INVALID_STATUS_TRANSITION,
+            message: 'Conversation is not assigned to a human; take it over first',
           },
         ],
       });
@@ -1435,72 +1315,6 @@ export class ConversationService {
     }
 
     return message;
-  }
-
-  async resolveHandoff(
-    conversationId: string,
-    salonId: string,
-    action: 'return_to_ai' | 'close',
-  ): Promise<ConversationWithMessages> {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-    });
-
-    if (!conversation) {
-      throw new NotFoundException({
-        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
-      });
-    }
-
-    if (conversation.salonId !== salonId) {
-      throw new NotFoundException({
-        errors: [{ code: ErrorCodes.CONVERSATION.NOT_FOUND, message: 'Conversation not found' }],
-      });
-    }
-
-    if (conversation.status !== ConversationStatus.HANDOFF) {
-      throw new BadRequestException({
-        errors: [
-          {
-            code: ErrorCodes.CONVERSATION.NOT_IN_HANDOFF,
-            message: 'Conversation is not in HANDOFF status',
-          },
-        ],
-      });
-    }
-
-    let newStatus: ConversationStatus;
-    let newAssignedTo: ConversationAssignedTo;
-    let systemMessageContent: string;
-
-    if (action === 'return_to_ai') {
-      newStatus = ConversationStatus.ACTIVE;
-      newAssignedTo = ConversationAssignedTo.AI;
-      systemMessageContent = 'Conversation returned to AI';
-    } else {
-      newStatus = ConversationStatus.CLOSED;
-      newAssignedTo = ConversationAssignedTo.HUMAN;
-      systemMessageContent = 'Conversation closed by staff';
-    }
-
-    const updated = await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        status: newStatus,
-        assignedTo: newAssignedTo,
-      },
-      include: conversationWithMessagesInclude,
-    });
-
-    await this.prisma.message.create({
-      data: {
-        conversationId,
-        content: systemMessageContent,
-        role: MessageRole.SYSTEM,
-      },
-    });
-
-    return updated;
   }
 
   async findConversation(id: string): Promise<ConversationWithMessages> {
@@ -1546,10 +1360,11 @@ export class ConversationService {
       });
     }
 
-    const { status, search, limit, offset } = params;
+    const { status, assignedTo, search, limit, offset } = params;
     const where: Prisma.ConversationWhereInput = {
       salonId,
       ...(status !== undefined && { status }),
+      ...(assignedTo !== undefined && { assignedTo }),
       ...(search && {
         OR: [
           { externalUserName: { contains: search, mode: 'insensitive' as const } },
@@ -1578,7 +1393,7 @@ export class ConversationService {
    * user + channel. Used by the Instagram webhook to decide whether to send
    * `typing_on` — when the conversation has been taken over by a human owner,
    * the AI won't respond, so showing a typing indicator would mislead the
-   * customer. Returns null when no active/handoff conversation exists.
+   * customer. Returns null when no active conversation exists.
    */
   async findAssignedTo(
     salonId: string,
@@ -1591,7 +1406,7 @@ export class ConversationService {
         externalUserId,
         channel,
         isSandbox: false,
-        status: { in: ['ACTIVE', 'HANDOFF'] }, // keep HANDOFF until enum cleanup task
+        status: ConversationStatus.ACTIVE,
       },
       select: { assignedTo: true },
     });
@@ -1605,8 +1420,8 @@ export class ConversationService {
     channel: ConversationChannel,
     isSandbox = false,
   ) {
-    // Match ACTIVE or HANDOFF conversations — don't create a new one if one
-    // is in progress. We also scope by isSandbox so sandbox and real threads
+    // Match ACTIVE conversations — don't create a new one if one is in
+    // progress. We also scope by isSandbox so sandbox and real threads
     // from the same external user never merge into each other.
     const existing = await this.prisma.conversation.findFirst({
       where: {
@@ -1614,7 +1429,7 @@ export class ConversationService {
         externalUserId,
         channel,
         isSandbox,
-        status: { in: [ConversationStatus.ACTIVE, ConversationStatus.HANDOFF] },
+        status: ConversationStatus.ACTIVE,
       },
     });
 
@@ -1892,10 +1707,7 @@ export class ConversationService {
    * Owner explicitly takes over a conversation from the AI.
    * Sets assignedTo=HUMAN and stamps humanTakeoverAt so the inbound message
    * gate (see `processInboundMessage`) routes future messages to the owner
-   * instead of Claude. Distinct from `triggerHandoff` — does not change
-   * conversation.status, send a holding DM, or fire a notification email.
-   * This is the new endpoint surface; `triggerHandoff` stays for now as a
-   * legacy alias and gets removed in Phase 11.
+   * instead of Claude.
    */
   async takeOver(
     conversationId: string,
@@ -1913,9 +1725,6 @@ export class ConversationService {
   /**
    * Owner hands the conversation back to the AI. Clears humanTakeoverAt
    * so future inbound messages get routed through Claude again.
-   * Distinct from `resolveHandoff('return_to_ai')` which also flips
-   * conversation.status — once Phase 11 lands, status is no longer the
-   * source of truth and this is the only method needed.
    */
   async handBackToAi(
     conversationId: string,
@@ -1928,6 +1737,32 @@ export class ConversationService {
         humanTakeoverAt: null,
       },
     });
+  }
+
+  /**
+   * Owner closes the conversation. Sets status=CLOSED — the thread becomes
+   * read-only and no further inbound messages are accepted on this thread
+   * (a fresh ACTIVE conversation will be created if the customer messages
+   * again).
+   */
+  async closeConversation(
+    conversationId: string,
+    salonId: string,
+  ): Promise<Awaited<ReturnType<typeof this.prisma.conversation.update>>> {
+    const updated = await this.prisma.conversation.update({
+      where: { id: conversationId, salonId },
+      data: {
+        status: ConversationStatus.CLOSED,
+      },
+    });
+    await this.prisma.message.create({
+      data: {
+        conversationId,
+        content: 'Conversation closed by staff',
+        role: MessageRole.SYSTEM,
+      },
+    });
+    return updated;
   }
 
   /**

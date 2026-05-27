@@ -25,7 +25,7 @@ function getLastMessagePreview(conversation: Conversation): string {
 }
 
 export function ConversationListItem({ conversation, tz }: ConversationListItemProps) {
-  const isHandoff = conversation.status === 'HANDOFF';
+  const isHumanAssigned = conversation.assignedTo === 'HUMAN' && conversation.status !== 'CLOSED';
   const userName = conversation.externalUserName ?? conversation.externalUserId;
   const lastPreview = getLastMessagePreview(conversation);
 
@@ -34,7 +34,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
       to={`/dashboard/conversations/${conversation.id}`}
       className={cn(
         'group relative flex items-start gap-4 border-b border-border px-3 sm:px-2 py-4 sm:py-5 min-h-[44px] transition-colors hover:bg-accent/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40',
-        isHandoff && 'border-l border-l-destructive pl-4',
+        isHumanAssigned && 'border-l border-l-destructive pl-4',
       )}
     >
       {/* Left-edge accent bar reveals on hover — matches staff row */}

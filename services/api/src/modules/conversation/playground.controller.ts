@@ -149,14 +149,15 @@ export class PlaygroundController {
       const salon = await this.getSalonForUser(user.id);
 
       // Pre-send cleanup for the sandbox conversation:
-      // 1. Reset HANDOFF → ACTIVE so the AI processes the new message.
+      // 1. Reset assignedTo back to AI so the AI processes the new message
+      //    even if a previous escalate_to_human flipped it to HUMAN.
       // 2. Delete orphaned messages after the last assistant reply (from
-      //    previous HANDOFF early-returns or errored turns). Consecutive
-      //    user messages without interleaved assistant replies break
-      //    Claude's API validation.
+      //    previous escalations or errored turns). Consecutive user
+      //    messages without interleaved assistant replies break Claude's
+      //    API validation.
       const sandboxConv = await this.prisma.conversation.findFirst({
         where: { salonId: salon.id, isSandbox: true },
-        select: { id: true, status: true },
+        select: { id: true, status: true, assignedTo: true },
       });
       if (sandboxConv) {
         const lastAssistant = await this.prisma.message.findFirst({
@@ -193,10 +194,10 @@ export class PlaygroundController {
             where: { conversationId: sandboxConv.id },
           });
         }
-        if (sandboxConv.status === 'HANDOFF') {
+        if (sandboxConv.assignedTo === 'HUMAN') {
           await this.prisma.conversation.update({
             where: { id: sandboxConv.id },
-            data: { status: 'ACTIVE' },
+            data: { assignedTo: 'AI', humanTakeoverAt: null },
           });
         }
       }

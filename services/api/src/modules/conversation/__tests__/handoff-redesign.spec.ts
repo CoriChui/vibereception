@@ -326,7 +326,7 @@ describe('sendManualReply auto-resolve', () => {
         findUnique: jest.fn().mockResolvedValue({
           id: conversationId,
           salonId,
-          status: 'HANDOFF',
+          status: 'ACTIVE',
           assignedTo: 'HUMAN',
           externalUserId: 'ig-1',
           channel: 'INSTAGRAM',

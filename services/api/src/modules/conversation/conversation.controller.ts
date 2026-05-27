@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
 import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ConversationStatus, ErrorCodes } from '@receptionist/shared';
+import { ConversationAssignedTo, ConversationStatus, ErrorCodes } from '@receptionist/shared';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
@@ -23,6 +23,10 @@ class ListConversationsQueryDto {
   @IsOptional()
   @IsEnum(ConversationStatus)
   status?: (typeof ConversationStatus)[keyof typeof ConversationStatus];
+
+  @IsOptional()
+  @IsEnum(ConversationAssignedTo)
+  assignedTo?: (typeof ConversationAssignedTo)[keyof typeof ConversationAssignedTo];
 
   @IsOptional()
   @IsString()
@@ -42,21 +46,10 @@ class ListConversationsQueryDto {
   offset?: number;
 }
 
-class TriggerHandoffDto {
-  @IsString()
-  @IsNotEmpty()
-  reason!: string;
-}
-
 class SendManualReplyDto {
   @IsString()
   @IsNotEmpty()
   content!: string;
-}
-
-class ResolveHandoffDto {
-  @IsEnum(['return_to_ai', 'close'])
-  action!: 'return_to_ai' | 'close';
 }
 
 @ApiTags('conversations')
@@ -94,6 +87,7 @@ export class ConversationController {
 
     const result = await this.conversationService.findConversationsBySalon(salonId, {
       status: query.status,
+      assignedTo: query.assignedTo,
       search: query.search,
       limit,
       offset,
@@ -117,23 +111,6 @@ export class ConversationController {
     return ApiResponseDto.ok(conversation);
   }
 
-  @Post(':id/handoff')
-  @ApiOperation({ summary: 'Trigger manual handoff for a conversation' })
-  async triggerHandoff(
-    @Param('salonId') salonId: string,
-    @Param('id') id: string,
-    @Body() dto: TriggerHandoffDto,
-    @CurrentUser() user: User,
-  ) {
-    await this.verifySalonOwnership(salonId, user.id);
-    const updatedConversation = await this.conversationService.triggerHandoff(
-      id,
-      salonId,
-      dto.reason,
-    );
-    return ApiResponseDto.ok(updatedConversation);
-  }
-
   @Post(':id/take-over')
   @ApiOperation({ summary: 'Owner takes over the conversation; AI goes silent' })
   async takeOver(
@@ -155,6 +132,18 @@ export class ConversationController {
   ) {
     await this.verifySalonOwnership(salonId, user.id);
     const updated = await this.conversationService.handBackToAi(id, salonId);
+    return ApiResponseDto.ok(updated);
+  }
+
+  @Post(':id/close')
+  @ApiOperation({ summary: 'Owner closes the conversation' })
+  async closeConversation(
+    @Param('salonId') salonId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.verifySalonOwnership(salonId, user.id);
+    const updated = await this.conversationService.closeConversation(id, salonId);
     return ApiResponseDto.ok(updated);
   }
 
@@ -182,22 +171,5 @@ export class ConversationController {
     await this.verifySalonOwnership(salonId, user.id);
     const message = await this.conversationService.sendManualReply(id, salonId, dto.content);
     return ApiResponseDto.ok(message);
-  }
-
-  @Post(':id/resolve')
-  @ApiOperation({ summary: 'Resolve a handoff by returning to AI or closing' })
-  async resolveHandoff(
-    @Param('salonId') salonId: string,
-    @Param('id') id: string,
-    @Body() dto: ResolveHandoffDto,
-    @CurrentUser() user: User,
-  ) {
-    await this.verifySalonOwnership(salonId, user.id);
-    const updatedConversation = await this.conversationService.resolveHandoff(
-      id,
-      salonId,
-      dto.action,
-    );
-    return ApiResponseDto.ok(updatedConversation);
   }
 }

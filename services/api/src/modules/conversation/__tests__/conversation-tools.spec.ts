@@ -211,7 +211,7 @@ function buildService(opts: {
   (mockPrisma.conversation.create as jest.Mock).mockResolvedValue(TEST_CONVERSATION);
   (mockPrisma.conversation.update as jest.Mock).mockResolvedValue({
     ...TEST_CONVERSATION,
-    status: 'HANDOFF',
+    status: 'ACTIVE',
     assignedTo: 'HUMAN',
     messages: [],
   });
@@ -937,7 +937,7 @@ describe('ConversationService tool handlers', () => {
 
       (mockPrisma.conversation.findFirst as jest.Mock).mockResolvedValue({
         ...TEST_CONVERSATION,
-        status: 'HANDOFF',
+        status: 'ACTIVE',
         assignedTo: 'HUMAN',
       });
 
