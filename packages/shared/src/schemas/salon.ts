@@ -25,6 +25,7 @@ export const SalonSchema = z.object({
   phone: z.string().max(20).nullable(),
   address: z.string().max(500).nullable(),
   timezone: z.string(),
+  currency: z.string().length(3).optional(),
   tone: z.string().max(500).nullable(),
   businessHours: z.unknown().nullable(),
   staffAssignmentPolicy: StaffAssignmentPolicySchema.optional(),
@@ -42,6 +43,7 @@ export const CreateSalonRequestSchema = z.object({
   phone: z.string().max(20).optional(),
   address: z.string().max(500).optional(),
   timezone: z.string().default('UTC'),
+  currency: z.string().length(3).optional(),
   tone: z.string().max(500).optional(),
   businessHours: z.unknown().optional(),
 });
@@ -54,6 +56,7 @@ export const UpdateSalonRequestSchema = z.object({
   phone: z.string().max(20).optional(),
   address: z.string().max(500).optional(),
   timezone: z.string().optional(),
+  currency: z.string().length(3).optional(),
   tone: z.string().max(500).optional(),
   businessHours: z.unknown().optional(),
   staffAssignmentPolicy: StaffAssignmentPolicySchema.optional(),

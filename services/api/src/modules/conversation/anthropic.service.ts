@@ -12,6 +12,8 @@ interface SalonContext {
   businessHours: unknown;
   /** IANA timezone name used to render the "current time" context line. */
   timezone: string;
+  /** ISO 4217 currency code for the salon (e.g. 'USD', 'EUR'). Used so the AI quotes prices with the right symbol. Falls back to USD when omitted. */
+  currency?: string;
   services: Array<{
     name: string;
     description: string | null;
@@ -305,6 +307,9 @@ export class AnthropicService {
     }
 
     cacheableLines.push('', `Salon timezone: ${salon.timezone}`);
+    cacheableLines.push(
+      `Salon currency: ${salon.currency ?? 'USD'} — always quote prices in this currency with the correct symbol (e.g. USD → $, EUR → €, GBP → £, RUB → ₽, RON → lei).`,
+    );
 
     if (salon.services.length > 0) {
       cacheableLines.push('', 'Services offered:');

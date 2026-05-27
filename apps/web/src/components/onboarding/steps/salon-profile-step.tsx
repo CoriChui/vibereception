@@ -96,6 +96,7 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
       phone: values.phone || undefined,
       address: values.address || undefined,
       timezone: values.timezone,
+      currency: values.currency,
     };
 
     if (existingSalon?.id && !isSalonMissing) {
@@ -117,6 +118,7 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
         phone: existingSalon.phone ?? '',
         address: existingSalon.address ?? '',
         timezone: existingSalon.timezone ?? 'America/New_York',
+        currency: existingSalon.currency ?? 'USD',
       }
     : undefined;
 

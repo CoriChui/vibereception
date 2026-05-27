@@ -27,10 +27,10 @@ const VOICE_STEP = 3;
 const REVIEW_STEP = 4;
 
 export default function OnboardingPage() {
-  // Forward-only flow: no backward navigation. If the user wants to tweak
-  // something after completing a step they'll do it from Settings post-
-  // activation. We don't destructure `prevStep` or `goToStep` here.
-  const { currentStep, completedSteps, advance } = useOnboarding();
+  // Users CAN navigate backwards via the stepper dots — clicking a completed
+  // (or the current) step jumps to it via goToStep. New steps still come
+  // from advance() which marks completed + bumps to next.
+  const { currentStep, completedSteps, advance, goToStep } = useOnboarding();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -184,7 +184,11 @@ export default function OnboardingPage() {
   // Forward-only: we intentionally don't pass `onStepClick` to the layout,
   // so dots in the stepper are non-interactive.
   return (
-    <OnboardingLayout currentStep={currentStep} completedSteps={completedSteps}>
+    <OnboardingLayout
+      currentStep={currentStep}
+      completedSteps={completedSteps}
+      onStepClick={goToStep}
+    >
       {renderStep()}
     </OnboardingLayout>
   );

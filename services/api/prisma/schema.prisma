@@ -97,6 +97,7 @@ model Salon {
   phone                 String?               @map("phone")
   address               String?               @map("address")
   timezone              String                @default("UTC") @map("timezone")
+  currency              String                @default("USD") @map("currency")
   tone                  String?               @map("tone")
   businessHours         Json?                 @map("business_hours")
   activeBookingProvider BookingProvider       @default(BUILT_IN) @map("active_booking_provider")

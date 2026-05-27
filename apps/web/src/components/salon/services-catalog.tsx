@@ -15,6 +15,7 @@ import { ServiceFormDialog } from '@/components/onboarding/steps/service-form-di
 import { ImportServicesDialog } from '@/components/salon/import-services-dialog';
 import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 import { bookingApi, salonApi } from '@/lib/api-client';
+import { formatPrice } from '@/lib/currency';
 import type { SalonService } from '@receptionist/shared';
 
 const IMPORT_PROVIDER_LABELS: Record<string, string> = {
@@ -192,7 +193,7 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
                     </p>
                   )}
                   <div className="flex items-center gap-3 pt-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
-                    <span className="tabular-nums">${parseFloat(service.price).toFixed(2)}</span>
+                    <span className="tabular-nums">{formatPrice(service.price, salon?.currency)}</span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">{service.durationMinutes} min</span>
                   </div>

@@ -37,6 +37,7 @@ export class SalonService {
       phone?: string;
       address?: string;
       timezone?: string;
+      currency?: string;
       tone?: string;
       businessHours?: unknown;
     },
@@ -55,6 +56,7 @@ export class SalonService {
         ...rest,
         userId,
         timezone: data.timezone ?? 'UTC',
+        currency: data.currency ?? 'USD',
         ...(businessHours !== undefined && {
           businessHours: businessHours as Prisma.InputJsonValue,
         }),

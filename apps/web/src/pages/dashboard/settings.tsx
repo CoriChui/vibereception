@@ -158,6 +158,7 @@ export default function SettingsPage() {
         phone: values.phone,
         address: values.address,
         timezone: values.timezone,
+        currency: values.currency,
         // Business hours are NOT updated from the profile form anymore.
         // They live on the Booking tab (editable only when the active
         // provider is Built-in) — see Settings → Booking.
@@ -227,6 +228,7 @@ export default function SettingsPage() {
         phone: salon.phone ?? '',
         address: salon.address ?? '',
         timezone: salon.timezone,
+        currency: salon.currency ?? 'USD',
       }
     : undefined;
 

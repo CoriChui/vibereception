@@ -314,6 +314,7 @@ export class ConversationService {
         tone: salon.tone,
         businessHours: salon.businessHours,
         timezone: salon.timezone,
+        currency: salon.currency,
         services: salon.services.map((svc) => ({
           name: svc.name,
           description: svc.description,
@@ -840,6 +841,7 @@ export class ConversationService {
         tone: salon.tone,
         businessHours: salon.businessHours,
         timezone: salon.timezone,
+        currency: salon.currency,
         services: salon.services.map((svc) => ({
           name: svc.name,
           description: svc.description,

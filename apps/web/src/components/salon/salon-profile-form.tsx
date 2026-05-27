@@ -3,6 +3,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Instagram, Loader2 } from 'lucide-react';
+import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 
 import {
   Select,
@@ -44,6 +45,7 @@ export const salonProfileFormSchema = z.object({
   phone: z.string().max(20).optional(),
   address: z.string().max(500).optional(),
   timezone: z.string().min(1, 'Timezone is required'),
+  currency: z.string().length(3, 'Currency code must be 3 letters'),
 });
 
 export type SalonProfileFormValues = z.infer<typeof salonProfileFormSchema>;
@@ -101,6 +103,7 @@ export function SalonProfileForm({
       phone: '',
       address: '',
       timezone: 'America/New_York',
+      currency: 'USD',
       ...defaultValues,
     },
   });
@@ -234,6 +237,31 @@ export function SalonProfileForm({
                 {US_TIMEZONES.map((tz) => (
                   <SelectItem key={tz.value} value={tz.value}>
                     {tz.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </EditorialField>
+
+      <EditorialField label="Currency" htmlFor="salon-currency" error={errors.currency?.message}>
+        <Controller
+          control={control}
+          name="currency"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger
+                id="salon-currency"
+                className={EDITORIAL_SELECT_TRIGGER}
+                aria-invalid={!!errors.currency}
+              >
+                <SelectValue placeholder="Select currency" />
+              </SelectTrigger>
+              <SelectContent>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>
+                    {c.symbol} — {c.code} ({c.label})
                   </SelectItem>
                 ))}
               </SelectContent>

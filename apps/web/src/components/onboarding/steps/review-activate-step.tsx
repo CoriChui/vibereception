@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 
 import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 import { salonApi, bookingApi, ApiClientError } from '@/lib/api-client';
+import { formatPrice } from '@/lib/currency';
 import { useOnboarding } from '@/lib/hooks/use-onboarding';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -166,7 +167,7 @@ export function ReviewActivateStep() {
                         {service.name}
                       </span>
                       <span className="font-display text-[13px] tabular-nums text-muted-foreground">
-                        ${parseFloat(service.price).toFixed(2)}
+                        {formatPrice(service.price, salon?.currency)}
                       </span>
                     </li>
                   ))}

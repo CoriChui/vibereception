@@ -64,6 +64,11 @@ class CreateSalonDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(3)
+  currency?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(500)
   tone?: string;
 
@@ -96,6 +101,11 @@ class UpdateSalonDto {
   @IsString()
   @IsOptional()
   timezone?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(3)
+  currency?: string;
 
   @IsString()
   @IsOptional()

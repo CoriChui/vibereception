@@ -15,6 +15,7 @@ import {
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
 import { bookingApi, salonApi } from '@/lib/api-client';
+import { getCurrencySymbol } from '@/lib/currency';
 import type { SalonService } from '@receptionist/shared';
 
 /**
@@ -59,6 +60,13 @@ export function ServiceFormDialog({
   const isEditing = !!service;
   const isImported = !!service?.provider;
   const queryClient = useQueryClient();
+
+  const { data: salon } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+    enabled: open,
+  });
+  const currencySymbol = getCurrencySymbol(salon?.currency);
 
   // Only shown on create (not edit) and only when the active provider
   // has a native catalog — hidden for Google/Apple/Fresha/Built-in
@@ -217,7 +225,7 @@ export function ServiceFormDialog({
                 type="text"
                 inputMode="decimal"
                 placeholder="75"
-                leftAdornment="$"
+                leftAdornment={currencySymbol}
                 {...register('price')}
               />
             </EditorialField>

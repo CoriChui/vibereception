@@ -15,6 +15,7 @@ import {
   EditorialFormError,
 } from '@/components/ui/editorial-sheet';
 import { bookingApi, salonApi, type ImportableService } from '@/lib/api-client';
+import { getCurrencySymbol } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 
 /*
@@ -71,6 +72,13 @@ interface ImportServicesDialogProps {
 export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialogProps) {
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<ImportRowState[]>([]);
+
+  const { data: salon } = useQuery({
+    queryKey: ['salon'],
+    queryFn: () => salonApi.getSalon(),
+    enabled: open,
+  });
+  const currencySymbol = getCurrencySymbol(salon?.currency);
 
   const {
     data: importable,
@@ -269,7 +277,7 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                           onChange={(e) => updateRow(row.externalId, { price: e.target.value })}
                           placeholder="0.00"
                           inputMode="decimal"
-                          leftAdornment="$"
+                          leftAdornment={currencySymbol}
                           disabled={!row.included}
                           aria-label={`Price for ${row.name}`}
                           aria-invalid={
