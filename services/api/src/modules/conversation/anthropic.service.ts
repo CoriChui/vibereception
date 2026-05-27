@@ -214,21 +214,53 @@ export const BOOKING_TOOLS_WRITE: Anthropic.Tool[] = [
 
 export const HANDOFF_TOOLS: Anthropic.Tool[] = [
   {
-    name: 'request_handoff',
+    name: 'flag_for_review',
     description:
-      'Escalate this conversation to a human staff member. Use when the customer needs human assistance. The message field is sent to the customer as your final reply before the handoff.',
+      "Flag the customer's most recent message as needing human review. Use when you can't fully answer their question. AI keeps handling subsequent messages normally. The customer_reply is your immediate reply — give a partial answer covering what you DO know.",
     input_schema: {
       type: 'object' as const,
       properties: {
         reason: {
           type: 'string',
-          description: 'Brief internal reason for the handoff (not shown to customer)',
+          description: 'Internal reason for the flag (not shown to customer).',
         },
-        message: {
+        customer_reply: {
           type: 'string',
           description:
-            'The reply to send to the customer explaining that a team member will follow up. Be helpful and specific to their request.',
+            "Your reply to the customer. Acknowledge what you can answer; for what you can't, say a team member will follow up.",
         },
+      },
+      required: ['reason', 'customer_reply'],
+    },
+  },
+  {
+    name: 'escalate_to_human',
+    description:
+      'Hand the conversation over to a human staff member. AI will go silent (except read receipts) until the owner hands back. Use ONLY for: complaints, dissatisfaction, refund/discount requests, manager requests, health/allergy concerns, or explicit asks for a real person.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        reason: {
+          type: 'string',
+          description: 'Internal reason for the escalation.',
+        },
+        customer_reply: {
+          type: 'string',
+          description: 'Your final reply to the customer before going silent.',
+        },
+      },
+      required: ['reason', 'customer_reply'],
+    },
+  },
+  // DEPRECATED — keep temporarily during rollout; removed in Phase 11
+  {
+    name: 'request_handoff',
+    description: 'DEPRECATED — use escalate_to_human instead. Falls back to escalate_to_human behavior.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        reason: { type: 'string' },
+        message: { type: 'string' },
       },
       required: ['reason', 'message'],
     },
