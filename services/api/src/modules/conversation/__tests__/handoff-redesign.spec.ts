@@ -36,3 +36,32 @@ describe('ConversationService — handoff tool handlers', () => {
     });
   });
 });
+
+describe('ConversationService.handleEscalateToHuman', () => {
+  it('sets assignedTo=HUMAN and stamps humanTakeoverAt', async () => {
+    const conversationId = 'conv-1';
+    const updateCalls: any[] = [];
+    const prisma = {
+      conversation: {
+        update: jest.fn().mockImplementation((args: any) => {
+          updateCalls.push(args);
+          return Promise.resolve({ id: args.where.id });
+        }),
+      },
+    };
+    const service = new ConversationService(
+      prisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.handleEscalateToHuman(conversationId, 'customer complaint about late service');
+
+    expect(updateCalls[0].where).toEqual({ id: conversationId });
+    expect(updateCalls[0].data.assignedTo).toBe('HUMAN');
+    expect(updateCalls[0].data.humanTakeoverAt).toBeInstanceOf(Date);
+  });
+});

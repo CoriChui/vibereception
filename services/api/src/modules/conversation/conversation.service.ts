@@ -1821,4 +1821,15 @@ export class ConversationService {
       },
     });
   }
+
+  async handleEscalateToHuman(conversationId: string, reason: string): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        assignedTo: 'HUMAN',
+        humanTakeoverAt: new Date(),
+      },
+    });
+    this.logger.log(`Conversation ${conversationId} escalated to HUMAN: ${reason}`);
+  }
 }
