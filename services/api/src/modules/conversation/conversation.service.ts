@@ -1811,4 +1811,14 @@ export class ConversationService {
 
     return lines.length > 0 ? lines.join('\n') : null;
   }
+
+  async handleFlagForReview(messageId: string, reason: string): Promise<void> {
+    await this.prisma.message.update({
+      where: { id: messageId },
+      data: {
+        needsReview: true,
+        reviewReason: reason,
+      },
+    });
+  }
 }

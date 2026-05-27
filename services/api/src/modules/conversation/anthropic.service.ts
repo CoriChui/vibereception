@@ -255,7 +255,8 @@ export const HANDOFF_TOOLS: Anthropic.Tool[] = [
   // DEPRECATED — keep temporarily during rollout; removed in Phase 11
   {
     name: 'request_handoff',
-    description: 'DEPRECATED — use escalate_to_human instead. Falls back to escalate_to_human behavior.',
+    description:
+      'DEPRECATED — use escalate_to_human instead. Falls back to escalate_to_human behavior.',
     input_schema: {
       type: 'object' as const,
       properties: {
