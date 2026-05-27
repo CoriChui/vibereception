@@ -389,7 +389,12 @@ function MessageWithMarkers({ message, tz }: { message: Message; tz?: string }) 
       {markers.map((segs, idx) => (
         <TimelineMarker key={`marker-${message.id}-${idx}`} segments={segs} />
       ))}
-      <MessageBubble message={message} tz={tz} />
+      <MessageBubble
+        message={message}
+        tz={tz}
+        needsReview={message.needsReview}
+        reviewReason={message.reviewReason}
+      />
     </>
   );
 }
