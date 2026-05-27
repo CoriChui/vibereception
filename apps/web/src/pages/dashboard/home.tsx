@@ -19,7 +19,7 @@ import { UpgradeBanner } from '@/components/dashboard/upgrade-gate';
  * Layout:
  *   ─ Today (4 stat tiles)
  *   ─ This Week (4 stat tiles)
- *   ─ Needs You (up-to-3 conversation entries)
+ *   ─ Needs Review (up-to-3 flagged messages)
  *   ─ Insights (side panel on lg+, stacked below on mobile)
  */
 
@@ -149,7 +149,7 @@ function ThisWeekSection({ data, loading }: { data?: HomeSummaryData; loading: b
 function NeedsYouSection({ data, loading }: { data?: HomeSummaryData; loading: boolean }) {
   return (
     <section className="space-y-3 sm:space-y-4">
-      <SectionTitle>Needs you</SectionTitle>
+      <SectionTitle>Needs review</SectionTitle>
       <div className="border border-border bg-background">
         {loading || !data ? (
           <NeedsYouSkeleton />
@@ -159,15 +159,15 @@ function NeedsYouSection({ data, loading }: { data?: HomeSummaryData; loading: b
               className="font-display text-[14px] font-light italic text-muted-foreground sm:text-[15px]"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
-              You're all caught up — AI is handling everything.
+              You're all caught up — no flagged messages.
             </p>
           </div>
         ) : (
           <ul className="divide-y divide-border">
             {data.needsYou.map((item) => (
-              <li key={item.id}>
+              <li key={item.messageId}>
                 <Link
-                  to={`/dashboard/conversations/${item.id}`}
+                  to={`/dashboard/conversations/${item.conversationId}`}
                   className="flex items-center justify-between px-4 py-3 transition-colors hover:bg-muted/30 sm:px-6 sm:py-4"
                 >
                   <div className="flex items-center gap-3">
@@ -183,7 +183,7 @@ function NeedsYouSection({ data, loading }: { data?: HomeSummaryData; loading: b
                         className="font-display text-[12px] font-light italic text-muted-foreground"
                         style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                       >
-                        Handed off {timeAgo(item.updatedAt)}
+                        {item.reviewReason ?? 'AI flagged for review'}
                       </p>
                     </div>
                   </div>
@@ -315,13 +315,3 @@ function wowDelta(current: number, previous: number): string {
   return `${sign}${Math.abs(pct)}% vs last week`;
 }
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.round(diffMs / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.round(hrs / 24);
-  return `${days}d ago`;
-}

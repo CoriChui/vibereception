@@ -37,9 +37,11 @@ export interface HomeSummaryResult {
     handoffs: number;
   };
   needsYou: Array<{
-    id: string;
+    messageId: string;
+    conversationId: string;
     externalUserName: string | null;
-    updatedAt: string;
+    reviewReason: string | null;
+    createdAt: string;
   }>;
 }
 
@@ -102,7 +104,7 @@ export class InsightsService {
       bookingsWeek,
       bookingsLastWeek,
       handoffsWeek,
-      handoffConversations,
+      flaggedMessages,
     ] = await Promise.all([
       this.prisma.message.count({
         where: {
@@ -156,11 +158,21 @@ export class InsightsService {
           updatedAt: { gte: startOfWeek },
         },
       }),
-      this.prisma.conversation.findMany({
-        where: { salonId, isSandbox: false, status: 'HANDOFF' },
-        orderBy: { updatedAt: 'desc' },
+      this.prisma.message.findMany({
+        where: {
+          needsReview: true,
+          reviewResolvedAt: null,
+          conversation: { salonId, isSandbox: false },
+        },
+        orderBy: { createdAt: 'desc' },
         take: 3,
-        select: { id: true, externalUserName: true, updatedAt: true },
+        select: {
+          id: true,
+          conversationId: true,
+          reviewReason: true,
+          createdAt: true,
+          conversation: { select: { externalUserName: true } },
+        },
       }),
     ]);
 
@@ -177,10 +189,12 @@ export class InsightsService {
         bookingsLastWeek,
         handoffs: handoffsWeek,
       },
-      needsYou: handoffConversations.map((c) => ({
-        id: c.id,
-        externalUserName: c.externalUserName,
-        updatedAt: c.updatedAt.toISOString(),
+      needsYou: flaggedMessages.map((m) => ({
+        messageId: m.id,
+        conversationId: m.conversationId,
+        externalUserName: m.conversation.externalUserName,
+        reviewReason: m.reviewReason,
+        createdAt: m.createdAt.toISOString(),
       })),
     };
   }

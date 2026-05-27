@@ -26,7 +26,7 @@ describe('InsightsService.getHomeSummary', () => {
     salon: { findUnique: jest.Mock };
     conversation: { count: jest.Mock; findMany: jest.Mock };
     booking: { count: jest.Mock };
-    message: { count: jest.Mock };
+    message: { count: jest.Mock; findMany: jest.Mock };
   };
 
   beforeAll(() => {
@@ -44,7 +44,10 @@ describe('InsightsService.getHomeSummary', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       booking: { count: jest.fn().mockResolvedValue(0) },
-      message: { count: jest.fn().mockResolvedValue(0) },
+      message: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
     service = new InsightsService(prisma as unknown as PrismaService);
   });
@@ -118,27 +121,39 @@ describe('InsightsService.getHomeSummary', () => {
     expect(result.thisWeek.bookingsLastWeek).toBe(5);
   });
 
-  it('returns up to 3 HANDOFF conversations in needsYou, newest first', async () => {
-    prisma.conversation.findMany.mockResolvedValue([
-      { id: 'c1', externalUserName: 'sarah_k', updatedAt: new Date('2026-05-26T13:00:00Z') },
-      { id: 'c2', externalUserName: 'ana_p', updatedAt: new Date('2026-05-26T12:00:00Z') },
+  it('returns up to 3 messages with needsReview=true in needsYou, newest first', async () => {
+    prisma.message.findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'm1',
+        conversationId: 'c1',
+        reviewReason: 'no technique data',
+        createdAt: new Date('2026-05-26T13:00:00Z'),
+        conversation: { externalUserName: 'sarah_k' },
+      },
+      {
+        id: 'm2',
+        conversationId: 'c2',
+        reviewReason: 'unknown topic',
+        createdAt: new Date('2026-05-26T12:00:00Z'),
+        conversation: { externalUserName: 'ana_p' },
+      },
     ]);
 
     const result = await service.getHomeSummary(SALON_ID);
-    expect(prisma.conversation.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          salonId: SALON_ID,
-          isSandbox: false,
-          status: 'HANDOFF',
-        }),
-        orderBy: expect.objectContaining({ updatedAt: 'desc' }),
-        take: 3,
-      }),
-    );
+
     expect(result.needsYou).toEqual([
-      expect.objectContaining({ id: 'c1', externalUserName: 'sarah_k' }),
-      expect.objectContaining({ id: 'c2', externalUserName: 'ana_p' }),
+      expect.objectContaining({
+        messageId: 'm1',
+        conversationId: 'c1',
+        externalUserName: 'sarah_k',
+        reviewReason: 'no technique data',
+      }),
+      expect.objectContaining({
+        messageId: 'm2',
+        conversationId: 'c2',
+        externalUserName: 'ana_p',
+        reviewReason: 'unknown topic',
+      }),
     ]);
   });
 

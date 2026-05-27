@@ -174,9 +174,11 @@ export interface HomeSummaryData {
     handoffs: number;
   };
   needsYou: Array<{
-    id: string;
+    messageId: string;
+    conversationId: string;
     externalUserName: string | null;
-    updatedAt: string;
+    reviewReason: string | null;
+    createdAt: string;
   }>;
 }
 
