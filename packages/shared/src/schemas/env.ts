@@ -11,7 +11,7 @@ export type BookingProviderSlug = (typeof BOOKING_PROVIDER_SLUGS)[number];
 
 const BookingEnabledProvidersSchema = z
   .string()
-  .default('GOOGLE_CALENDAR')
+  .default('BUILT_IN,GOOGLE_CALENDAR')
   .transform((raw, ctx) => {
     const parts = raw
       .split(',')
