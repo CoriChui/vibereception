@@ -60,6 +60,7 @@ export const UpdateSalonRequestSchema = z.object({
   emailOnHandoff: z.boolean().optional(),
   emailOnBooking: z.boolean().optional(),
   aiAutoReplyEnabled: z.boolean().optional(),
+  aiReengageMinutes: z.number().int().min(0).max(1440).optional(),
 });
 
 export type UpdateSalonRequest = z.infer<typeof UpdateSalonRequestSchema>;
