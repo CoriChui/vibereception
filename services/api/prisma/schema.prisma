@@ -13,26 +13,27 @@ enum UserRole {
 }
 
 model User {
-  id               String         @id @default(uuid()) @map("id")
-  email            String         @unique @map("email")
-  name             String?        @map("name")
-  avatarUrl        String?        @map("avatar_url")
-  passwordHash     String?        @map("password_hash")
-  googleId         String?        @unique @map("google_id")
-  instagramUserId  String?        @unique @map("instagram_user_id")
-  role             UserRole       @default(USER) @map("role")
-  stripeCustomerId String?        @map("stripe_customer_id")
+  id                       String    @id @default(uuid()) @map("id")
+  email                    String    @unique @map("email")
+  name                     String?   @map("name")
+  avatarUrl                String?   @map("avatar_url")
+  passwordHash             String?   @map("password_hash")
+  googleId                 String?   @unique @map("google_id")
+  instagramUserId          String?   @unique @map("instagram_user_id")
+  role                     UserRole  @default(USER) @map("role")
+  stripeCustomerId         String?   @map("stripe_customer_id")
   // Onboarding wizard state — persisted server-side so clients can be
   // reset without leaving stale progress in localStorage.
   onboardingCurrentStep    Int       @default(0) @map("onboarding_current_step")
   onboardingCompletedSteps Int[]     @default([]) @map("onboarding_completed_steps")
   onboardingCompletedAt    DateTime? @map("onboarding_completed_at") @db.Timestamptz
-  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   subscriptions       Subscription[]
   passwordResetTokens PasswordResetToken[]
   salon               Salon?
+  resolvedReviews     Message[]            @relation("MessageReviewResolver")
 
   @@map("users")
 }
@@ -52,20 +53,20 @@ model PasswordResetToken {
 }
 
 model Subscription {
-  id                    String   @id @default(uuid()) @map("id")
-  userId                String   @map("user_id")
-  stripeSubscriptionId  String   @unique @map("stripe_subscription_id")
-  stripePriceId         String   @map("stripe_price_id")
-  status                String   @map("status")
-  cancelAtPeriodEnd     Boolean   @default(false) @map("cancel_at_period_end")
-  cancelAt              DateTime? @map("cancel_at") @db.Timestamptz
-  currentPeriodStart    DateTime @map("current_period_start") @db.Timestamptz
-  currentPeriodEnd      DateTime  @map("current_period_end") @db.Timestamptz
-  trialStart            DateTime? @map("trial_start") @db.Timestamptz
-  trialEnd              DateTime? @map("trial_end")   @db.Timestamptz
-  salonId               String?  @map("salon_id")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id                   String    @id @default(uuid()) @map("id")
+  userId               String    @map("user_id")
+  stripeSubscriptionId String    @unique @map("stripe_subscription_id")
+  stripePriceId        String    @map("stripe_price_id")
+  status               String    @map("status")
+  cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  cancelAt             DateTime? @map("cancel_at") @db.Timestamptz
+  currentPeriodStart   DateTime  @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd     DateTime  @map("current_period_end") @db.Timestamptz
+  trialStart           DateTime? @map("trial_start") @db.Timestamptz
+  trialEnd             DateTime? @map("trial_end") @db.Timestamptz
+  salonId              String?   @map("salon_id")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   user  User   @relation(fields: [userId], references: [id])
   salon Salon? @relation(fields: [salonId], references: [id])
@@ -90,35 +91,36 @@ enum StaffAssignmentPolicy {
 }
 
 model Salon {
-  id                     String                @id @default(uuid()) @map("id")
-  name                   String                @map("name")
-  description            String?               @map("description")
-  phone                  String?               @map("phone")
-  address                String?               @map("address")
-  timezone               String                @default("UTC") @map("timezone")
-  tone                   String?               @map("tone")
-  businessHours          Json?                 @map("business_hours")
-  activeBookingProvider  BookingProvider       @default(BUILT_IN) @map("active_booking_provider")
-  staffAssignmentPolicy  StaffAssignmentPolicy @default(ASK_CUSTOMER) @map("staff_assignment_policy")
-  emailOnHandoff         Boolean               @default(true) @map("email_on_handoff")
-  emailOnBooking         Boolean               @default(true) @map("email_on_booking")
-  aiAutoReplyEnabled     Boolean               @default(true) @map("ai_auto_reply_enabled")
-  userId                 String                @unique @map("user_id")
-  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+  id                    String                @id @default(uuid()) @map("id")
+  name                  String                @map("name")
+  description           String?               @map("description")
+  phone                 String?               @map("phone")
+  address               String?               @map("address")
+  timezone              String                @default("UTC") @map("timezone")
+  tone                  String?               @map("tone")
+  businessHours         Json?                 @map("business_hours")
+  activeBookingProvider BookingProvider       @default(BUILT_IN) @map("active_booking_provider")
+  staffAssignmentPolicy StaffAssignmentPolicy @default(ASK_CUSTOMER) @map("staff_assignment_policy")
+  emailOnHandoff        Boolean               @default(true) @map("email_on_handoff")
+  emailOnBooking        Boolean               @default(true) @map("email_on_booking")
+  aiAutoReplyEnabled    Boolean               @default(true) @map("ai_auto_reply_enabled")
+  aiReengageMinutes     Int                   @default(60) @map("ai_reengage_minutes")
+  userId                String                @unique @map("user_id")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
-  user                       User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  services                   SalonService[]
-  subscriptions              Subscription[]
-  conversations              Conversation[]
-  instagramConnection        InstagramConnection?
-  bookingConnection          BookingConnection?
-  bookings                   Booking[]
-  customers                  Customer[]
-  importJobs                 ImportJob[]
-  customIntegrationRequests  CustomIntegrationRequest[]
-  leads                      Lead[]
-  staffMembers               StaffMember[]
+  user                      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services                  SalonService[]
+  subscriptions             Subscription[]
+  conversations             Conversation[]
+  instagramConnection       InstagramConnection?
+  bookingConnection         BookingConnection?
+  bookings                  Booking[]
+  customers                 Customer[]
+  importJobs                ImportJob[]
+  customIntegrationRequests CustomIntegrationRequest[]
+  leads                     Lead[]
+  staffMembers              StaffMember[]
 
   @@map("salons")
 }
@@ -136,15 +138,15 @@ model SalonService {
   // adapter route by provider-native ID instead of name-matching, which
   // is drift-proof. Null for manually-created services and for providers
   // without a catalog concept (Google, Apple, Fresha, Built-in).
-  provider            BookingProvider? @map("provider")
-  externalServiceId   String?          @map("external_service_id")
-  externalAccountId   String?          @map("external_account_id")
+  provider          BookingProvider? @map("provider")
+  externalServiceId String?          @map("external_service_id")
+  externalAccountId String?          @map("external_account_id")
   createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
-  salon             Salon            @relation(fields: [salonId], references: [id], onDelete: Cascade)
-  bookings          Booking[]
-  staffAssignments  StaffServiceAssignment[]
+  salon            Salon                    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  bookings         Booking[]
+  staffAssignments StaffServiceAssignment[]
 
   @@unique([salonId, provider, externalServiceId], name: "external_service_idempotency")
   @@index([salonId])
@@ -152,21 +154,21 @@ model SalonService {
 }
 
 model StaffMember {
-  id              String    @id @default(uuid()) @map("id")
-  salonId         String    @map("salon_id")
-  name            String    @map("name")
-  role            String?   @map("role")
-  description     String?   @map("description")
-  instagramHandle String?   @map("instagram_handle")
-  isActive        Boolean   @default(true) @map("is_active")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  id              String   @id @default(uuid()) @map("id")
+  salonId         String   @map("salon_id")
+  name            String   @map("name")
+  role            String?  @map("role")
+  description     String?  @map("description")
+  instagramHandle String?  @map("instagram_handle")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  salon             Salon                    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon              Salon                    @relation(fields: [salonId], references: [id], onDelete: Cascade)
   serviceAssignments StaffServiceAssignment[]
-  bookings          Booking[]
-  availability      StaffAvailability[]
-  timeOff           StaffTimeOff[]
+  bookings           Booking[]
+  availability       StaffAvailability[]
+  timeOff            StaffTimeOff[]
 
   // Case-insensitive name uniqueness enforced via raw-SQL expression index
   // on (salon_id, lower(trim(name))) — see migration.
@@ -183,12 +185,12 @@ model StaffAvailability {
   staffMemberId String   @map("staff_member_id")
   dayOfWeek     Int      @map("day_of_week") // 0=Sunday .. 6=Saturday (JS Date.getDay)
   open          Boolean  @default(true) @map("open")
-  startTime     String   @map("start_time")   // "09:00"
-  endTime       String   @map("end_time")     // "17:00"
+  startTime     String   @map("start_time") // "09:00"
+  endTime       String   @map("end_time") // "17:00"
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  staffMember   StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  staffMember StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
 
   @@unique([staffMemberId, dayOfWeek])
   @@map("staff_availability")
@@ -205,20 +207,20 @@ model StaffTimeOff {
   reason        String?  @map("reason")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  staffMember   StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  staffMember StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
 
   @@index([staffMemberId, startAt, endAt])
   @@map("staff_time_off")
 }
 
 model StaffServiceAssignment {
-  id              String   @id @default(uuid()) @map("id")
-  staffMemberId   String   @map("staff_member_id")
-  salonServiceId  String   @map("salon_service_id")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id             String   @id @default(uuid()) @map("id")
+  staffMemberId  String   @map("staff_member_id")
+  salonServiceId String   @map("salon_service_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  staffMember     StaffMember  @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
-  salonService    SalonService @relation(fields: [salonServiceId], references: [id], onDelete: Cascade)
+  staffMember  StaffMember  @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  salonService SalonService @relation(fields: [salonServiceId], references: [id], onDelete: Cascade)
 
   @@unique([staffMemberId, salonServiceId])
   @@index([salonServiceId])
@@ -227,38 +229,40 @@ model StaffServiceAssignment {
 
 enum ConversationChannel {
   INSTAGRAM
+
   @@map("conversation_channel")
 }
 
 enum LeadStatus {
-  NEW      @map("new")
-  ENGAGED  @map("engaged")
-  BOOKED   @map("booked")
-  LOST     @map("lost")
+  NEW     @map("new")
+  ENGAGED @map("engaged")
+  BOOKED  @map("booked")
+  LOST    @map("lost")
 
   @@map("lead_status")
 }
 
 enum LeadLostReason {
-  PRICE        @map("price")
-  TIMING       @map("timing")
-  NO_RESPONSE  @map("no_response")
-  COMPETITOR   @map("competitor")
-  OTHER        @map("other")
+  PRICE       @map("price")
+  TIMING      @map("timing")
+  NO_RESPONSE @map("no_response")
+  COMPETITOR  @map("competitor")
+  OTHER       @map("other")
 
   @@map("lead_lost_reason")
 }
 
 enum ConversationStatus {
   ACTIVE
-  HANDOFF
   CLOSED
+
   @@map("conversation_status")
 }
 
 enum ConversationAssignedTo {
   AI
   HUMAN
+
   @@map("conversation_assigned_to")
 }
 
@@ -266,6 +270,7 @@ enum MessageRole {
   USER
   ASSISTANT
   SYSTEM
+
   @@map("message_role")
 }
 
@@ -282,13 +287,14 @@ model Conversation {
   // filtered out of every real list/stat query by default so they don't
   // pollute the dashboard.
   isSandbox        Boolean                @default(false) @map("is_sandbox")
+  humanTakeoverAt  DateTime?              @map("human_takeover_at") @db.Timestamptz
   createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz
 
-  salon            Salon                  @relation(fields: [salonId], references: [id], onDelete: Cascade)
-  messages         Message[]
-  bookings         Booking[]
-  leads            Lead[]
+  salon    Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  messages Message[]
+  bookings Booking[]
+  leads    Lead[]
 
   @@index([salonId])
   @@index([salonId, externalUserId, channel])
@@ -318,8 +324,8 @@ model Lead {
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  salon            Salon               @relation(fields: [salonId], references: [id], onDelete: Cascade)
-  conversation     Conversation?       @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  salon        Salon         @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@unique([salonId, externalUserId, channel])
   @@index([salonId, status])
@@ -336,9 +342,19 @@ model Message {
   metadata          Json?       @map("metadata")
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz
 
-  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // Per-message review flag (replaces conversation-level HANDOFF for soft
+  // escalation). The AI keeps working on the conversation; flagged messages
+  // surface in a review queue until resolved.
+  needsReview        Boolean   @default(false) @map("needs_review")
+  reviewReason       String?   @map("review_reason")
+  reviewResolvedAt   DateTime? @map("review_resolved_at") @db.Timestamptz
+  reviewResolvedById String?   @map("review_resolved_by_id")
 
-  @@index([conversationId])
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  reviewResolvedBy User?        @relation("MessageReviewResolver", fields: [reviewResolvedById], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@index([needsReview, reviewResolvedAt], map: "messages_open_flags_idx")
   @@map("messages")
 }
 
@@ -346,14 +362,14 @@ model InstagramConnection {
   id                   String    @id @default(uuid()) @map("id")
   salonId              String    @unique @map("salon_id")
   instagramAccountId   String    @map("instagram_account_id")
-  instagramUsername     String?   @map("instagram_username")
+  instagramUsername    String?   @map("instagram_username")
   pageId               String    @map("page_id")
   encryptedAccessToken String    @map("encrypted_access_token")
   tokenExpiresAt       DateTime? @map("token_expires_at") @db.Timestamptz
   connectedAt          DateTime  @default(now()) @map("connected_at") @db.Timestamptz
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  salon                Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
 
   @@index([instagramAccountId])
   @@map("instagram_connections")
@@ -448,50 +464,50 @@ model BookingConnection {
   createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 
-  salon                 Salon                   @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
 
   @@index([provider])
   @@map("booking_connections")
 }
 
 model Booking {
-  id                 String            @id @default(uuid()) @map("id")
-  salonId            String            @map("salon_id")
-  customerId         String?           @map("customer_id")
-  provider           BookingProvider?  @map("provider")
-  externalBookingId  String?           @map("external_booking_id")
-  serviceId          String?           @map("service_id")
+  id                String            @id @default(uuid()) @map("id")
+  salonId           String            @map("salon_id")
+  customerId        String?           @map("customer_id")
+  provider          BookingProvider?  @map("provider")
+  externalBookingId String?           @map("external_booking_id")
+  serviceId         String?           @map("service_id")
   // Snapshot of the service name at booking time — outlives service deletion
-  serviceName        String            @map("service_name")
-  durationMinutes    Int               @map("duration_minutes")
+  serviceName       String            @map("service_name")
+  durationMinutes   Int               @map("duration_minutes")
   // All times stored as UTC; render in salon timezone in the UI
-  startTime          DateTime          @map("start_time") @db.Timestamptz
-  endTime            DateTime          @map("end_time") @db.Timestamptz
-  status             BookingStatus     @default(CONFIRMED) @map("status")
-  createdVia         BookingCreatedVia @default(AI_BOT) @map("created_via")
-  notes              String?           @map("notes")
-  conversationId     String?           @map("conversation_id")
+  startTime         DateTime          @map("start_time") @db.Timestamptz
+  endTime           DateTime          @map("end_time") @db.Timestamptz
+  status            BookingStatus     @default(CONFIRMED) @map("status")
+  createdVia        BookingCreatedVia @default(AI_BOT) @map("created_via")
+  notes             String?           @map("notes")
+  conversationId    String?           @map("conversation_id")
   // Provider-managed URLs for self-serve rescheduling / cancellation
   // (Calendly invitee.created webhook populates these).
-  rescheduleUrl      String?           @map("reschedule_url")
-  cancelUrl          String?           @map("cancel_url")
+  rescheduleUrl     String?           @map("reschedule_url")
+  cancelUrl         String?           @map("cancel_url")
   // Sandbox bookings are created by the Playground — excluded from the
   // real calendar view + overview stats by default.
-  isSandbox          Boolean           @default(false) @map("is_sandbox")
+  isSandbox         Boolean           @default(false) @map("is_sandbox")
   // Staff assignment — nullable, optional. staffMemberName snapshot
   // preserves attribution after StaffMember hard-delete (same pattern as
   // serviceName).
-  staffMemberId      String?           @map("staff_member_id")
-  staffMemberName    String?           @map("staff_member_name")
-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz
+  staffMemberId     String?           @map("staff_member_id")
+  staffMemberName   String?           @map("staff_member_name")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt         DateTime?         @map("deleted_at") @db.Timestamptz
 
-  salon              Salon             @relation(fields: [salonId], references: [id], onDelete: Cascade)
-  customer           Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  service            SalonService?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  staffMember        StaffMember?      @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
-  conversation       Conversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  salon        Salon         @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  service      SalonService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  staffMember  StaffMember?  @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   // double_booking_guard: partial unique index created via raw SQL migration
   // Only applies to active bookings (status IN ('PENDING','CONFIRMED') AND deleted_at IS NULL).
@@ -510,29 +526,29 @@ model Booking {
 }
 
 model Customer {
-  id            String           @id @default(uuid()) @map("id")
-  salonId       String           @map("salon_id")
-  name          String?          @map("name")
-  phone         String?          @map("phone")
-  email         String?          @map("email")
-  instagramId   String?          @map("instagram_id")
-  provider      BookingProvider? @map("provider")
-  externalId    String?          @map("external_id")
+  id          String           @id @default(uuid()) @map("id")
+  salonId     String           @map("salon_id")
+  name        String?          @map("name")
+  phone       String?          @map("phone")
+  email       String?          @map("email")
+  instagramId String?          @map("instagram_id")
+  provider    BookingProvider? @map("provider")
+  externalId  String?          @map("external_id")
   // Fuzzy dedup key: lower(name) + last-4 phone + domain(email)
-  dedupeKey     String?          @map("dedupe_key")
+  dedupeKey   String?          @map("dedupe_key")
   // Rich attributes for the future customer-analysis feature (REQ-039..046)
-  attributes    Json?            @map("attributes")
+  attributes  Json?            @map("attributes")
   // Sandbox customers originate from the Playground (via sandbox bookings)
   // and are excluded from the real /dashboard/customers list by default.
-  isSandbox     Boolean          @default(false) @map("is_sandbox")
-  firstSeenAt   DateTime         @default(now()) @map("first_seen_at") @db.Timestamptz
-  lastSeenAt    DateTime         @default(now()) @map("last_seen_at") @db.Timestamptz
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt     DateTime?        @map("deleted_at") @db.Timestamptz
+  isSandbox   Boolean          @default(false) @map("is_sandbox")
+  firstSeenAt DateTime         @default(now()) @map("first_seen_at") @db.Timestamptz
+  lastSeenAt  DateTime         @default(now()) @map("last_seen_at") @db.Timestamptz
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz
 
-  salon         Salon            @relation(fields: [salonId], references: [id], onDelete: Cascade)
-  bookings      Booking[]
+  salon    Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  bookings Booking[]
 
   @@unique([salonId, provider, externalId], name: "external_customer_idempotency")
   @@index([salonId, dedupeKey])
@@ -555,7 +571,7 @@ model ImportJob {
   updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   completedAt      DateTime?       @map("completed_at") @db.Timestamptz
 
-  salon            Salon           @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
 
   @@index([salonId, status])
   @@index([status, createdAt])
@@ -570,7 +586,7 @@ model CustomIntegrationRequest {
   notes           String?                        @map("notes")
   createdAt       DateTime                       @default(now()) @map("created_at") @db.Timestamptz
 
-  salon           Salon                          @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@map("custom_integration_requests")

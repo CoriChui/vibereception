@@ -24,7 +24,6 @@ interface StatusConfig {
 const STATUS_CONFIG: Record<string, StatusConfig> = {
   // Conversation statuses
   ACTIVE: { label: 'Active', dot: 'filled-accent' },
-  HANDOFF: { label: 'Handoff', dot: 'hollow-destructive' },
   CLOSED: { label: 'Closed', dot: 'hollow-muted' },
   // Lead statuses
   NEW: { label: 'New', dot: 'filled-foreground' },

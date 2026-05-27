@@ -269,7 +269,8 @@ export default function InsightsPage() {
   });
   const { data: handoffConvs, isLoading: loadingHandoff } = useQuery({
     queryKey: ['conversations', salonId, 'handoff'],
-    queryFn: () => conversationApi.list(salonId!, { status: 'HANDOFF', limit: 1 }),
+    queryFn: () =>
+      conversationApi.list(salonId!, { assignedTo: 'HUMAN', status: 'ACTIVE', limit: 1 }),
     enabled: !!salonId,
     refetchInterval: REFETCH_INTERVAL,
   });

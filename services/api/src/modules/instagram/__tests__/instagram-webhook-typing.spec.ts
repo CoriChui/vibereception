@@ -18,7 +18,10 @@ describe('InstagramController.receiveWebhook — typing indicators', () => {
     sendSenderAction: jest.Mock;
     transcribeVoiceMessage: jest.Mock;
   };
-  let conversationService: { processInboundMessage: jest.Mock };
+  let conversationService: {
+    processInboundMessage: jest.Mock;
+    findAssignedTo: jest.Mock;
+  };
 
   const SALON_ID = 'salon-1';
   const IG_ACCOUNT_ID = 'recipient-ig-1';
@@ -37,6 +40,7 @@ describe('InstagramController.receiveWebhook — typing indicators', () => {
         handedOff: false,
         assistantContent: 'Hi, how can I help?',
       }),
+      findAssignedTo: jest.fn().mockResolvedValue('AI'),
     };
 
     controller = new InstagramController(
@@ -98,6 +102,24 @@ describe('InstagramController.receiveWebhook — typing indicators', () => {
     await drainAsync();
 
     expect(instagramService.sendSenderAction).toHaveBeenCalledWith(
+      SALON_ID,
+      SENDER_ID,
+      'typing_on',
+    );
+  });
+
+  it('still sends mark_seen but skips typing_on when conversation.assignedTo === HUMAN', async () => {
+    conversationService.findAssignedTo = jest.fn().mockResolvedValue('HUMAN');
+
+    callWebhook({ mid: 'mid-human', text: 'hi I need to reschedule' });
+    await drainAsync();
+
+    expect(instagramService.sendSenderAction).toHaveBeenCalledWith(
+      SALON_ID,
+      SENDER_ID,
+      'mark_seen',
+    );
+    expect(instagramService.sendSenderAction).not.toHaveBeenCalledWith(
       SALON_ID,
       SENDER_ID,
       'typing_on',

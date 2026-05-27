@@ -133,8 +133,7 @@ export function toolCallSegments(
       if (newStart) segs.push(opts.formatMoment(newStart));
       return segs;
     }
-    case 'request_handoff':
-    case 'escalate': {
+    case 'escalate_to_human': {
       const reason = str(input, 'reason') ?? str(input, 'summary');
       const segs = ['AI escalated'];
       if (reason) segs.push(reason);

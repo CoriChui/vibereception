@@ -74,6 +74,10 @@ export class SalonService {
       tone?: string;
       businessHours?: unknown;
       staffAssignmentPolicy?: StaffAssignmentPolicy;
+      emailOnHandoff?: boolean;
+      emailOnBooking?: boolean;
+      aiAutoReplyEnabled?: boolean;
+      aiReengageMinutes?: number;
     },
   ): Promise<SalonWithServices> {
     const salon = await this.findByUserId(userId);

@@ -11,9 +11,7 @@ import type {
   UpdateSalonServiceRequest,
   InstagramConnection,
   Conversation,
-  HandoffRequest,
   ManualReplyRequest,
-  ResolveHandoffRequest,
   Lead,
   UpdateLeadRequest,
   CustomerDetail,
@@ -174,9 +172,11 @@ export interface HomeSummaryData {
     handoffs: number;
   };
   needsYou: Array<{
-    id: string;
+    messageId: string;
+    conversationId: string;
     externalUserName: string | null;
-    updatedAt: string;
+    reviewReason: string | null;
+    createdAt: string;
   }>;
 }
 
@@ -396,10 +396,17 @@ export const instagramApi = {
 export const conversationApi = {
   list(
     salonId: string,
-    params?: { status?: string; search?: string; limit?: number; offset?: number },
+    params?: {
+      status?: string;
+      assignedTo?: 'AI' | 'HUMAN';
+      search?: string;
+      limit?: number;
+      offset?: number;
+    },
   ): Promise<PaginatedResponse<Conversation[]>> {
     const query = new URLSearchParams();
     if (params?.status) query.set('status', params.status);
+    if (params?.assignedTo) query.set('assignedTo', params.assignedTo);
     if (params?.search) query.set('search', params.search);
     if (params?.limit !== undefined) query.set('limit', String(params.limit));
     if (params?.offset !== undefined) query.set('offset', String(params.offset));
@@ -413,15 +420,45 @@ export const conversationApi = {
     return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}`);
   },
 
-  triggerHandoff(
+  takeOver(
     salonId: string,
     conversationId: string,
-    data: HandoffRequest,
-  ): Promise<Conversation> {
-    return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/handoff`, {
-      method: 'POST',
-      body: data,
-    });
+  ): Promise<{ id: string; assignedTo: 'AI' | 'HUMAN' }> {
+    return apiClient<{ id: string; assignedTo: 'AI' | 'HUMAN' }>(
+      `/salons/${salonId}/conversations/${conversationId}/take-over`,
+      { method: 'POST' },
+    );
+  },
+
+  handBackToAi(
+    salonId: string,
+    conversationId: string,
+  ): Promise<{ id: string; assignedTo: 'AI' | 'HUMAN' }> {
+    return apiClient<{ id: string; assignedTo: 'AI' | 'HUMAN' }>(
+      `/salons/${salonId}/conversations/${conversationId}/hand-back-to-ai`,
+      { method: 'POST' },
+    );
+  },
+
+  close(
+    salonId: string,
+    conversationId: string,
+  ): Promise<{ id: string; status: 'ACTIVE' | 'CLOSED' }> {
+    return apiClient<{ id: string; status: 'ACTIVE' | 'CLOSED' }>(
+      `/salons/${salonId}/conversations/${conversationId}/close`,
+      { method: 'POST' },
+    );
+  },
+
+  resolveReview(
+    salonId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<{ resolved: true }> {
+    return apiClient<{ resolved: true }>(
+      `/salons/${salonId}/conversations/${conversationId}/messages/${messageId}/resolve-review`,
+      { method: 'POST' },
+    );
   },
 
   sendReply(
@@ -430,17 +467,6 @@ export const conversationApi = {
     data: ManualReplyRequest,
   ): Promise<Conversation> {
     return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/reply`, {
-      method: 'POST',
-      body: data,
-    });
-  },
-
-  resolve(
-    salonId: string,
-    conversationId: string,
-    data: ResolveHandoffRequest,
-  ): Promise<Conversation> {
-    return apiClient<Conversation>(`/salons/${salonId}/conversations/${conversationId}/resolve`, {
       method: 'POST',
       body: data,
     });

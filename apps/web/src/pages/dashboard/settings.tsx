@@ -756,6 +756,7 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
       emailOnHandoff?: boolean;
       emailOnBooking?: boolean;
       aiAutoReplyEnabled?: boolean;
+      aiReengageMinutes?: number;
     }) => salonApi.updateSalon('', body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['salon'] });
@@ -766,6 +767,7 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
   const emailOnHandoff = (salon?.emailOnHandoff as boolean) ?? true;
   const emailOnBooking = (salon?.emailOnBooking as boolean) ?? true;
   const aiAutoReply = (salon?.aiAutoReplyEnabled as boolean) ?? true;
+  const aiReengageMinutes = (salon?.aiReengageMinutes as number | undefined) ?? 60;
 
   return (
     <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-6">
@@ -781,6 +783,33 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
         <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
           When enabled, the AI automatically responds to Instagram DMs. Turn off to handle messages
           manually.
+        </p>
+      </div>
+
+      <div className="space-y-2 pt-2">
+        <label
+          htmlFor="ai-reengage-minutes"
+          className="block text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground"
+        >
+          AI re-engage timeout (minutes)
+        </label>
+        <input
+          id="ai-reengage-minutes"
+          type="number"
+          min={0}
+          max={1440}
+          defaultValue={aiReengageMinutes}
+          onBlur={(e) => {
+            const value = parseInt(e.target.value, 10);
+            if (!Number.isNaN(value) && value >= 0 && value <= 1440 && value !== aiReengageMinutes) {
+              mutation.mutate({ aiReengageMinutes: value });
+            }
+          }}
+          className="block w-full max-w-[180px] border border-border bg-transparent px-3 py-2 text-[14px] text-foreground placeholder:text-muted-foreground/40 focus:border-accent focus:outline-none"
+        />
+        <p className="text-[12px] text-muted-foreground/60">
+          After you take over a conversation, if you don't reply within this many minutes, AI will
+          automatically re-engage. Set to 0 to disable.
         </p>
       </div>
 

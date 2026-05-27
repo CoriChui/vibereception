@@ -8,7 +8,6 @@ export type ConversationChannel = (typeof ConversationChannel)[keyof typeof Conv
 
 export const ConversationStatus = {
   ACTIVE: 'ACTIVE',
-  HANDOFF: 'HANDOFF',
   CLOSED: 'CLOSED',
 } as const;
 
@@ -38,6 +37,10 @@ export const MessageSchema = z.object({
   externalMessageId: z.string().nullable(),
   metadata: z.unknown().nullable(),
   createdAt: z.string(),
+  needsReview: z.boolean().optional(),
+  reviewReason: z.string().nullable().optional(),
+  reviewResolvedAt: z.string().nullable().optional(),
+  reviewResolvedById: z.string().nullable().optional(),
 });
 
 export type Message = z.infer<typeof MessageSchema>;
@@ -48,7 +51,7 @@ export const ConversationSchema = z.object({
   externalUserId: z.string(),
   externalUserName: z.string().nullable(),
   channel: z.enum(['INSTAGRAM']),
-  status: z.enum(['ACTIVE', 'HANDOFF', 'CLOSED']),
+  status: z.enum(['ACTIVE', 'CLOSED']),
   assignedTo: z.enum(['AI', 'HUMAN']),
   // Playground-created conversations carry isSandbox=true. They appear in
   // the regular conversations list alongside real threads but render with
@@ -61,20 +64,8 @@ export const ConversationSchema = z.object({
 
 export type Conversation = z.infer<typeof ConversationSchema>;
 
-export const HandoffRequestSchema = z.object({
-  reason: z.string().min(1),
-});
-
-export type HandoffRequest = z.infer<typeof HandoffRequestSchema>;
-
 export const ManualReplyRequestSchema = z.object({
   content: z.string().min(1),
 });
 
 export type ManualReplyRequest = z.infer<typeof ManualReplyRequestSchema>;
-
-export const ResolveHandoffRequestSchema = z.object({
-  action: z.enum(['return_to_ai', 'close']),
-});
-
-export type ResolveHandoffRequest = z.infer<typeof ResolveHandoffRequestSchema>;

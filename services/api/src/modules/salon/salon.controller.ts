@@ -23,7 +23,9 @@ import {
   IsPositive,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { StaffAssignmentPolicy } from '@prisma/client';
@@ -118,6 +120,12 @@ class UpdateSalonDto {
   @IsBoolean()
   @IsOptional()
   aiAutoReplyEnabled?: boolean;
+
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  @IsOptional()
+  aiReengageMinutes?: number;
 }
 
 class CreateSalonServiceDto {

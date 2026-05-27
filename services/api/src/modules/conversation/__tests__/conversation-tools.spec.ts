@@ -121,6 +121,7 @@ function createMockPrisma() {
     message: {
       create: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
     },
     booking: {
       findFirst: jest.fn(),
@@ -210,7 +211,7 @@ function buildService(opts: {
   (mockPrisma.conversation.create as jest.Mock).mockResolvedValue(TEST_CONVERSATION);
   (mockPrisma.conversation.update as jest.Mock).mockResolvedValue({
     ...TEST_CONVERSATION,
-    status: 'HANDOFF',
+    status: 'ACTIVE',
     assignedTo: 'HUMAN',
     messages: [],
   });
@@ -220,6 +221,7 @@ function buildService(opts: {
     createdAt: new Date(),
   }));
   (mockPrisma.message.findMany as jest.Mock).mockResolvedValue([]);
+  (mockPrisma.message.update as jest.Mock).mockResolvedValue({ id: USER_MESSAGE_ID });
   (mockPrisma.lead.upsert as jest.Mock).mockResolvedValue({ id: 'lead-1', status: 'NEW' });
   (mockPrisma.lead.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
   // Customer context injection stubs (buildCustomerContext)
@@ -779,44 +781,69 @@ describe('ConversationService tool handlers', () => {
     });
   });
 
-  // ── request_handoff ────────────────────────────────────────────────
+  // ── flag_for_review ────────────────────────────────────────────────
 
-  describe('request_handoff', () => {
-    it('returns success and triggers handoff on the conversation', async () => {
+  describe('flag_for_review', () => {
+    it('flag_for_review tool sets needsReview on the user message and saves customer_reply', async () => {
       const { service, mockPrisma } = buildService({
-        toolName: 'request_handoff',
+        toolName: 'flag_for_review',
         toolInput: {
-          reason: 'Customer wants refund',
-          message: 'Let me connect you with a team member who can help with your refund.',
+          reason: 'unknown technique',
+          customer_reply: 'I can book you but a stylist will follow up on technique details',
         },
       });
 
       const result = await service.processInboundMessage(INBOUND_PARAMS);
 
-      // triggerHandoff updates conversation status to HANDOFF
+      // message.update should be called to set needsReview on the user message
+      expect(mockPrisma.message.update).toHaveBeenCalledWith({
+        where: { id: USER_MESSAGE_ID },
+        data: {
+          needsReview: true,
+          reviewReason: 'unknown technique',
+        },
+      });
+
+      // Not a full handoff — conversation stays in AI hands
+      expect(result.handedOff).toBe(false);
+
+      // The assistant content (JSON-stringified tool result) should include the customer_reply text
+      expect(result.assistantContent).toContain('follow up');
+    });
+  });
+
+  // ── escalate_to_human ──────────────────────────────────────────────
+
+  describe('escalate_to_human', () => {
+    it('returns success and escalates the conversation to HUMAN', async () => {
+      const { service, mockPrisma } = buildService({
+        toolName: 'escalate_to_human',
+        toolInput: {
+          reason: 'Customer wants refund',
+          customer_reply: 'Let me connect you with a team member who can help with your refund.',
+        },
+      });
+
+      const result = await service.processInboundMessage(INBOUND_PARAMS);
+
+      // handleEscalateToHuman flips conversation.assignedTo to HUMAN and stamps humanTakeoverAt
       expect(mockPrisma.conversation.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: CONVERSATION_ID },
           data: expect.objectContaining({
-            status: 'HANDOFF',
             assignedTo: 'HUMAN',
+            humanTakeoverAt: expect.any(Date),
           }),
         }),
       );
-
-      // A SYSTEM message should be created recording the handoff reason
-      const messageCalls = (mockPrisma.message.create as jest.Mock).mock.calls;
-      const systemMessageCall = messageCalls.find((call: any) => call[0].data.role === 'SYSTEM');
-      expect(systemMessageCall).toBeDefined();
-      expect(systemMessageCall[0].data.content).toContain('Customer wants refund');
 
       // handedOff flag should be true
       expect(result.handedOff).toBe(true);
     });
 
-    it('uses default holding message when none provided', async () => {
+    it('uses default holding message when customer_reply not provided', async () => {
       const { service } = buildService({
-        toolName: 'request_handoff',
+        toolName: 'escalate_to_human',
         toolInput: {
           reason: 'Complex question',
         },
@@ -825,9 +852,9 @@ describe('ConversationService tool handlers', () => {
       const result = await service.processInboundMessage(INBOUND_PARAMS);
 
       expect(result.handedOff).toBe(true);
-      // The saved content should be the handoff message (or default holding)
-      // Since we set isSandbox, the DM send is skipped but the status change
-      // should still happen
+      // The saved content should be the handoff message (or default holding).
+      // Since isSandbox is set, the DM send is skipped but the assignedTo
+      // change should still happen.
     });
   });
 
@@ -902,7 +929,7 @@ describe('ConversationService tool handlers', () => {
       );
     });
 
-    it('skips AI when conversation is in HANDOFF status', async () => {
+    it('skips AI when conversation is assigned to HUMAN', async () => {
       const { service, mockPrisma, mockAnthropicService } = buildService({
         toolName: 'list_services',
         toolInput: {},
@@ -910,7 +937,8 @@ describe('ConversationService tool handlers', () => {
 
       (mockPrisma.conversation.findFirst as jest.Mock).mockResolvedValue({
         ...TEST_CONVERSATION,
-        status: 'HANDOFF',
+        status: 'ACTIVE',
+        assignedTo: 'HUMAN',
       });
 
       const result = await service.processInboundMessage(INBOUND_PARAMS);

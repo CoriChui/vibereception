@@ -5,6 +5,8 @@ import type { Message } from '@receptionist/shared';
 interface MessageBubbleProps {
   message: Message;
   tz?: string;
+  needsReview?: boolean;
+  reviewReason?: string | null;
 }
 
 function getMetadataSentBy(metadata: unknown): string | undefined {
@@ -27,7 +29,7 @@ function getMetadataSentBy(metadata: unknown): string | undefined {
  * left-edge bar to mark authorship. System rows render as centered
  * italic marginalia.
  */
-export function MessageBubble({ message, tz }: MessageBubbleProps) {
+export function MessageBubble({ message, tz, needsReview, reviewReason }: MessageBubbleProps) {
   const { role, content, createdAt, metadata } = message;
 
   if (role === 'SYSTEM') {
@@ -68,6 +70,15 @@ export function MessageBubble({ message, tz }: MessageBubbleProps) {
           {kickerRole}
           <span className="mx-2 text-muted-foreground/40">·</span>
           <span className="tabular-nums">{clock}</span>
+          {needsReview && (
+            <span
+              className="ml-1 inline-flex items-center"
+              title={reviewReason ?? 'AI flagged this message for review'}
+              aria-label={reviewReason ?? 'AI flagged this message for review'}
+            >
+              <span className="block h-[6px] w-[6px] rounded-full bg-destructive shadow-[0_0_0_3px_hsl(var(--destructive)/0.18)]" />
+            </span>
+          )}
         </span>
         <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/40 opacity-0 transition-opacity group-hover:opacity-100 tabular-nums">
           {clock}

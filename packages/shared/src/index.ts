@@ -62,17 +62,9 @@ export {
   MessageRole,
   MessageSchema,
   ConversationSchema,
-  HandoffRequestSchema,
   ManualReplyRequestSchema,
-  ResolveHandoffRequestSchema,
 } from './schemas/conversation.js';
-export type {
-  Conversation,
-  Message,
-  HandoffRequest,
-  ManualReplyRequest,
-  ResolveHandoffRequest,
-} from './schemas/conversation.js';
+export type { Conversation, Message, ManualReplyRequest } from './schemas/conversation.js';
 
 export { InstagramConnectionSchema } from './schemas/instagram.js';
 export type { InstagramConnection } from './schemas/instagram.js';

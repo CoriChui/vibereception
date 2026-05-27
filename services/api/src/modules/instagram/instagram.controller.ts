@@ -241,20 +241,30 @@ export class InstagramController {
               return;
             }
 
-            // Show read receipt + typing indicator immediately, in parallel.
-            // Both calls are no-throw; failures are logged but never block AI.
-            await Promise.all([
-              this.instagramService.sendSenderAction(
-                connection.salon.id,
-                event.sender!.id,
-                'mark_seen',
-              ),
-              this.instagramService.sendSenderAction(
+            // Peek at the conversation's assignedTo state — when the salon
+            // owner has taken over the thread, the AI won't respond, so
+            // `typing_on` would mislead the customer into expecting a reply.
+            const assignedTo = await this.conversationService.findAssignedTo(
+              connection.salon.id,
+              event.sender!.id,
+              ConversationChannel.INSTAGRAM,
+            );
+
+            // mark_seen always fires — the customer's message was read regardless of mode.
+            await this.instagramService.sendSenderAction(
+              connection.salon.id,
+              event.sender!.id,
+              'mark_seen',
+            );
+
+            // typing_on only fires when AI is actually going to respond.
+            if (assignedTo !== 'HUMAN') {
+              await this.instagramService.sendSenderAction(
                 connection.salon.id,
                 event.sender!.id,
                 'typing_on',
-              ),
-            ]);
+              );
+            }
 
             let content: string;
             if (hasText) {
@@ -296,13 +306,13 @@ export class InstagramController {
               content,
               externalMessageId: event.message!.mid,
             });
-            // Skip sending the AI reply if handoff was triggered — the
-            // holding DM ("A team member will be with you shortly…") is
-            // already sent by triggerHandoff, and staff handles any
-            // follow-up in HANDOFF mode. We now always save the AI's
-            // closing text to the conversation thread, so assistantContent
-            // is populated on handoff too; the handedOff flag is the
-            // authoritative "skip outbound delivery" signal.
+            // Skip sending the AI reply if escalate_to_human was triggered —
+            // the holding DM ("A team member will be with you shortly…") was
+            // already sent inline by the escalate tool handler, and staff
+            // handles any follow-up. We always save the AI's closing text to
+            // the conversation thread, so assistantContent is populated on
+            // handoff too; the handedOff flag is the authoritative "skip
+            // outbound delivery" signal.
             if (!result.handedOff && result.assistantContent !== null) {
               await this.instagramService.sendMessage(
                 connection.salon.id,

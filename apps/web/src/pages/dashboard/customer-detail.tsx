@@ -571,14 +571,16 @@ function ConversationRow({ conversation }: { conversation: CustomerConversationS
           <span
             className={cn(
               'text-[10px] font-medium uppercase tracking-[0.22em]',
-              conversation.status === 'HANDOFF'
-                ? 'text-destructive/80'
-                : conversation.status === 'CLOSED'
-                  ? 'text-muted-foreground'
+              conversation.status === 'CLOSED'
+                ? 'text-muted-foreground'
+                : conversation.assignedTo === 'HUMAN'
+                  ? 'text-destructive/80'
                   : 'text-foreground',
             )}
           >
-            {conversation.status}
+            {conversation.assignedTo === 'HUMAN' && conversation.status !== 'CLOSED'
+              ? 'Handoff'
+              : conversation.status}
           </span>
           {conversation.isSandbox && (
             <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">

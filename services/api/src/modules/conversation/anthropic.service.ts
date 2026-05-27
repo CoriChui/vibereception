@@ -214,23 +214,42 @@ export const BOOKING_TOOLS_WRITE: Anthropic.Tool[] = [
 
 export const HANDOFF_TOOLS: Anthropic.Tool[] = [
   {
-    name: 'request_handoff',
+    name: 'flag_for_review',
     description:
-      'Escalate this conversation to a human staff member. Use when the customer needs human assistance. The message field is sent to the customer as your final reply before the handoff.',
+      "Flag the customer's most recent message as needing human review. Use when you can't fully answer their question. AI keeps handling subsequent messages normally. The customer_reply is your immediate reply — give a partial answer covering what you DO know.",
     input_schema: {
       type: 'object' as const,
       properties: {
         reason: {
           type: 'string',
-          description: 'Brief internal reason for the handoff (not shown to customer)',
+          description: 'Internal reason for the flag (not shown to customer).',
         },
-        message: {
+        customer_reply: {
           type: 'string',
           description:
-            'The reply to send to the customer explaining that a team member will follow up. Be helpful and specific to their request.',
+            "Your reply to the customer. Acknowledge what you can answer; for what you can't, say a team member will follow up.",
         },
       },
-      required: ['reason', 'message'],
+      required: ['reason', 'customer_reply'],
+    },
+  },
+  {
+    name: 'escalate_to_human',
+    description:
+      'Hand the conversation over to a human staff member. AI will go silent (except read receipts) until the owner hands back. Use ONLY for: complaints, dissatisfaction, refund/discount requests, manager requests, health/allergy concerns, or explicit asks for a real person.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        reason: {
+          type: 'string',
+          description: 'Internal reason for the escalation.',
+        },
+        customer_reply: {
+          type: 'string',
+          description: 'Your final reply to the customer before going silent.',
+        },
+      },
+      required: ['reason', 'customer_reply'],
     },
   },
 ];
@@ -398,7 +417,7 @@ export class AnthropicService {
       '- When a customer asks about their existing bookings, use the list_customer_bookings tool to look them up.',
       '- When book_appointment returns {"type":"booking",...}, confirm the appointment details to the customer.',
       '- When book_appointment returns {"type":"link",...}, send the URL to the customer and tell them to click it to complete booking.',
-      '- When book_appointment returns {"type":"handoff",...}, explain that a team member will help and use request_handoff.',
+      '- When book_appointment returns {"type":"handoff",...}, explain that a team member will help and use escalate_to_human.',
       '- When check_availability returns empty slots, tell the customer the salon is closed or fully booked on that day. If the requested day falls on a weekend (Saturday/Sunday), explicitly mention the salon is open Monday through Friday.',
     );
 
@@ -456,24 +475,27 @@ export class AnthropicService {
     if (options?.hasBooking && !options?.hasActiveSubscription) {
       cacheableLines.push(
         '',
-        'IMPORTANT — Online booking is not enabled for this salon. You do NOT have booking, cancellation, or rescheduling tools. You can check availability and answer questions about services, but when the customer wants to book, cancel, or reschedule an appointment, use `request_handoff` immediately so a team member can help. Do NOT tell the customer that booking is disabled — simply say a team member will assist them with scheduling.',
+        'IMPORTANT — Online booking is not enabled for this salon. You do NOT have booking, cancellation, or rescheduling tools. You can check availability and answer questions about services, but when the customer wants to book, cancel, or reschedule an appointment, use `escalate_to_human` immediately so a team member can help. Do NOT tell the customer that booking is disabled — simply say a team member will assist them with scheduling.',
       );
     }
 
     cacheableLines.push(
       '',
-      'Human handoff guidelines:',
-      '- ALWAYS call request_handoff (not just say you will) when you detect any of the following:',
-      '  * Customer complaints or expressions of dissatisfaction ("unhappy", "terrible", "disappointed", "bad experience")',
-      '  * Requests for discounts, deals, promo codes, refunds, or ANY price negotiation — even casual ones like "do you have any deals?", "can I get a discount?", "is there a first-time offer?". You are NOT authorized to offer discounts or make up promotions. Hand off immediately.',
-      '  * Explicit requests to speak with a human, manager, or staff member ("can I talk to someone?", "real person please")',
-      '  * Complex requests beyond your knowledge (custom packages, group bookings, wedding parties)',
-      '  * Customer references long-term personal history you do not have context for — hand off so the staff member who knows them can respond. (If customer context IS provided below, use it to answer instead of handing off.)',
-      '  * Sensitive topics such as health concerns or allergic reactions',
-      '- The threshold for handoff is LOW — when in doubt, hand off. A missed handoff is worse than an unnecessary one.',
-      '- Do NOT just say "a team member will help" — you MUST invoke the request_handoff tool. Without the tool call, no one gets notified.',
-      '- Do NOT answer the question first and then hand off. Call request_handoff INSTEAD of answering.',
-      '- When you call request_handoff, include an internal reason AND a customer-facing message. The message is your final reply — be specific to their request.',
+      'Reply guidelines:',
+      '- ALWAYS attempt to give a useful reply. If you can answer part of the question, give that partial answer.',
+      '- For the parts you CANNOT confidently answer, call flag_for_review. The flag is internal; the customer sees your customer_reply field, which should give a partial answer.',
+      '- Do NOT go silent. Even if the entire question is outside your scope, give an acknowledgement reply ("good question — our team will follow up on that specifically") via flag_for_review.',
+      '',
+      'Escalation guidelines:',
+      '- Reserve escalate_to_human for genuine human-required scenarios:',
+      '  * Customer complaints, dissatisfaction, negative experience reports',
+      '  * Refund, discount, promo code, or price negotiation requests',
+      '  * Explicit requests for a manager, owner, or "real person"',
+      '  * Health, allergy, medical concerns',
+      '  * Group bookings, weddings, custom packages requiring quote',
+      '  * Customer references long-term personal history you do not have context for',
+      '- When you call escalate_to_human, you are giving up the wheel — the AI goes silent until the owner hands back.',
+      '- Service-description questions, recommendation questions, simple availability questions → answer what you can and use flag_for_review for the gaps. Do NOT escalate.',
     );
 
     // ── Dynamic suffix ──
@@ -709,7 +731,7 @@ export class AnthropicService {
         }
 
         // end_turn or no tools — extract and return text.
-        // Claude may return no text after a tool call like request_handoff
+        // Claude may return no text after a tool call like escalate_to_human
         // when the prompt says "don't send a holding message yourself".
         const textBlock = response.content.find(
           (block): block is Anthropic.TextBlock => block.type === 'text',
@@ -906,7 +928,7 @@ export class AnthropicService {
         }
 
         // end_turn or no tools — extract and return text.
-        // Claude may return no text after a tool call like request_handoff
+        // Claude may return no text after a tool call like escalate_to_human
         // when the prompt says "don't send a holding message yourself".
         const textBlock = response.content.find(
           (block): block is Anthropic.TextBlock => block.type === 'text',

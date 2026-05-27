@@ -17,7 +17,6 @@ type FilterStatus = 'ALL' | ConversationStatus;
 const FILTER_TABS: { value: FilterStatus; label: string; apiStatus?: ConversationStatus }[] = [
   { value: 'ALL', label: 'All' },
   { value: 'ACTIVE', label: 'Active', apiStatus: 'ACTIVE' },
-  { value: 'HANDOFF', label: 'Handoff', apiStatus: 'HANDOFF' },
   { value: 'CLOSED', label: 'Closed', apiStatus: 'CLOSED' },
 ];
 

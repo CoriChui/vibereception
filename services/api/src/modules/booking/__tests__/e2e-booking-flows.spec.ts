@@ -18,12 +18,7 @@ import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import type { Prisma } from '@prisma/client';
-import {
-  BookingStatus,
-  ConversationChannel,
-  ConversationStatus,
-  MessageRole,
-} from '@prisma/client';
+import { BookingStatus, ConversationChannel } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ConversationService } from '../../conversation/conversation.service';
 import { AnthropicService } from '../../conversation/anthropic.service';
@@ -656,7 +651,7 @@ describe('E2E Booking Flows (full pipeline)', () => {
   // ════════════════════════════════════════════════════════════════════
 
   describe('Scenario 6: Handoff flow', () => {
-    it('should set conversation to HANDOFF, record system message, and use handoff message', async () => {
+    it('should assign conversation to HUMAN, stamp humanTakeoverAt, and use handoff message', async () => {
       const { salonId } = await createTestSalon();
       await createTestService(salonId, { name: 'Men haircut' });
 
@@ -666,12 +661,12 @@ describe('E2E Booking Flows (full pipeline)', () => {
 
       // AI decides to hand off
       mockAnthropicCreate.mockResolvedValueOnce(
-        buildToolUseResponse('request_handoff', {
+        buildToolUseResponse('escalate_to_human', {
           reason: 'Customer requesting a refund — outside AI capability',
-          message: handoffCustomerMessage,
+          customer_reply: handoffCustomerMessage,
         }),
       );
-      // After request_handoff, Claude returns empty content
+      // After escalate_to_human, Claude returns empty content
       mockAnthropicCreate.mockResolvedValueOnce(buildEmptyResponse());
 
       const result = await conversationService.processInboundMessage({
@@ -691,22 +686,12 @@ describe('E2E Booking Flows (full pipeline)', () => {
       });
       expect(assistantMsg?.content).toBe(handoffCustomerMessage);
 
-      // Assert: Conversation status is HANDOFF
+      // Assert: Conversation is assigned to HUMAN with humanTakeoverAt stamped
       const conversation = await prisma.conversation.findUnique({
         where: { id: result.conversationId },
       });
-      expect(conversation?.status).toBe(ConversationStatus.HANDOFF);
-
-      // Assert: SYSTEM message was recorded
-      const systemMessages = await prisma.message.findMany({
-        where: {
-          conversationId: result.conversationId,
-          role: MessageRole.SYSTEM,
-        },
-      });
-      expect(systemMessages.length).toBe(1);
-      expect(systemMessages[0].content).toContain('Conversation handed off to staff');
-      expect(systemMessages[0].content).toContain('refund');
+      expect(conversation?.assignedTo).toBe('HUMAN');
+      expect(conversation?.humanTakeoverAt).toBeInstanceOf(Date);
     });
   });
 
