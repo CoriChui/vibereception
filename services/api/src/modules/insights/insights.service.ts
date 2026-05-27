@@ -3,6 +3,26 @@ import { DateTime } from 'luxon';
 import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
+export type RecommendationKind =
+  | 'token_expiring'
+  | 'ai_handle_rate_high'
+  | 'handoff_rate_high'
+  | 'bookings_trending_up'
+  | 'bookings_trending_down';
+
+export interface Recommendation {
+  kind: RecommendationKind;
+  severity: 'info' | 'warning';
+  title: string;
+  body: string;
+  // Optional action: a deep-link the UI can render as a button.
+  action?: { label: string; href: string };
+}
+
+export interface RecommendationsResult {
+  recommendations: Recommendation[];
+}
+
 export interface HomeSummaryResult {
   today: {
     dms: number;
@@ -163,6 +183,112 @@ export class InsightsService {
         updatedAt: c.updatedAt.toISOString(),
       })),
     };
+  }
+
+  async getRecommendations(salonId: string): Promise<RecommendationsResult> {
+    const recommendations: Recommendation[] = [];
+    const now = Date.now();
+    const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
+    const fourteenDaysAgo = new Date(now - 14 * 24 * 60 * 60 * 1000);
+
+    // 1. Token expiry warning (Instagram connection)
+    const connection = await this.prisma.instagramConnection.findUnique({
+      where: { salonId },
+      select: { tokenExpiresAt: true },
+    });
+    if (connection?.tokenExpiresAt) {
+      const daysLeft = Math.ceil(
+        (connection.tokenExpiresAt.getTime() - now) / (24 * 60 * 60 * 1000),
+      );
+      if (daysLeft <= 14 && daysLeft >= 0) {
+        recommendations.push({
+          kind: 'token_expiring',
+          severity: 'warning',
+          title: 'Instagram token expiring soon',
+          body: `Your Instagram connection token expires in ${daysLeft} days. We refresh it automatically, but if refresh fails you'll be notified.`,
+          action: { label: 'Check connection', href: '/dashboard/settings' },
+        });
+      }
+    }
+
+    // 2. AI handle rate (this week)
+    const [totalConvsWeek, handoffConvsWeek] = await Promise.all([
+      this.prisma.conversation.count({
+        where: { salonId, isSandbox: false, createdAt: { gte: sevenDaysAgo } },
+      }),
+      this.prisma.conversation.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          status: 'HANDOFF',
+          createdAt: { gte: sevenDaysAgo },
+        },
+      }),
+    ]);
+    if (totalConvsWeek > 0) {
+      const handoffRate = handoffConvsWeek / totalConvsWeek;
+      if (handoffRate < 0.2 && totalConvsWeek >= 10) {
+        const handlePct = Math.round((1 - handoffRate) * 100);
+        recommendations.push({
+          kind: 'ai_handle_rate_high',
+          severity: 'info',
+          title: 'AI is handling things smoothly',
+          body: `${handlePct}% of conversations this week were resolved by AI without needing your attention.`,
+        });
+      } else if (handoffRate > 0.3) {
+        const handoffPct = Math.round(handoffRate * 100);
+        recommendations.push({
+          kind: 'handoff_rate_high',
+          severity: 'warning',
+          title: 'High handoff rate',
+          body: `${handoffPct}% of conversations this week needed human attention. Consider expanding the AI's knowledge base.`,
+          action: { label: 'Open settings', href: '/dashboard/settings' },
+        });
+      }
+    }
+
+    // 3. Booking trend (this week vs last week)
+    const [bookingsThisWeek, bookingsLastWeek] = await Promise.all([
+      this.prisma.booking.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          deletedAt: null,
+          startTime: { gte: sevenDaysAgo },
+        },
+      }),
+      this.prisma.booking.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          deletedAt: null,
+          startTime: { gte: fourteenDaysAgo, lt: sevenDaysAgo },
+        },
+      }),
+    ]);
+    if (bookingsLastWeek >= 5) {
+      const delta = (bookingsThisWeek - bookingsLastWeek) / bookingsLastWeek;
+      if (delta > 0.1) {
+        const pct = Math.round(delta * 100);
+        recommendations.push({
+          kind: 'bookings_trending_up',
+          severity: 'info',
+          title: 'Bookings trending up',
+          body: `Bookings are up ${pct}% vs last week (${bookingsThisWeek} vs ${bookingsLastWeek}).`,
+        });
+      } else if (delta < -0.25) {
+        const pct = Math.round(Math.abs(delta) * 100);
+        recommendations.push({
+          kind: 'bookings_trending_down',
+          severity: 'warning',
+          title: 'Bookings dropped this week',
+          body: `Bookings are down ${pct}% vs last week (${bookingsThisWeek} vs ${bookingsLastWeek}). Worth investigating.`,
+          action: { label: 'View conversations', href: '/dashboard/conversations' },
+        });
+      }
+    }
+
+    return { recommendations };
   }
 
   async getInsights(salonId: string): Promise<InsightsResult> {

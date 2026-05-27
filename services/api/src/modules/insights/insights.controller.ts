@@ -45,4 +45,20 @@ export class InsightsController {
     const summary = await this.insightsService.getHomeSummary(salon.id);
     return ApiResponseDto.ok(summary);
   }
+
+  @Get('recommendations')
+  @ApiOperation({
+    summary: 'Get the AI/rules-based recommendations list for the Home page side panel',
+  })
+  async getRecommendations(@CurrentUser() user: User) {
+    const salon = await this.salonService.findByUserId(user.id);
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+
+    const result = await this.insightsService.getRecommendations(salon.id);
+    return ApiResponseDto.ok(result);
+  }
 }

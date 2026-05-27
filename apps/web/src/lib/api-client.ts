@@ -160,9 +160,54 @@ export interface InsightsData {
   };
 }
 
+export interface HomeSummaryData {
+  today: {
+    dms: number;
+    aiReplies: number;
+    bookings: number;
+    needsAttention: number;
+  };
+  thisWeek: {
+    conversations: number;
+    bookings: number;
+    bookingsLastWeek: number;
+    handoffs: number;
+  };
+  needsYou: Array<{
+    id: string;
+    externalUserName: string | null;
+    updatedAt: string;
+  }>;
+}
+
+export type RecommendationKind =
+  | 'token_expiring'
+  | 'ai_handle_rate_high'
+  | 'handoff_rate_high'
+  | 'bookings_trending_up'
+  | 'bookings_trending_down';
+
+export interface Recommendation {
+  kind: RecommendationKind;
+  severity: 'info' | 'warning';
+  title: string;
+  body: string;
+  action?: { label: string; href: string };
+}
+
+export interface RecommendationsData {
+  recommendations: Recommendation[];
+}
+
 export const insightsApi = {
   get(): Promise<InsightsData> {
     return apiClient<InsightsData>('/salon/insights');
+  },
+  getHomeSummary(): Promise<HomeSummaryData> {
+    return apiClient<HomeSummaryData>('/salon/insights/home-summary');
+  },
+  getRecommendations(): Promise<RecommendationsData> {
+    return apiClient<RecommendationsData>('/salon/insights/recommendations');
   },
 };
 
