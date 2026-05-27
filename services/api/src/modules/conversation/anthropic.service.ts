@@ -431,7 +431,7 @@ export class AnthropicService {
       '- When a customer asks about their existing bookings, use the list_customer_bookings tool to look them up.',
       '- When book_appointment returns {"type":"booking",...}, confirm the appointment details to the customer.',
       '- When book_appointment returns {"type":"link",...}, send the URL to the customer and tell them to click it to complete booking.',
-      '- When book_appointment returns {"type":"handoff",...}, explain that a team member will help and use request_handoff.',
+      '- When book_appointment returns {"type":"handoff",...}, explain that a team member will help and use escalate_to_human.',
       '- When check_availability returns empty slots, tell the customer the salon is closed or fully booked on that day. If the requested day falls on a weekend (Saturday/Sunday), explicitly mention the salon is open Monday through Friday.',
     );
 
@@ -489,24 +489,28 @@ export class AnthropicService {
     if (options?.hasBooking && !options?.hasActiveSubscription) {
       cacheableLines.push(
         '',
-        'IMPORTANT — Online booking is not enabled for this salon. You do NOT have booking, cancellation, or rescheduling tools. You can check availability and answer questions about services, but when the customer wants to book, cancel, or reschedule an appointment, use `request_handoff` immediately so a team member can help. Do NOT tell the customer that booking is disabled — simply say a team member will assist them with scheduling.',
+        'IMPORTANT — Online booking is not enabled for this salon. You do NOT have booking, cancellation, or rescheduling tools. You can check availability and answer questions about services, but when the customer wants to book, cancel, or reschedule an appointment, use `escalate_to_human` immediately so a team member can help. Do NOT tell the customer that booking is disabled — simply say a team member will assist them with scheduling.',
       );
     }
 
     cacheableLines.push(
       '',
-      'Human handoff guidelines:',
-      '- ALWAYS call request_handoff (not just say you will) when you detect any of the following:',
-      '  * Customer complaints or expressions of dissatisfaction ("unhappy", "terrible", "disappointed", "bad experience")',
-      '  * Requests for discounts, deals, promo codes, refunds, or ANY price negotiation — even casual ones like "do you have any deals?", "can I get a discount?", "is there a first-time offer?". You are NOT authorized to offer discounts or make up promotions. Hand off immediately.',
-      '  * Explicit requests to speak with a human, manager, or staff member ("can I talk to someone?", "real person please")',
-      '  * Complex requests beyond your knowledge (custom packages, group bookings, wedding parties)',
-      '  * Customer references long-term personal history you do not have context for — hand off so the staff member who knows them can respond. (If customer context IS provided below, use it to answer instead of handing off.)',
-      '  * Sensitive topics such as health concerns or allergic reactions',
-      '- The threshold for handoff is LOW — when in doubt, hand off. A missed handoff is worse than an unnecessary one.',
-      '- Do NOT just say "a team member will help" — you MUST invoke the request_handoff tool. Without the tool call, no one gets notified.',
-      '- Do NOT answer the question first and then hand off. Call request_handoff INSTEAD of answering.',
-      '- When you call request_handoff, include an internal reason AND a customer-facing message. The message is your final reply — be specific to their request.',
+      'Reply guidelines:',
+      '- ALWAYS attempt to give a useful reply. If you can answer part of the question, give that partial answer.',
+      '- For the parts you CANNOT confidently answer, call flag_for_review. The flag is internal; the customer sees your customer_reply field, which should give a partial answer.',
+      '- Do NOT go silent. Even if the entire question is outside your scope, give an acknowledgement reply ("good question — our team will follow up on that specifically") via flag_for_review.',
+      '',
+      'Escalation guidelines:',
+      '- Reserve escalate_to_human for genuine human-required scenarios:',
+      '  * Customer complaints, dissatisfaction, negative experience reports',
+      '  * Refund, discount, promo code, or price negotiation requests',
+      '  * Explicit requests for a manager, owner, or "real person"',
+      '  * Health, allergy, medical concerns',
+      '  * Group bookings, weddings, custom packages requiring quote',
+      '  * Customer references long-term personal history you do not have context for',
+      '- When you call escalate_to_human, you are giving up the wheel — the AI goes silent until the owner hands back.',
+      '- Service-description questions, recommendation questions, simple availability questions → answer what you can and use flag_for_review for the gaps. Do NOT escalate.',
+      '- Do NOT use the deprecated request_handoff tool. Always use escalate_to_human (or flag_for_review) instead.',
     );
 
     // ── Dynamic suffix ──
