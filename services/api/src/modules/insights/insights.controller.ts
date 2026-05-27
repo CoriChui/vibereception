@@ -31,4 +31,18 @@ export class InsightsController {
     const insights = await this.insightsService.getInsights(salon.id);
     return ApiResponseDto.ok(insights);
   }
+
+  @Get('home-summary')
+  @ApiOperation({ summary: 'Get today + this-week stats and the needs-you list for the Home page' })
+  async getHomeSummary(@CurrentUser() user: User) {
+    const salon = await this.salonService.findByUserId(user.id);
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+
+    const summary = await this.insightsService.getHomeSummary(salon.id);
+    return ApiResponseDto.ok(summary);
+  }
 }

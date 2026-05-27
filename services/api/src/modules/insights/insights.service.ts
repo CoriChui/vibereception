@@ -1,5 +1,27 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DateTime } from 'luxon';
+import { ErrorCodes } from '@receptionist/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
+
+export interface HomeSummaryResult {
+  today: {
+    dms: number;
+    aiReplies: number;
+    bookings: number;
+    needsAttention: number;
+  };
+  thisWeek: {
+    conversations: number;
+    bookings: number;
+    bookingsLastWeek: number;
+    handoffs: number;
+  };
+  needsYou: Array<{
+    id: string;
+    externalUserName: string | null;
+    updatedAt: string;
+  }>;
+}
 
 export interface InsightsResult {
   period: { start: string; end: string };
@@ -32,6 +54,116 @@ export interface InsightsResult {
 @Injectable()
 export class InsightsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async getHomeSummary(salonId: string): Promise<HomeSummaryResult> {
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { id: true, timezone: true },
+    });
+    if (!salon) {
+      throw new NotFoundException({
+        errors: [{ code: ErrorCodes.SALON.NOT_FOUND, message: 'Salon not found' }],
+      });
+    }
+    const zone = salon.timezone ?? 'UTC';
+    const now = DateTime.now().setZone(zone);
+    const startOfDay = now.startOf('day').toJSDate();
+    // Trailing 7 days inclusive of today (today + 6 prior days).
+    const startOfWeek = now.minus({ days: 6 }).startOf('day').toJSDate();
+    const startOfPrevWeek = now.minus({ days: 13 }).startOf('day').toJSDate();
+    const endOfPrevWeek = startOfWeek;
+
+    const [
+      dmsToday,
+      aiRepliesToday,
+      bookingsToday,
+      needsAttentionToday,
+      conversationsWeek,
+      bookingsWeek,
+      bookingsLastWeek,
+      handoffsWeek,
+      handoffConversations,
+    ] = await Promise.all([
+      this.prisma.message.count({
+        where: {
+          role: 'USER',
+          createdAt: { gte: startOfDay },
+          conversation: { salonId, isSandbox: false },
+        },
+      }),
+      this.prisma.message.count({
+        where: {
+          role: 'ASSISTANT',
+          createdAt: { gte: startOfDay },
+          conversation: { salonId, isSandbox: false },
+        },
+      }),
+      this.prisma.booking.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          deletedAt: null,
+          startTime: { gte: startOfDay },
+        },
+      }),
+      this.prisma.conversation.count({
+        where: { salonId, isSandbox: false, status: 'HANDOFF' },
+      }),
+      this.prisma.conversation.count({
+        where: { salonId, isSandbox: false, createdAt: { gte: startOfWeek } },
+      }),
+      this.prisma.booking.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          deletedAt: null,
+          startTime: { gte: startOfWeek },
+        },
+      }),
+      this.prisma.booking.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          deletedAt: null,
+          startTime: { gte: startOfPrevWeek, lt: endOfPrevWeek },
+        },
+      }),
+      this.prisma.conversation.count({
+        where: {
+          salonId,
+          isSandbox: false,
+          status: 'HANDOFF',
+          updatedAt: { gte: startOfWeek },
+        },
+      }),
+      this.prisma.conversation.findMany({
+        where: { salonId, isSandbox: false, status: 'HANDOFF' },
+        orderBy: { updatedAt: 'desc' },
+        take: 3,
+        select: { id: true, externalUserName: true, updatedAt: true },
+      }),
+    ]);
+
+    return {
+      today: {
+        dms: dmsToday,
+        aiReplies: aiRepliesToday,
+        bookings: bookingsToday,
+        needsAttention: needsAttentionToday,
+      },
+      thisWeek: {
+        conversations: conversationsWeek,
+        bookings: bookingsWeek,
+        bookingsLastWeek,
+        handoffs: handoffsWeek,
+      },
+      needsYou: handoffConversations.map((c) => ({
+        id: c.id,
+        externalUserName: c.externalUserName,
+        updatedAt: c.updatedAt.toISOString(),
+      })),
+    };
+  }
 
   async getInsights(salonId: string): Promise<InsightsResult> {
     const now = new Date();
