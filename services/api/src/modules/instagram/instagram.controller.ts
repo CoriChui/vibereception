@@ -53,7 +53,18 @@ interface WebhookAttachment {
 interface WebhookMessagingEntry {
   sender?: { id: string };
   recipient?: { id: string };
-  message?: { mid?: string; text?: string; attachments?: WebhookAttachment[] };
+  message?: {
+    mid?: string;
+    text?: string;
+    attachments?: WebhookAttachment[];
+    /**
+     * True when Meta is replaying an outbound message the salon's IG account
+     * just sent (whether from our AI's send call, or the owner messaging
+     * from their phone). Used to ingest outbound history without triggering
+     * AI processing.
+     */
+    is_echo?: boolean;
+  };
 }
 
 const VOICE_FALLBACK_MESSAGE =
@@ -231,6 +242,32 @@ export class InstagramController {
         );
         if (!hasText && !audioAttachment) continue;
 
+        // Echo events: Meta replays every message the salon's IG account
+        // sends (whether from us or from the owner's phone). We persist them
+        // as ASSISTANT-role messages so the AI has full context on the next
+        // inbound reply. Dedupe against messages our own send already saved.
+        if (event.message?.is_echo === true && hasText) {
+          void (async () => {
+            try {
+              // sender = salon's IG account, recipient = customer
+              const connection = await this.instagramService.findConnectionByIgAccountId(
+                event.sender!.id,
+              );
+              if (!connection) return;
+              await this.conversationService.recordOutboundEcho({
+                salonId: connection.salon.id,
+                externalUserId: event.recipient!.id,
+                channel: ConversationChannel.INSTAGRAM,
+                content: event.message!.text!,
+                externalMessageId: event.message!.mid,
+              });
+            } catch (err) {
+              this.logger.error('Error recording outbound echo', err);
+            }
+          })();
+          continue;
+        }
+
         void (async () => {
           try {
             const connection = await this.instagramService.findConnectionByIgAccountId(
@@ -314,11 +351,24 @@ export class InstagramController {
             // handoff too; the handedOff flag is the authoritative "skip
             // outbound delivery" signal.
             if (!result.handedOff && result.assistantContent !== null) {
-              await this.instagramService.sendMessage(
+              const { messageId: igMid } = await this.instagramService.sendMessage(
                 connection.salon.id,
                 event.sender!.id,
                 result.assistantContent,
               );
+              // Persist the IG message_id on the ASSISTANT row so the echo
+              // webhook (Meta replays every outbound) can dedupe against it
+              // instead of inserting a duplicate.
+              if (igMid && result.assistantMessageId) {
+                await this.prisma.message
+                  .update({
+                    where: { id: result.assistantMessageId },
+                    data: { externalMessageId: igMid },
+                  })
+                  .catch((err) =>
+                    this.logger.warn(`Failed to persist IG message_id for echo dedup: ${String(err)}`),
+                  );
+              }
             }
           } catch (err) {
             this.logger.error('Error processing Instagram webhook event', err);

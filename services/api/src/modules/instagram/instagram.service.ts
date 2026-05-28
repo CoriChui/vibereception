@@ -594,11 +594,15 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
     }
   }
 
-  async sendMessage(salonId: string, recipientId: string, text: string): Promise<void> {
+  async sendMessage(
+    salonId: string,
+    recipientId: string,
+    text: string,
+  ): Promise<{ messageId: string | null }> {
     const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
     if (!connection) {
       this.logger.warn(`sendMessage: no connection for salon ${salonId}`);
-      return;
+      return { messageId: null };
     }
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
     let accessToken: string;
@@ -606,7 +610,7 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
       accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
     } catch (err) {
       this.logger.error('Failed to decrypt access token', err);
-      return;
+      return { messageId: null };
     }
 
     try {
@@ -627,9 +631,16 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
       if (!res.ok) {
         const errBody = await res.text();
         this.logger.error(`sendMessage failed for salon ${salonId}: ${errBody}`);
+        return { messageId: null };
       }
+      // Meta's send API returns { recipient_id, message_id } on success. We
+      // persist the message_id on the ASSISTANT row so the echo webhook
+      // (which Meta replays for every outbound) can dedupe against it.
+      const data = (await res.json().catch(() => null)) as { message_id?: string } | null;
+      return { messageId: data?.message_id ?? null };
     } catch (err) {
       this.logger.error(`sendMessage fetch error for salon ${salonId}`, err);
+      return { messageId: null };
     }
   }
 }

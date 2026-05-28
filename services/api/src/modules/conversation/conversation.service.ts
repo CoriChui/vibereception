@@ -1397,6 +1397,59 @@ export class ConversationService {
    * the AI won't respond, so showing a typing indicator would mislead the
    * customer. Returns null when no active conversation exists.
    */
+  /**
+   * Record an outbound message Meta replayed via the echo webhook
+   * (is_echo:true). This covers both:
+   *   - Our own AI/manual replies (deduped by externalMessageId)
+   *   - The salon owner messaging from their phone (Instagram app), which
+   *     would otherwise be invisible to the AI on the next inbound reply.
+   *
+   * Creates the conversation if it doesn't exist yet (e.g. owner messaged
+   * a new follower first; customer reply will arrive later). Marks the new
+   * conversation as assigned to AI by default so the next inbound from
+   * that customer follows the standard flow.
+   */
+  async recordOutboundEcho(input: {
+    salonId: string;
+    externalUserId: string;
+    channel: ConversationChannel;
+    content: string;
+    externalMessageId?: string;
+  }): Promise<void> {
+    const { salonId, externalUserId, channel, content, externalMessageId } = input;
+
+    // Dedupe: if our own send already saved this mid on an ASSISTANT row,
+    // the echo is a duplicate and we skip the insert.
+    if (externalMessageId) {
+      const existing = await this.prisma.message.findUnique({
+        where: { externalMessageId },
+        select: { id: true },
+      });
+      if (existing) return;
+    }
+
+    // Find or create the conversation. We don't have the customer's
+    // display name here (Meta doesn't include it in echo payloads);
+    // findOrCreateConversation will fill it in lazily when the customer
+    // replies.
+    const conversation = await this.findOrCreateConversation(
+      salonId,
+      externalUserId,
+      undefined,
+      channel,
+      false,
+    );
+
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        role: MessageRole.ASSISTANT,
+        content,
+        ...(externalMessageId !== undefined && { externalMessageId }),
+      },
+    });
+  }
+
   async findAssignedTo(
     salonId: string,
     externalUserId: string,
