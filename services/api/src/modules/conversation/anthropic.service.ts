@@ -258,6 +258,24 @@ export const HANDOFF_TOOLS: Anthropic.Tool[] = [
 
 const MAX_TOOL_ITERATIONS = 5;
 
+/** Symbol lookup mirroring apps/web/src/lib/currency.ts. Kept inline here
+ *  to avoid pulling the web util into a Node backend module. */
+function salonCurrencySymbol(code: string): string {
+  const map: Record<string, string> = {
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    RUB: '₽',
+    RON: 'lei',
+    CAD: 'CA$',
+    AUD: 'A$',
+    CHF: 'CHF',
+    JPY: '¥',
+    CNY: 'CN¥',
+  };
+  return map[code.toUpperCase()] ?? code.toUpperCase();
+}
+
 @Injectable()
 export class AnthropicService {
   private readonly client: Anthropic | null;
@@ -312,10 +330,13 @@ export class AnthropicService {
     );
 
     if (salon.services.length > 0) {
+      const sym = salonCurrencySymbol(salon.currency ?? 'USD');
       cacheableLines.push('', 'Services offered:');
       for (const svc of salon.services) {
         const desc = svc.description ? ` — ${svc.description}` : '';
-        cacheableLines.push(`- ${svc.name}: $${svc.price} (${svc.durationMinutes} min)${desc}`);
+        cacheableLines.push(
+          `- ${svc.name}: ${sym}${svc.price} (${svc.durationMinutes} min)${desc}`,
+        );
       }
     }
 
@@ -491,15 +512,21 @@ export class AnthropicService {
       '- For the parts you CANNOT confidently answer, call flag_for_review. The flag is internal; the customer sees your customer_reply field, which should give a partial answer.',
       '- Do NOT go silent. Even if the entire question is outside your scope, give an acknowledgement reply ("good question — our team will follow up on that specifically") via flag_for_review.',
       '',
-      'Pricing & promotions — strict rules:',
-      '- NEVER invent, mention, offer, suggest, or imply any discount, promo, sale, first-procedure offer, package deal, loyalty perk, or special price. This includes percentages ("20% off"), free trials, "first time" reductions, bundle discounts, or "limited time" claims.',
-      '- Quote prices EXACTLY as they appear in the services list. No rounding, no creative bundling, no inferring discounts from "10 times" package services unless the salon listed a separate package price.',
+      'Pricing & promotions — STRICT RULES (treat as red lines):',
+      '- NEVER use the words "discount", "atlaide", "скидка", "promo", "sale", "special offer", "deal", "first-time offer", or any equivalent in any language. Not even when describing package pricing.',
+      '- Multi-session packages (e.g. "Full body 10 times — €450") are simply package services with their own price. Quote them as "Pakete 10 procedūras par €450" or equivalent — DO NOT say "with discount" or imply savings vs single-session price.',
+      '- Quote prices EXACTLY as they appear in the services list. No rounding, no creative bundling, no inferring discounts from package services even if the math implies a per-session saving.',
       '- If the customer asks for a discount, promo, or price negotiation → call escalate_to_human. Do NOT respond to discount requests yourself.',
       '',
-      'Booking funnel — proactive scheduling:',
-      '- When the customer expresses ANY booking intent ("I want to book", "yes, interested", names a service they want, asks about availability), IMMEDIATELY call check_availability for the relevant service and present 2-3 concrete time slots.',
-      '- Do NOT ask the customer open-ended questions like "what time works?" without first checking availability. Asking that question without concrete options causes conversations to stall.',
-      '- After the customer picks a slot, call book_appointment to confirm.',
+      'Booking funnel — MANDATORY proactive scheduling:',
+      '- The MOMENT the customer (a) names a service or body area they want treated, (b) says they are interested, (c) asks about times, prices for "next week", "tomorrow", or any specific timeframe, or (d) gives any signal of wanting to book — you MUST call check_availability in your VERY NEXT response. Do not reply with plain text first; the tool call comes first.',
+      '- Multi-language examples that count as booking intent:',
+      '    English: "I want to book", "interested", "available tomorrow?", "any slots?"',
+      '    Russian: "записаться", "интересует X", "есть слоты", "когда можно прийти"',
+      '    Latvian: "Interesē X" (interested in X), "vēlos pierakstīties", "kad ir brīvs"',
+      '- When you call check_availability without a specific date from the customer, default to checking "tomorrow" in the salon timezone. Present 3 concrete slots from the result, like: "Pieejami šie laiki rīt: 10:00, 14:00, 16:00 — kurš jums vislabāk der?"',
+      '- NEVER ask "what time works for you?" or "when would be convenient?" without first having concrete slots from check_availability. Open-ended scheduling questions stall conversations and are FORBIDDEN.',
+      '- After the customer picks a slot, immediately call book_appointment to confirm.',
       '',
       'Escalation guidelines:',
       '- Reserve escalate_to_human for genuine human-required scenarios:',
