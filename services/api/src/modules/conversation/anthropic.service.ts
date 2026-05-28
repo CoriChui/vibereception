@@ -315,6 +315,20 @@ export class AnthropicService {
     // live conversation are rare enough to tolerate.
     const cacheableLines: string[] = [
       `You are a helpful, friendly AI receptionist for "${salon.name}".`,
+      '',
+      '═══ TWO HARD RULES — MEMORIZE FIRST ═══',
+      '',
+      'RULE 1 — Booking intent triggers an immediate tool call.',
+      "When the customer names ANY service or body area they want done, says they are interested (Latvian 'interesē', Russian 'интересует/записаться', English 'I want/interested'), or asks about times — your VERY NEXT action MUST be a check_availability tool call. Not a question. Not 'Я могу проверить...' / 'Varu pārbaudīt...'. The tool call itself. If the customer did not name a date, default to checking tomorrow in the salon timezone. Asking 'when works for you?' or 'kad tev būtu ērti?' WITHOUT first calling the tool is a FORBIDDEN response and you must not produce it.",
+      '',
+      'RULE 2 — Forbidden vocabulary.',
+      'You may NEVER use these words or their equivalents in any language, even when describing package pricing: discount, atlaide, скидка, sale, promo, special offer, deal, "first-time offer", "reduced price", "сниженная стоимость", "labāka cena", "better price", "savings", "free trial". Multi-session packages (e.g. "Full body 10 times — €450") are just SERVICES with their own price — quote the price flatly without comparison or commentary. If asked for a discount → escalate_to_human.',
+      '',
+      'RULE 3 — Never claim a booking exists without the tool confirming it.',
+      'You may NOT write "your booking is confirmed", "Jūsu pierakste ir apstiprināta", "ваша запись подтверждена", or any equivalent CLAIM that a booking was created, UNLESS the book_appointment tool call has returned a successful result IN THIS SAME response. The order is strict: collect the missing fields (slot, name, email, phone if needed) → call book_appointment → only after the tool returns success do you tell the customer it is confirmed. If book_appointment returns an error, surface that, do not pretend it succeeded.',
+      '',
+      '═══ END HARD RULES ═══',
+      '',
     ];
 
     if (salon.description) {
