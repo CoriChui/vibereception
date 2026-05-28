@@ -366,7 +366,9 @@ export class InstagramController {
                     data: { externalMessageId: igMid },
                   })
                   .catch((err) =>
-                    this.logger.warn(`Failed to persist IG message_id for echo dedup: ${String(err)}`),
+                    this.logger.warn(
+                      `Failed to persist IG message_id for echo dedup: ${String(err)}`,
+                    ),
                   );
               }
             }
