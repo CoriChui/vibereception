@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         </h1>
 
         <p className="mt-4 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          Last updated: April 2026
+          Last updated: May 2026
         </p>
 
         <div className="mt-12 space-y-10 text-[15px] leading-relaxed text-muted-foreground">

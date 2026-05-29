@@ -21,7 +21,7 @@ export default function TermsPage() {
         </h1>
 
         <p className="mt-4 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          Last updated: April 2026
+          Last updated: May 2026
         </p>
 
         <div className="mt-12 space-y-10 text-[15px] leading-relaxed text-muted-foreground">
@@ -210,10 +210,82 @@ export default function TermsPage() {
               8. Third-Party Integrations
             </h2>
             <p>
-              The Service integrates with third-party platforms including Meta (Instagram), Google
-              Calendar, Stripe, and Anthropic. Your use of these integrations is also subject to the
-              respective terms and policies of those providers. We are not responsible for the
-              availability, accuracy, or practices of third-party services.
+              The Service integrates with third-party platforms to deliver its core functionality.
+              Your use of these integrations is also subject to the respective terms and policies of
+              those providers. We are not responsible for the availability, accuracy, or practices
+              of third-party services.
+            </p>
+
+            <h3 className="mb-2 mt-6 text-xs font-medium uppercase tracking-[0.15em] text-foreground">
+              Meta (Instagram Messaging)
+            </h3>
+            <p>
+              We use Meta&apos;s official Instagram Graph API to read incoming Direct Messages on
+              your connected Instagram Business or Creator account and send replies on your behalf.
+              Your use of the Instagram integration is governed by Meta&apos;s Platform Terms and
+              Instagram&apos;s Terms of Use.
+            </p>
+
+            <h3 className="mb-2 mt-6 text-xs font-medium uppercase tracking-[0.15em] text-foreground">
+              Google APIs (Calendar)
+            </h3>
+            <p>
+              When you choose Google Calendar as your booking provider, you authorize VibeReception
+              via Google OAuth to access the following scopes:
+            </p>
+            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <code className="text-foreground">.../auth/userinfo.email</code> and{' '}
+                <code className="text-foreground">.../auth/userinfo.profile</code> — to identify
+                your account during sign-in and show your name in the dashboard.
+              </li>
+              <li>
+                <code className="text-foreground">.../auth/calendar</code> and{' '}
+                <code className="text-foreground">.../auth/calendar.events</code> — to read your
+                availability and create, update, or cancel appointments the AI books on your behalf.
+              </li>
+            </ul>
+            <p className="mt-3">
+              VibeReception&apos;s use and transfer of information received from Google APIs to any
+              other app adheres to the{' '}
+              <a
+                href="https://developers.google.com/terms/api-services-user-data-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
+              >
+                Google API Services User Data Policy
+              </a>
+              , including the Limited Use requirements. We do not sell Google user data, use it for
+              advertising, allow humans to read it (except for support with your consent, security,
+              or legal compliance), or use it to train generalized AI or machine learning models.
+              You can revoke access at any time at{' '}
+              <a
+                href="https://myaccount.google.com/permissions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
+              >
+                myaccount.google.com/permissions
+              </a>{' '}
+              or by disconnecting in Settings &rarr; Booking.
+            </p>
+
+            <h3 className="mb-2 mt-6 text-xs font-medium uppercase tracking-[0.15em] text-foreground">
+              Stripe (Payments)
+            </h3>
+            <p>
+              Subscription billing is processed by Stripe. Payment card details are handled by
+              Stripe directly and are never stored on VibeReception servers.
+            </p>
+
+            <h3 className="mb-2 mt-6 text-xs font-medium uppercase tracking-[0.15em] text-foreground">
+              Anthropic (AI Model Provider)
+            </h3>
+            <p>
+              AI-generated replies are produced by Anthropic&apos;s Claude language model. Message
+              content sent to Anthropic for inference is governed by Anthropic&apos;s Commercial
+              Terms; Anthropic does not use this content to train its models.
             </p>
           </section>
 
