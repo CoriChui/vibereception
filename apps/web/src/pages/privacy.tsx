@@ -375,7 +375,103 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              13. Children&apos;s Privacy
+              13. Google API Services User Data Policy
+            </h2>
+            <p className="mb-3">
+              VibeReception&apos;s use and transfer of information received from Google APIs to any
+              other app will adhere to the{' '}
+              <a
+                href="https://developers.google.com/terms/api-services-user-data-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
+              >
+                Google API Services User Data Policy
+              </a>
+              , including the Limited Use requirements.
+            </p>
+
+            <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">
+              OAuth scopes we request
+            </h3>
+            <ul className="list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <span className="font-mono text-[12px] text-foreground">.../auth/userinfo.email</span>{' '}
+                — to identify your account during sign-in.
+              </li>
+              <li>
+                <span className="font-mono text-[12px] text-foreground">
+                  .../auth/userinfo.profile
+                </span>{' '}
+                — to show your name in the dashboard and on customer-facing confirmations.
+              </li>
+              <li>
+                <span className="font-mono text-[12px] text-foreground">.../auth/calendar</span> and{' '}
+                <span className="font-mono text-[12px] text-foreground">
+                  .../auth/calendar.events
+                </span>{' '}
+                — only requested when you explicitly choose Google Calendar as your booking provider.
+                Used to read your availability and write appointment events on your behalf so the AI
+                receptionist can schedule and reschedule for you.
+              </li>
+            </ul>
+
+            <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">
+              Limited Use commitments
+            </h3>
+            <ul className="list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                We use Google user data <span className="font-medium text-foreground">only</span> to
+                provide and improve the user-facing features of VibeReception (sign-in, calendar
+                read/write for booking, profile display).
+              </li>
+              <li>
+                We do <span className="font-medium text-foreground">not</span> transfer Google user
+                data to third parties except as necessary to provide the user-facing features (e.g.,
+                hosting infrastructure), to comply with applicable law, or as part of a merger,
+                acquisition, or sale of assets with notice to users.
+              </li>
+              <li>
+                We do <span className="font-medium text-foreground">not</span> use Google user data
+                for serving advertisements, including retargeting, personalized, or
+                interest-based advertising.
+              </li>
+              <li>
+                We do <span className="font-medium text-foreground">not</span> allow humans to read
+                Google user data, except: (a) with your affirmative consent for specific messages,
+                (b) when required for security purposes such as investigating abuse, (c) to comply
+                with applicable law, or (d) for the limited purpose of internal operations where
+                the data has been aggregated and anonymized.
+              </li>
+              <li>
+                We do <span className="font-medium text-foreground">not</span> use Google user data
+                to develop, improve, or train generalized AI or machine learning models. The
+                Anthropic Claude API used for AI receptionist replies receives Instagram DM content
+                only, not Google Calendar data.
+              </li>
+            </ul>
+
+            <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">Revoking access</h3>
+            <p>
+              You can revoke VibeReception&apos;s access to your Google account at any time at{' '}
+              <a
+                href="https://myaccount.google.com/permissions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
+              >
+                myaccount.google.com/permissions
+              </a>{' '}
+              or by disconnecting Google Calendar from{' '}
+              <span className="font-medium text-foreground">Settings → Booking → Disconnect</span> in
+              the dashboard. Revoking access does not delete the bookings already stored in
+              VibeReception — see Section 12 (Your Rights) for deletion options.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              14. Children&apos;s Privacy
             </h2>
             <p>
               The Service is not directed to individuals under 16 years of age. We do not knowingly
@@ -386,7 +482,7 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              14. Changes to This Policy
+              15. Changes to This Policy
             </h2>
             <p>
               We may update this Privacy Policy from time to time. We will notify you of material
@@ -398,7 +494,7 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              15. Contact Us
+              16. Contact Us
             </h2>
             <p>
               If you have questions about this Privacy Policy or wish to exercise your data rights,
