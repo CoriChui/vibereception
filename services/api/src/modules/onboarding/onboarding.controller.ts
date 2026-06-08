@@ -1,8 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import type { User } from '@prisma/client';
 import { UpdateOnboardingStateSchema, type UpdateOnboardingState } from '@receptionist/shared';
 import { ApiResponseDto } from '../../common/dto/api-response.dto.js';
+import { extractClientIp } from '../../common/extract-client-ip.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { OnboardingService } from './onboarding.service.js';
@@ -31,7 +33,11 @@ export class OnboardingController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Patch the current user onboarding state' })
-  async updateState(@CurrentUser() user: User, @Body() body: UpdateOnboardingState) {
+  async updateState(
+    @CurrentUser() user: User,
+    @Body() body: UpdateOnboardingState,
+    @Req() req: Request,
+  ) {
     // Hand-roll Zod validation so we can share the schema exactly with
     // the frontend — the global class-validator pipe would need a DTO.
     const parsed = UpdateOnboardingStateSchema.safeParse(body);
@@ -44,7 +50,12 @@ export class OnboardingController {
         })),
       });
     }
-    const state = await this.onboardingService.updateState(user.id, parsed.data);
+    // Pass client IP + user agent for Meta CAPI match quality on the
+    // funnel events fired inside updateState.
+    const state = await this.onboardingService.updateState(user.id, parsed.data, {
+      clientIp: extractClientIp(req),
+      userAgent: req.get('user-agent'),
+    });
     return ApiResponseDto.ok(state);
   }
 }

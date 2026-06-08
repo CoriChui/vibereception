@@ -129,6 +129,73 @@ export class MetaConversionsService {
     }
   }
 
+  /**
+   * Send an arbitrary custom event to Meta Conversions API. Used for funnel
+   * milestones that don't map to a Meta standard event — e.g. onboarding-step
+   * and onboarding-finish events, where we want to see at which step founders
+   * drop off. `customData` is merged with UTM context and sent verbatim.
+   *
+   * Pass a stable `params.metaEventId` to make the event idempotent: Meta
+   * deduplicates same event_id + event_name, so re-sending (e.g. a retried
+   * onboarding PATCH) won't double-count.
+   */
+  async sendCustomEvent(
+    eventName: string,
+    params: RegistrationEventDto,
+    customData?: Record<string, unknown>,
+  ): Promise<string | null> {
+    if (!this.pixelId || !this.accessToken) {
+      return null;
+    }
+
+    const eventId = params.metaEventId ?? randomUUID();
+
+    const userData: Record<string, unknown> = {
+      em: [this.sha256(params.email.toLowerCase().trim())],
+      external_id: [this.sha256(params.userId)],
+    };
+    if (params.firstName) userData.fn = [this.sha256(params.firstName.toLowerCase().trim())];
+    if (params.lastName) userData.ln = [this.sha256(params.lastName.toLowerCase().trim())];
+    if (params.phone) userData.ph = [this.sha256(this.normalizePhone(params.phone))];
+    if (params.country) userData.country = [this.sha256(params.country.toLowerCase().trim())];
+    if (params.city) userData.ct = [this.sha256(params.city.toLowerCase().trim())];
+    if (params.state) userData.st = [this.sha256(params.state.toLowerCase().trim())];
+    if (params.zip) userData.zp = [this.sha256(params.zip.toLowerCase().trim())];
+    if (params.fbp) userData.fbp = params.fbp;
+    if (params.fbc) userData.fbc = params.fbc;
+    if (params.clientIp) userData.client_ip_address = params.clientIp;
+    if (params.userAgent) userData.client_user_agent = params.userAgent;
+
+    const merged: Record<string, unknown> = {
+      ...this.buildUtmCustomData(params),
+      ...(customData ?? {}),
+    };
+
+    const payload = {
+      data: [
+        {
+          event_name: eventName,
+          event_time: Math.floor(Date.now() / 1000),
+          event_id: eventId,
+          action_source: 'website',
+          event_source_url: params.eventSourceUrl || this.frontendUrl + '/onboarding',
+          user_data: userData,
+          ...(Object.keys(merged).length > 0 && { custom_data: merged }),
+        },
+      ],
+    };
+
+    try {
+      await this.sendEvent(payload);
+      return eventId;
+    } catch (error) {
+      this.logger.error(
+        `Meta CAPI request failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
   /** Send a Subscribe conversion event to Meta Conversions API (for subscription checkouts). */
   async sendSubscribeEvent(params: PurchaseEventDto): Promise<string | null> {
     return this.sendConversionEvent('Subscribe', params);
