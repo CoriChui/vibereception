@@ -194,10 +194,10 @@ export class InstagramController {
     // Default: connect-account flow (existing behavior — state is the salonId)
     try {
       await this.instagramService.handleCallback(code, state);
-      res.redirect(`${frontendUrl}/settings/instagram?connected=true`);
+      res.redirect(`${frontendUrl}/dashboard/settings?connected=instagram`);
     } catch (err) {
       this.logger.error('Instagram OAuth callback failed', err);
-      res.redirect(`${frontendUrl}/settings/instagram?error=oauth_failed`);
+      res.redirect(`${frontendUrl}/dashboard/settings?error=instagram_oauth_failed`);
     }
   }
 
