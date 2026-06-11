@@ -40,6 +40,7 @@ function formatDate(dateStr: string, tz?: string): string {
 // ── Settings page ─────────────────────────────────────────────────────────────
 
 const PROVIDER_LABELS: Record<string, string> = {
+  instagram: 'Instagram',
   calendly: 'Calendly',
   google_calendar: 'Google Calendar',
   square: 'Square Appointments',
