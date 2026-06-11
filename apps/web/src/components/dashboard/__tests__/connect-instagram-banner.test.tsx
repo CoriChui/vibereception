@@ -86,4 +86,31 @@ describe('ConnectInstagramBanner', () => {
     expect(screen.queryByText(/connect instagram to go live/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /connect instagram/i })).not.toBeInTheDocument();
   });
+
+  it('renders nothing while the status query is loading', async () => {
+    // status query never resolves — banner must stay hidden during loading
+    apiClient.mockReturnValue(new Promise(() => {}));
+
+    const { queryByText } = renderBanner();
+
+    // getSalon resolves normally but status is still pending
+    await waitFor(() => {
+      expect(getSalon).toHaveBeenCalled();
+    });
+
+    expect(queryByText(/connect instagram/i)).toBeNull();
+  });
+
+  it('renders nothing when the status query rejects', async () => {
+    // status query rejects — banner must self-hide to avoid false-positive
+    apiClient.mockRejectedValue(new Error('500 Internal Server Error'));
+
+    const { queryByText } = renderBanner();
+
+    await waitFor(() => {
+      expect(apiClient).toHaveBeenCalled();
+    });
+
+    expect(queryByText(/connect instagram/i)).toBeNull();
+  });
 });

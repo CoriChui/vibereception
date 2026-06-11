@@ -17,7 +17,11 @@ export function ConnectInstagramBanner() {
     queryFn: () => salonApi.getSalon(),
   });
 
-  const { data: igStatus, isLoading: statusLoading } = useQuery({
+  const {
+    data: igStatus,
+    isLoading: statusLoading,
+    isError: statusError,
+  } = useQuery({
     queryKey: ['instagram', 'status'],
     queryFn: () =>
       apiClient<{ connected: boolean; connection: { instagramUsername: string | null } | null }>(
@@ -26,8 +30,9 @@ export function ConnectInstagramBanner() {
     retry: false,
   });
 
-  // Self-hide until we know the status, and once Instagram is connected.
-  if (statusLoading || igStatus?.connected) return null;
+  // Self-hide until we know the status, on error (avoid false-positive banner),
+  // and once Instagram is connected.
+  if (statusLoading || statusError || igStatus?.connected) return null;
 
   async function handleConnect() {
     if (!salon?.id || submitting) return;
