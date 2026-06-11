@@ -355,6 +355,13 @@ export default function LoginPage() {
                 Log in
               </button>
             </form>
+
+            <p className="mt-6 text-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+              New here?{' '}
+              <Link to="/signup" className="text-foreground transition-colors hover:text-accent">
+                Create an account
+              </Link>
+            </p>
           </div>
 
           {error && <p className="mt-6 text-xs text-destructive">{error}</p>}
