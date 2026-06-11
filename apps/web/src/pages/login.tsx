@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Instagram, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { authApi } from '@/lib/api-client';
+import { friendlyAuthError } from '@/lib/auth-errors';
 import { cn } from '@/lib/utils';
 
 /*
@@ -159,7 +160,7 @@ export default function LoginPage() {
       await loginWithEmail(email.trim(), password);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Invalid email or password.');
+      setFormError(friendlyAuthError(err, 'Invalid email or password.'));
     } finally {
       setSubmitting(false);
     }
