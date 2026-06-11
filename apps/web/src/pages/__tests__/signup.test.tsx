@@ -47,4 +47,13 @@ describe('SignupPage email/password', () => {
     await waitFor(() => expect(screen.getByText(/at least 8/i)).toBeInTheDocument());
     expect(register).not.toHaveBeenCalled();
   });
+
+  it('links to the login page', () => {
+    render(
+      <MemoryRouter>
+        <SignupPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: /^log in$/i })).toHaveAttribute('href', '/login');
+  });
 });

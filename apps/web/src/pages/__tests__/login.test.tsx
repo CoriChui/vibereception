@@ -28,4 +28,16 @@ describe('LoginPage email/password', () => {
     await waitFor(() => expect(loginWithEmail).toHaveBeenCalledWith('a@b.com', 'password123'));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboard', { replace: true }));
   });
+
+  it('links to the signup page for registration', () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: /create an account/i })).toHaveAttribute(
+      'href',
+      '/signup',
+    );
+  });
 });
