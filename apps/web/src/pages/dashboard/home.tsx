@@ -22,6 +22,7 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard, StatCardSkeleton } from '@/components/dashboard/stat-card';
 import { UpgradeBanner } from '@/components/dashboard/upgrade-gate';
+import { ConnectInstagramBanner } from '@/components/dashboard/connect-instagram-banner';
 
 /*
  * Overview — single-page dashboard merging the former Home + Analytics
@@ -87,6 +88,8 @@ export default function HomePage() {
 
   return (
     <div className="p-4 sm:p-6 md:p-10 max-w-6xl">
+      <ConnectInstagramBanner />
+
       <PageHeader
         title={salon ? `Hi, ${salon.name}` : 'Overview'}
         description="Everything VibeReception is handling for you, at a glance."
@@ -214,7 +217,10 @@ function ThisMonthSection({ data, loading }: { data?: InsightsData; loading: boo
               label="Bookings"
               value={data.bookings.total}
               description={
-                <PercentBadge current={data.bookings.total} previous={data.bookings.previousTotal} />
+                <PercentBadge
+                  current={data.bookings.total}
+                  previous={data.bookings.previousTotal}
+                />
               }
             />
             <StatCard label="Conversations" value={data.conversations.total} description="Total" />
