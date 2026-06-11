@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Instagram, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { authApi } from '@/lib/api-client';
+import { friendlyAuthError } from '@/lib/auth-errors';
 import { cn } from '@/lib/utils';
 
 const WORDMARK = 'VibeReception';
@@ -131,13 +132,7 @@ export default function SignupPage() {
       await register(email.trim(), password, name.trim() || undefined);
       navigate('/onboarding', { replace: true });
     } catch (err) {
-      setFormError(
-        err instanceof Error && /exist/i.test(err.message)
-          ? 'An account with this email already exists — log in instead.'
-          : err instanceof Error
-            ? err.message
-            : 'Could not create account.',
-      );
+      setFormError(friendlyAuthError(err, 'Could not create account.'));
     } finally {
       setSubmitting(false);
     }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { authApi } from '@/lib/api-client';
+import { friendlyAuthError } from '@/lib/auth-errors';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -53,8 +54,8 @@ export default function ResetPasswordPage() {
     try {
       await authApi.resetPassword(token, password);
       setSuccess(true);
-    } catch {
-      setApiError('This reset link is invalid or has expired.');
+    } catch (err) {
+      setApiError(friendlyAuthError(err, 'This reset link is invalid or has expired.'));
     } finally {
       setSubmitting(false);
     }
