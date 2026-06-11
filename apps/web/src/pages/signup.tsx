@@ -48,7 +48,7 @@ function toRoman(num: number): string {
 }
 
 export default function SignupPage() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, register } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,7 +56,15 @@ export default function SignupPage() {
   const [serial, setSerial] = useState<string>('001');
   const [elapsed, setElapsed] = useState(0);
 
+  // Email/password form state
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
   useEffect(() => {
+    if (typeof localStorage === 'undefined' || localStorage === null) return;
     const stored = localStorage.getItem('receptionist:serial');
     const next = stored ? parseInt(stored, 10) + 1 : 1;
     localStorage.setItem('receptionist:serial', String(next));
@@ -106,8 +114,34 @@ export default function SignupPage() {
   }, [isAuthenticated, isLoading, navigate]);
 
   useEffect(() => {
-    fbq('track', 'ViewContent', { content_name: 'signup_page' });
+    if (typeof fbq === 'function') {
+      fbq('track', 'ViewContent', { content_name: 'signup_page' });
+    }
   }, []);
+
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    if (password.length < 8) {
+      setFormError('Password must be at least 8 characters.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await register(email.trim(), password, name.trim() || undefined);
+      navigate('/onboarding', { replace: true });
+    } catch (err) {
+      setFormError(
+        err instanceof Error && /exist/i.test(err.message)
+          ? 'An account with this email already exists — log in instead.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not create account.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleInstagramSignIn() {
     try {
@@ -227,6 +261,85 @@ export default function SignupPage() {
             >
               Continue with Instagram · Takes seconds
             </p>
+
+            {/* Divider */}
+            <div className="my-8 flex items-center gap-4">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                or
+              </span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            {/* Email / password registration form */}
+            <form onSubmit={handleRegister} noValidate>
+              <div className="mb-4 text-left">
+                <label
+                  htmlFor="name"
+                  className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
+                >
+                  Name <span className="normal-case tracking-normal opacity-50">(optional)</span>
+                </label>
+                <input
+                  id="name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-11 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-accent focus:outline-none"
+                />
+              </div>
+
+              <div className="mb-4 text-left">
+                <label
+                  htmlFor="email"
+                  className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
+                >
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-11 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-accent focus:outline-none"
+                />
+              </div>
+
+              <div className="mb-5 text-left">
+                <label
+                  htmlFor="password"
+                  className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
+                >
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-11 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-accent focus:outline-none"
+                />
+                <p className="mt-1.5 text-[10px] text-muted-foreground/70">Minimum 8 characters.</p>
+              </div>
+
+              {formError && (
+                <p role="alert" className="mb-4 text-xs text-destructive">
+                  {formError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-background text-[12px] font-medium uppercase tracking-[0.2em] text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
+              >
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Create account
+              </button>
+            </form>
           </div>
 
           {error && <p className="mt-6 text-xs text-destructive">{error}</p>}

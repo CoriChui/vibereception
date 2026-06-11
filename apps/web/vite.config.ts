@@ -16,6 +16,11 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: [],
+    environmentOptions: {
+      jsdom: {
+        url: 'http://localhost',
+      },
+    },
   },
   server: {
     port: 4731,
