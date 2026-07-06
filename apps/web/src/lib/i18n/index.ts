@@ -11,6 +11,21 @@ export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
 /** localStorage key the detector caches the chosen language under. */
 export const LOCALE_STORAGE_KEY = 'vibe_lang';
 
+/**
+ * Whether this device already had a stored language when the app booted — read
+ * BEFORE the detector runs and caches its own value into localStorage. Used to
+ * decide precedence on session restore: a device that already carries a choice
+ * (from the landing's `?lang=` or a prior visit) keeps it; only a truly fresh
+ * device with no stored choice adopts the account's saved locale.
+ */
+export const hadStoredLocaleAtBoot: boolean = (() => {
+  try {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem(LOCALE_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+})();
+
 /** Human labels for the language switcher (in their own language). */
 export const LOCALE_LABELS: Record<AppLocale, string> = {
   en: 'English',

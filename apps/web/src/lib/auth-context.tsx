@@ -4,36 +4,44 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AuthUser } from '@receptionist/shared';
 import { authApi } from '@/lib/api-client';
 import { identifyUser, clearUserData } from '@/lib/tracking';
-import i18n, { isAppLocale } from '@/lib/i18n';
+import i18n, { isAppLocale, hadStoredLocaleAtBoot } from '@/lib/i18n';
 
 /**
- * Reconcile the UI language between the client's active locale and the value
- * stored on the user's profile.
+ * Reconcile the UI language between the visitor's on-device choice and the value
+ * stored on their account. The on-device choice (URL `?lang=` → localStorage)
+ * wins for the active UI so a visitor arriving from the landing keeps their
+ * language through login and across the whole app; the account value is only a
+ * seed for a genuinely fresh device.
  *
- * - `authoritative: 'client'` (fresh login/register — the visitor just came
- *   from the landing carrying its `?lang=` choice): the active locale wins and
- *   is pushed to the profile so it persists across devices.
- * - `authoritative: 'server'` (passive session restore): the profile value
- *   wins so the preference follows the user — unless the URL still carries an
- *   explicit `?lang=`, which always overrides.
+ * - `authoritative: 'client'` (fresh login/register): the active locale wins and
+ *   is pushed to the account so it persists across devices.
+ * - `authoritative: 'server'` (passive session restore): keep the active locale
+ *   if this device already had a stored choice; only adopt the account's locale
+ *   on a truly fresh device (no prior choice, no `?lang=`).
  */
 function reconcileLocale(userLocale: string, authoritative: 'client' | 'server') {
   const urlLang = new URLSearchParams(window.location.search).get('lang');
   const active = i18n.resolvedLanguage ?? i18n.language;
 
+  // Explicit ?lang= always wins; mirror it onto the account.
   if (urlLang && isAppLocale(urlLang)) {
     if (userLocale !== urlLang) void authApi.updateLocale(urlLang).catch(() => {});
     return;
   }
 
   if (authoritative === 'client') {
+    // Login/register carrying the landing / localStorage choice: client wins,
+    // push it so the account reflects it.
     if (isAppLocale(active) && active !== userLocale) {
       void authApi.updateLocale(active).catch(() => {});
     }
     return;
   }
 
-  if (isAppLocale(userLocale) && userLocale !== active) {
+  // Passive session restore: only adopt the account's locale on a fresh device
+  // that has no on-device choice — otherwise the visitor's landing/localStorage
+  // selection must survive login and reloads.
+  if (!hadStoredLocaleAtBoot && isAppLocale(userLocale) && userLocale !== active) {
     void i18n.changeLanguage(userLocale);
   }
 }
