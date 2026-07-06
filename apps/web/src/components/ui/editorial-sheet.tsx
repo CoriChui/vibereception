@@ -15,6 +15,7 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as SelectPrimitive from '@radix-ui/react-select';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -202,24 +203,27 @@ const EditorialField = ({
   htmlFor,
   children,
   className,
-}: EditorialFieldProps) => (
-  <div className={cn('editorial-field', className)}>
-    <label
-      htmlFor={htmlFor}
-      className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
-    >
-      {label}
-      {optional && (
-        <span className="ml-2 tracking-normal text-muted-foreground/60">(optional)</span>
+}: EditorialFieldProps) => {
+  const { t } = useTranslation('common');
+  return (
+    <div className={cn('editorial-field', className)}>
+      <label
+        htmlFor={htmlFor}
+        className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
+      >
+        {label}
+        {optional && (
+          <span className="ml-2 tracking-normal text-muted-foreground/60">{t('optional')}</span>
+        )}
+      </label>
+      <div className="mt-4">{children}</div>
+      {error && (
+        <p className="mt-3 text-[10px] uppercase tracking-[0.2em] text-destructive">{error}</p>
       )}
-    </label>
-    <div className="mt-4">{children}</div>
-    {error && (
-      <p className="mt-3 text-[10px] uppercase tracking-[0.2em] text-destructive">{error}</p>
-    )}
-    {hint && !error && <p className="mt-3 text-[11px] italic text-muted-foreground/70">{hint}</p>}
-  </div>
-);
+      {hint && !error && <p className="mt-3 text-[11px] italic text-muted-foreground/70">{hint}</p>}
+    </div>
+  );
+};
 
 // ─── Underline input ───────────────────────────────────────────────────────
 

@@ -1,0 +1,466 @@
+{
+  "lastUpdated": "Soʻnggi yangilanish: {{date}}",
+  "nav": {
+    "back": "Orqaga",
+    "privacy": "Maxfiylik",
+    "terms": "Shartlar",
+    "dataDeletion": "Maʼlumotlarni oʻchirish",
+    "signIn": "Kirish"
+  },
+  "privacy": {
+    "title": "Maxfiylik siyosati",
+    "sections": {
+      "intro": {
+        "heading": "1. Kirish",
+        "p1": "VibeReception («biz», «bizni» yoki «bizning») goʻzallik salonlari uchun sunʼiy intellektga asoslangan resepshn xizmatini taqdim etadi. Ushbu Maxfiylik siyosati vibereception.com («Xizmat») platformamizdan foydalanganingizda shaxsiy maʼlumotlarni qanday toʻplashimiz, ishlatishimiz, ulashishimiz va himoya qilishimizni tushuntiradi.",
+        "p2": "Xizmatdan foydalanish orqali siz ushbu siyosatda tavsiflangan amaliyotlarga rozilik bildirasiz. Agar rozi boʻlmasangiz, Xizmatdan foydalanishni toʻxtating."
+      },
+      "collect": {
+        "heading": "2. Biz qanday maʼlumotlarni toʻplaymiz",
+        "lead": "Biz shaxsiy maʼlumotlarning quyidagi toifalarini toʻplaymiz:",
+        "account": {
+          "label": "Hisob maʼlumotlari",
+          "items": [
+            "Instagram hisobi tafsilotlari (foydalanuvchi nomi, profil maʼlumotlari) Instagram Login orqali",
+            "Instagram hisobingiz bilan bogʻliq elektron pochta manzili va ism",
+            "Salon biznes maʼlumotlari (nomi, manzili, xizmatlari, ish vaqti)"
+          ]
+        },
+        "customer": {
+          "label": "Mijoz maʼlumotlari",
+          "items": [
+            "Saloningiz mijozlarining ismlari, telefon raqamlari va elektron pochta manzillari",
+            "Saloningizga yozadigan mijozlarning Instagram akkauntlari",
+            "Band qilish tarixi va qabul tafsilotlari"
+          ]
+        },
+        "conversation": {
+          "label": "Suhbat maʼlumotlari",
+          "items": [
+            "Saloningiz va uning mijozlari oʻrtasida almashinadigan Instagram Direct xabarlari mazmuni",
+            "Xizmat tomonidan yaratilgan sunʼiy intellekt javoblari"
+          ]
+        },
+        "payment": {
+          "label": "Toʻlov maʼlumotlari",
+          "items": [
+            "Stripe orqali qayta ishlanadigan hisob-kitob tafsilotlari (biz serverlarimizda toʻliq bank karta raqamlarini saqlamaymiz)",
+            "Obuna holati va toʻlovlar tarixi"
+          ]
+        },
+        "usage": {
+          "label": "Foydalanish va tahlil maʼlumotlari",
+          "items": [
+            "Qurilma maʼlumotlari, brauzer turi va IP-manzil",
+            "Tashrif buyurilgan sahifalar, foydalanilgan funksiyalar va oʻzaro taʼsir modellari",
+            "Oʻtish manbasi va marketing atribut maʼlumotlari"
+          ]
+        }
+      },
+      "howWeUse": {
+        "heading": "3. Maʼlumotlaringizdan qanday foydalanamiz",
+        "items": {
+          "ai": {
+            "label": "Sunʼiy intellektga asoslangan suhbatlar:",
+            "body": "Instagram Direct xabarlari mazmuni saloningiz nomidan aqlli javoblar yaratish uchun Anthropic kompaniyasining Claude API'siga yuboriladi. Xabarlar real vaqtda qayta ishlanadi va Anthropic tomonidan oʻz modellarini oʻqitish uchun ishlatilmaydi."
+          },
+          "booking": {
+            "label": "Qabulga yozilish:",
+            "body": "Mijoz maʼlumotlari va band qilish soʻrovlari Google Calendar integratsiyasi orqali qabullarni yaratish, koʻchirish va boshqarish uchun ishlatiladi."
+          },
+          "payment": {
+            "label": "Toʻlovlarni qayta ishlash:",
+            "body": "Obuna boʻyicha hisob-kitob hisobingizni boshqarish va oylik toʻlovlarni amalga oshirish uchun Stripe orqali amalga oshiriladi."
+          },
+          "emails": {
+            "label": "Tranzaksion xatlar:",
+            "body": "Biz band qilish tasdiqlari va hisob yangilanishlari kabi hisob bilan bogʻliq bildirishnomalarni yetkazish uchun Resend'dan foydalanamiz."
+          },
+          "improvement": {
+            "label": "Xizmatni yaxshilash:",
+            "body": "Tahlil maʼlumotlari bizga foydalanish modellarini tushunish va Xizmatni yaxshilashga yordam beradi."
+          },
+          "support": {
+            "label": "Mijozlarni qoʻllab-quvvatlash:",
+            "body": "Biz maʼlumotlaringizdan soʻrovlarga javob berish va muammolarni hal qilish uchun foydalanamiz."
+          }
+        }
+      },
+      "thirdParty": {
+        "heading": "4. Uchinchi tomon xizmatlari",
+        "lead": "Biz shaxsiy maʼlumotlarni quyidagi uchinchi tomon xizmat koʻrsatuvchilariga uzatamiz, ularning har biri bizning nomimizdan maʼlumotlarni qayta ishlovchi sifatida ish yuritadi:",
+        "items": {
+          "anthropic": {
+            "label": "Anthropic",
+            "body": "— sunʼiy intellekt til modeli taʼminotchisi. Javoblar yaratish uchun Direct suhbat mazmunini oladi."
+          },
+          "stripe": {
+            "label": "Stripe",
+            "body": "— toʻlovlarni qayta ishlash. Hisob-kitob va toʻlov maʼlumotlarini oladi."
+          },
+          "resend": {
+            "label": "Resend",
+            "body": "— elektron pochta yetkazib berish. Tranzaksion xatlar uchun elektron pochta manzillarini oladi."
+          },
+          "googleCalendar": {
+            "label": "Google Calendar",
+            "body": "— qabullarni boshqarish. Band qilish tafsilotlari va mijoz ismlarini oladi."
+          },
+          "meta": {
+            "label": "Meta (Instagram)",
+            "body": "— platforma integratsiyasi. Biz Instagram Direct xabarlariga Meta kompaniyasining Messaging API'si orqali kirish huquqiga egamiz."
+          },
+          "ga4": {
+            "label": "Google Analytics (GA4)",
+            "body": "— veb-tahlil. Cookie fayllari orqali anonim foydalanish maʼlumotlarini toʻplaydi."
+          },
+          "metaPixel": {
+            "label": "Meta Pixel",
+            "body": "— reklama tahlili. Reklamani optimallashtirish uchun konversiyalarni kuzatadi."
+          },
+          "googleAds": {
+            "label": "Google Ads",
+            "body": "— reklama samaradorligini oʻlchash uchun server tomonidan konversiyalarni kuzatish."
+          }
+        }
+      },
+      "cookies": {
+        "heading": "5. Cookie fayllari va kuzatuv",
+        "lead": "Biz cookie fayllari va shunga oʻxshash texnologiyalardan quyidagi maqsadlarda foydalanamiz:",
+        "items": {
+          "essential": {
+            "label": "Zarur cookie fayllari:",
+            "body": "Xizmat ishlashi uchun zarur boʻlgan autentifikatsiya tokenlari va sessiyalarni boshqarish."
+          },
+          "analytics": {
+            "label": "Tahlil cookie fayllari:",
+            "body": "Tashrif buyuruvchilar saytimizdan qanday foydalanishini tushunish uchun Google Analytics (GA4) cookie fayllari."
+          },
+          "advertising": {
+            "label": "Reklama cookie fayllari:",
+            "body": "Konversiyalarni kuzatish va reklamani oʻlchash uchun Meta Pixel va Google Ads cookie fayllari."
+          }
+        },
+        "note": "Siz cookie fayllari sozlamalarini brauzeringiz sozlamalari orqali boshqarishingiz mumkin. Zarur cookie fayllarini oʻchirib qoʻyish Xizmatdan foydalanishga toʻsqinlik qilishi mumkin."
+      },
+      "retention": {
+        "heading": "6. Maʼlumotlarni saqlash",
+        "items": {
+          "account": {
+            "label": "Hisob maʼlumotlari:",
+            "body": "Hisobingiz faol boʻlgan vaqt davomida, shuningdek hisobni tiklash imkoniyati uchun oʻchirilgandan keyin 30 kun davomida saqlanadi."
+          },
+          "conversation": {
+            "label": "Suhbat maʼlumotlari:",
+            "body": "Instagram Direct xabarlari mazmuni va sunʼiy intellekt javoblari faol obunangiz muddati davomida saqlanadi. Suhbatlar hisob yopilgandan keyin 30 kun ichida oʻchiriladi."
+          },
+          "customer": {
+            "label": "Mijoz yozuvlari:",
+            "body": "Mijoz ismlari, aloqa maʼlumotlari va band qilish tarixi hisobingiz faol boʻlgan vaqt davomida saqlanadi va hisob yopilgandan keyin 30 kun ichida oʻchiriladi."
+          },
+          "payment": {
+            "label": "Toʻlov yozuvlari:",
+            "body": "Tranzaksiya yozuvlari amaldagi soliq va moliyaviy talablarga muvofiq 7 yilgacha saqlanishi mumkin."
+          },
+          "analytics": {
+            "label": "Tahlil maʼlumotlari:",
+            "body": "Anonim tahlil maʼlumotlari umumiy tendentsiyalarni tahlil qilish uchun cheksiz muddat saqlanishi mumkin."
+          }
+        }
+      },
+      "rights": {
+        "heading": "7. Sizning huquqlaringiz",
+        "lead": "Yurisdiksiyangizga qarab, shaxsiy maʼlumotlaringizga nisbatan quyidagi huquqlarga ega boʻlishingiz mumkin:",
+        "items": {
+          "access": {
+            "label": "Kirish:",
+            "body": "Biz siz haqingizda saqlaydigan shaxsiy maʼlumotlarning nusxasini soʻrash."
+          },
+          "correction": {
+            "label": "Tuzatish:",
+            "body": "Notoʻgʻri yoki toʻliqsiz maʼlumotlarni tuzatishni soʻrash."
+          },
+          "deletion": {
+            "label": "Oʻchirish:",
+            "body": "Qonuniy saqlash talablarini hisobga olgan holda shaxsiy maʼlumotlaringizni oʻchirishni soʻrash."
+          },
+          "portability": {
+            "label": "Koʻchiruvchanlik:",
+            "body": "Maʼlumotlaringizni mashina oʻqiy oladigan formatda eksport qilishni soʻrash."
+          },
+          "objection": {
+            "label": "Eʼtiroz:",
+            "body": "Maʼlumotlaringizni muayyan maqsadlarda, jumladan toʻgʻridan-toʻgʻri marketing uchun qayta ishlanishiga eʼtiroz bildirish."
+          },
+          "restriction": {
+            "label": "Cheklash:",
+            "body": "Muayyan holatlarda maʼlumotlaringizni qayta ishlashni cheklashimizni soʻrash."
+          }
+        },
+        "contact": "Ushbu huquqlardan birortasini amalga oshirish uchun biz bilan <email>kaonstudio@gmail.com</email> orqali bogʻlaning. Biz 30 kun ichida javob beramiz."
+      },
+      "dataDeletion": {
+        "heading": "8. Maʼlumotlarni oʻchirish",
+        "p1": "Siz istalgan vaqtda maʼlumotlaringizni oʻchirishni soʻrashingiz mumkin. Instagram bilan bogʻliq maʼlumotlarni oʻchirish soʻrovlari uchun bizning <ddlink>Maʼlumotlarni oʻchirish</ddlink> sahifamizga tashrif buyuring. Shuningdek, <email>kaonstudio@gmail.com</email> manziliga xat yozib, hisob va maʼlumotlarni toʻliq oʻchirishni soʻrashingiz mumkin.",
+        "p2": "Toʻgʻri oʻchirish soʻrovini olganimizdan soʻng, qonun boʻyicha saqlash talab qilinadigan hollar bundan mustasno, biz shaxsiy maʼlumotlaringizni 30 kun ichida oʻchiramiz yoki anonimlashtiramiz."
+      },
+      "gdpr": {
+        "heading": "9. Qayta ishlash uchun huquqiy asos (GDPR)",
+        "lead": "Agar siz Yevropa Iqtisodiy Hududi (YeIH) yoki Buyuk Britaniyada boʻlsangiz, biz shaxsiy maʼlumotlaringizni quyidagi qonuniy asoslarda qayta ishlaymiz:",
+        "items": {
+          "contract": {
+            "label": "Shartnomani bajarish:",
+            "body": "Siz obuna boʻlgan Xizmatni taqdim etish uchun zarur boʻlgan qayta ishlash (hisobni boshqarish, sunʼiy intellekt suhbatlari, band qilish)."
+          },
+          "legitimate": {
+            "label": "Qonuniy manfaat:",
+            "body": "Tahlil va xizmatni yaxshilash, firibgarlikning oldini olish va mijozlarni qoʻllab-quvvatlash."
+          },
+          "consent": {
+            "label": "Rozilik:",
+            "body": "Marketing xabarlari va majburiy boʻlmagan cookie fayllari. Siz istalgan vaqtda rozilikni bekor qilishingiz mumkin."
+          },
+          "legal": {
+            "label": "Qonuniy majburiyat:",
+            "body": "Amaldagi qonunchilikka muvofiq moliyaviy yozuvlarni saqlash."
+          }
+        }
+      },
+      "transfers": {
+        "heading": "10. Xalqaro maʼlumotlar uzatish",
+        "body": "Bizning Xizmatimiz va uchinchi tomon taʼminotchilar asosan Amerika Qoʻshma Shtatlarida faoliyat yuritadi. Agar siz AQShdan tashqarida boʻlsangiz, shaxsiy maʼlumotlaringiz AQShga va xizmat taʼminotchilarimiz faoliyat yuritadigan boshqa mamlakatlarga uzatiladi va u yerda qayta ishlanadi. Biz bunday uzatishlar uchun tegishli kafolatlar, jumladan GDPR boʻyicha talab qilingan hollarda Standart shartnoma bandlari mavjudligini taʼminlaymiz."
+      },
+      "ccpa": {
+        "heading": "11. Kaliforniya maxfiylik huquqlari (CCPA)",
+        "lead": "Agar siz Kaliforniya rezidenti boʻlsangiz, Kaliforniya isteʼmolchilar maxfiyligi toʻgʻrisidagi qonunga (CCPA) muvofiq qoʻshimcha huquqlarga egasiz:",
+        "items": [
+          "Biz qanday shaxsiy maʼlumotlarni toʻplashimiz va ular qanday ishlatilishini bilish huquqi.",
+          "Shaxsiy maʼlumotlaringizni oʻchirishni soʻrash huquqi.",
+          "Shaxsiy maʼlumotlaringizni sotishdan voz kechish huquqi.",
+          "Maxfiylik huquqlaringizni amalga oshirganingiz uchun kamsitilmaslik huquqi."
+        ],
+        "note": "Biz shaxsiy maʼlumotlarni sotmaymiz. Huquqlaringizni amalga oshirish uchun biz bilan <email>kaonstudio@gmail.com</email> orqali bogʻlaning."
+      },
+      "security": {
+        "heading": "12. Maʼlumotlar xavfsizligi",
+        "body": "Biz shaxsiy maʼlumotlaringizni himoya qilish uchun soha standartlariga mos xavfsizlik choralarini, jumladan uzatishda shifrlash (TLS), maxfiy hisob maʼlumotlarini xavfsiz saqlash va kirishni nazorat qilishni qoʻllaymiz. Biroq, hech qanday uzatish yoki saqlash usuli 100% xavfsiz emas va biz mutlaq xavfsizlikni kafolatlay olmaymiz."
+      },
+      "googleApi": {
+        "heading": "13. Google API xizmatlari foydalanuvchi maʼlumotlari siyosati",
+        "intro": "VibeReception tomonidan Google API'laridan olingan maʼlumotlardan foydalanish va uni boshqa ilovaga uzatish <policyLink>Google API Services User Data Policy</policyLink> hujjatiga, jumladan Limited Use talablariga muvofiqdir.",
+        "scopesHeading": "Biz soʻraydigan OAuth ruxsat doiralari",
+        "scopes": {
+          "email": "<code>.../auth/userinfo.email</code> — kirish paytida hisobingizni aniqlash uchun.",
+          "profile": "<code>.../auth/userinfo.profile</code> — ismingizni boshqaruv panelida va mijozlarga koʻrinadigan tasdiqlarda koʻrsatish uchun.",
+          "calendar": "<code1>.../auth/calendar</code1> va <code2>.../auth/calendar.events</code2> — faqat siz Google Calendar'ni band qilish taʼminotchisi sifatida aniq tanlaganingizda soʻraladi. Sunʼiy intellekt resepshoni siz uchun rejalashtira va koʻchira olishi uchun bandligingizni oʻqish va sizning nomingizdan qabul tadbirlarini yozish uchun ishlatiladi."
+        },
+        "limitedUseHeading": "Limited Use majburiyatlari",
+        "limitedUse": {
+          "item1": "Biz Google foydalanuvchi maʼlumotlaridan <b>faqat</b> VibeReception'ning foydalanuvchiga koʻrinadigan funksiyalarini taqdim etish va yaxshilash uchun foydalanamiz (kirish, band qilish uchun kalendarni oʻqish/yozish, profilni koʻrsatish).",
+          "item2": "Biz Google foydalanuvchi maʼlumotlarini uchinchi tomonlarga <b>uzatmaymiz</b>, bundan foydalanuvchiga koʻrinadigan funksiyalarni taqdim etish uchun zarur boʻlgan hollar (masalan, hosting infratuzilmasi), amaldagi qonunchilikka rioya qilish yoki foydalanuvchilarni ogohlantirgan holda birlashish, sotib olish yoki aktivlarni sotish doirasidagi hollar mustasno.",
+          "item3": "Biz Google foydalanuvchi maʼlumotlaridan reklama koʻrsatish, jumladan qayta yoʻnaltirish, shaxsiylashtirilgan yoki qiziqishlarga asoslangan reklama uchun <b>foydalanmaymiz</b>.",
+          "item4": "Biz odamlarga Google foydalanuvchi maʼlumotlarini oʻqishga <b>ruxsat bermaymiz</b>, bundan quyidagilar mustasno: (a) muayyan xabarlar uchun sizning aniq roziligingiz bilan, (b) suiisteʼmolliklarni tekshirish kabi xavfsizlik maqsadlarida zarur boʻlganda, (c) amaldagi qonunchilikka rioya qilish uchun yoki (d) maʼlumotlar agregatlangan va anonimlashtirilgan boʻlgan ichki operatsiyalarning cheklangan maqsadlarida.",
+          "item5": "Biz Google foydalanuvchi maʼlumotlaridan umumiy sunʼiy intellekt yoki mashinali oʻrganish modellarini ishlab chiqish, yaxshilash yoki oʻqitish uchun <b>foydalanmaymiz</b>. Sunʼiy intellekt resepshoni javoblari uchun ishlatiladigan Anthropic Claude API faqat Instagram Direct xabarlari mazmunini oladi, Google Calendar maʼlumotlarini emas."
+        },
+        "revokeHeading": "Kirishni bekor qilish",
+        "revoke": "Siz VibeReception'ning Google hisobingizga kirish huquqini istalgan vaqtda <link>myaccount.google.com/permissions</link> orqali yoki boshqaruv panelidagi <b>Sozlamalar → Band qilish → Uzish</b> boʻlimida Google Calendar'ni uzish orqali bekor qilishingiz mumkin. Kirishni bekor qilish VibeReception'da allaqachon saqlangan band qilishlarni oʻchirmaydi — oʻchirish variantlari uchun 12-boʻlimga («Sizning huquqlaringiz») qarang."
+      },
+      "children": {
+        "heading": "14. Bolalar maxfiyligi",
+        "body": "Xizmat 16 yoshdan kichik shaxslarga moʻljallanmagan. Biz bolalarning shaxsiy maʼlumotlarini bila turib toʻplamaymiz. Agar biz 16 yoshdan kichik boladan maʼlumot toʻplaganimizni bilib qolsak, uni zudlik bilan oʻchiramiz."
+      },
+      "changes": {
+        "heading": "15. Ushbu siyosatdagi oʻzgarishlar",
+        "body": "Biz ushbu Maxfiylik siyosatini vaqti-vaqti bilan yangilashimiz mumkin. Biz sizni muhim oʻzgarishlar haqida yangilangan siyosatni ushbu sahifada joylashtirish va «Soʻnggi yangilanish» sanasini yangilash orqali xabardor qilamiz. Oʻzgarishlardan keyin Xizmatdan foydalanishni davom ettirish yangilangan siyosatni qabul qilishni anglatadi."
+      },
+      "contact": {
+        "heading": "16. Biz bilan bogʻlanish",
+        "body": "Agar sizda ushbu Maxfiylik siyosati boʻyicha savollar boʻlsa yoki maʼlumotlar huquqlaringizni amalga oshirmoqchi boʻlsangiz, biz bilan quyidagi manzil orqali bogʻlaning:"
+      }
+    }
+  },
+  "terms": {
+    "title": "Foydalanish shartlari",
+    "sections": {
+      "agreement": {
+        "heading": "1. Shartlarga rozilik",
+        "p1": "Ushbu Foydalanish shartlari («Shartlar») goʻzallik salonlari uchun sunʼiy intellektga asoslangan resepshn platformasi boʻlgan va vibereception.com («Xizmat») manzilida mavjud VibeReception'dan («biz», «bizni» yoki «bizning») foydalanish va unga kirishni tartibga soladi.",
+        "p2": "Hisob yaratish yoki Xizmatdan foydalanish orqali siz ushbu Shartlarga rioya qilishga rozilik bildirasiz. Agar rozi boʻlmasangiz, Xizmatdan foydalanmang."
+      },
+      "service": {
+        "heading": "2. Xizmat tavsifi",
+        "lead": "VibeReception quyidagilarni taqdim etadi:",
+        "items": [
+          "Goʻzallik saloningiz nomidan Instagram Direct xabarlarini oʻqiydigan va ularga javob beradigan sunʼiy intellekt resepshoni",
+          "Google Calendar integratsiyasi orqali avtomatik qabulga yozilish va qabullarni boshqarish",
+          "Mijozlar bilan munosabatlarni boshqarish, jumladan lidlarni kuzatish va mijoz yozuvlari",
+          "Har bir xodim boʻyicha band qilishni tayinlash bilan xodimlarni boshqarish",
+          "Suhbatlar, band qilishlar va salon koʻrsatkichlarini kuzatish uchun boshqaruv paneli"
+        ],
+        "note": "Sunʼiy intellekt javoblari Anthropic kompaniyasining Claude til modeli tomonidan yaratiladi. Biz aniqlikka intilsak-da, sunʼiy intellekt javoblari baʼzan xatolarni oʻz ichiga olishi mumkin. Xizmat tomonidan qayta ishlanadigan suhbatlarni kuzatish va koʻrib chiqish sizning zimmangizda."
+      },
+      "account": {
+        "heading": "3. Hisob shartlari",
+        "items": [
+          "Xizmatdan foydalanish uchun sizda amaldagi Instagram Business yoki Creator hisobi boʻlishi kerak.",
+          "Har bir hisob yagona salon yoki biznes joyi uchun moʻljallangan.",
+          "Siz roʻyxatdan oʻtish paytida aniq va toʻliq maʼlumot berishingiz va hisob maʼlumotlaringizni dolzarb holatda saqlashingiz kerak.",
+          "Hisobingiz xavfsizligini taʼminlash va uning ostida sodir boʻladigan barcha harakatlar uchun siz javobgarsiz.",
+          "Siz kamida 18 yoshda boʻlishingiz va vakili boʻlgan biznes subyektni majburiyatlar bilan bogʻlash uchun huquqiy vakolatga ega boʻlishingiz kerak.",
+          "Siz hisob maʼlumotlaringizni ulashmasligingiz yoki boshqalarga ruxsatsiz hisobingizga kirishga yoʻl qoʻymasligingiz kerak."
+        ]
+      },
+      "acceptableUse": {
+        "heading": "4. Maqbul foydalanish",
+        "lead": "Siz Xizmatdan quyidagilar uchun foydalanmaslikka rozilik bildirasiz:",
+        "items": [
+          "Kiruvchi mijoz soʻrovlariga javob berish doirasidan tashqarida spam, keraksiz xabarlar yoki ommaviy avtomatik xabarlar yuborish",
+          "Zararli, chalgʻituvchi yoki nomaqbul kontent yaratish uchun sunʼiy intellekt tizimini manipulyatsiya qilish, suiisteʼmol qilish yoki undan foydalanish",
+          "Noqonuniy, tuhmatli, tahdid soluvchi yoki boshqalarning huquqlarini buzadigan kontentni uzatish yoki saqlash",
+          "Oʻzini boshqa shaxs yoki tashkilot sifatida koʻrsatish yoki mansubligingizni notoʻgʻri talqin qilish",
+          "Xizmat, uning serverlari yoki ulangan tarmoqlar ishiga aralashish yoki ularni buzish",
+          "Boshqa hisoblar, tizimlar yoki maʼlumotlarga ruxsatsiz kirishga urinish",
+          "Xizmatdan goʻzallik saloningizning mijozlar bilan aloqalari va band qilishlarini boshqarishdan boshqa maqsadlarda foydalanish",
+          "Meta platforma shartlari, Instagram foydalanish shartlari yoki har qanday amaldagi qonun va qoidalarni buzish"
+        ]
+      },
+      "billing": {
+        "heading": "5. Obuna va toʻlov",
+        "items": [
+          "Xizmat oyiga $29 narxdagi oylik obuna sifatida taklif etiladi va Stripe orqali toʻlanadi.",
+          "Yangi hisoblar 14 kunlik bepul sinov muddatini oladi. Sinovni boshlash uchun toʻlov usuli talab qilinmaydi.",
+          "Sinov muddatidan soʻng, Xizmatdan foydalanishni davom ettirish uchun obuna boʻlishingiz kerak. Sunʼiy intellektga asoslangan javoblar va haqiqiy band qilishlarni yaratish faol obunani talab qiladi.",
+          "Obunalar har bir hisob-kitob davrida avtomatik ravishda uzaytiriladi, agar yangilanish sanasidan oldin bekor qilinmasa.",
+          "Siz obunani istalgan vaqtda hisob sozlamalaringizdan kirish mumkin boʻlgan Stripe Mijoz portali orqali bekor qilishingiz mumkin. Bekor qilish joriy hisob-kitob davri oxirida kuchga kiradi.",
+          "Biz toʻliqsiz hisob-kitob davrlari uchun pul qaytarishni taklif qilmaymiz. Agar davr oʻrtasida bekor qilsangiz, oʻsha davr oxirigacha kirish huquqini saqlab qolasiz.",
+          "Biz 30 kun oldin ogohlantirib narxlarni oʻzgartirish huquqini oʻzimizda saqlab qolamiz. Mavjud obunachilar har qanday narx oʻzgarishlari kuchga kirishidan oldin elektron pochta orqali xabardor qilinadi."
+        ]
+      },
+      "data": {
+        "heading": "6. Sizning maʼlumotlaringiz va kontentingiz",
+        "p1": "Siz Xizmatga taqdim etadigan barcha kontentga, jumladan salon maʼlumotlari, xizmatlar roʻyxati va biznes maʼlumotlariga egalik huquqini saqlab qolasiz. Siz bizga ushbu kontentdan faqat Xizmatni taqdim etish va yaxshilash maqsadida foydalanish uchun cheklangan litsenziya berasiz.",
+        "p2": "Xizmat orqali qayta ishlanadigan mijoz maʼlumotlari (ismlar, aloqa maʼlumotlari, band qilish tarixi va suhbat mazmuni) sizning nazoratingizda qoladi. Mijozlaringizning maʼlumotlarini Xizmat orqali qayta ishlash uchun ulardan tegishli rozilik olganingizni taʼminlash sizning zimmangizda.",
+        "p3": "Shaxsiy maʼlumotlarni qanday boshqarishimiz haqida batafsil maʼlumot uchun bizning <link>Maxfiylik siyosatimiz</link> bilan tanishing."
+      },
+      "ip": {
+        "heading": "7. Intellektual mulk",
+        "p1": "Xizmat, jumladan uning dizayni, kodi, brendingi, sunʼiy intellekt tizimi koʻrsatmalari va hujjatlari VibeReception'ga tegishli va intellektual mulk qonunlari bilan himoyalangan. Ushbu Shartlar sizga bizning savdo belgilarimiz, logotiplarimiz yoki brend elementlarimizga hech qanday huquq bermaydi.",
+        "p2": "Xizmat tomonidan saloningiz nomidan yaratilgan sunʼiy intellekt javoblaridan siz biznes aloqalaringiz doirasida erkin foydalanishingiz mumkin. Biz mijozlaringizga yuborilgan sunʼiy intellekt javoblariga egalik daʼvo qilmaymiz."
+      },
+      "thirdParty": {
+        "heading": "8. Uchinchi tomon integratsiyalari",
+        "intro": "Xizmat oʻzining asosiy funksiyalarini taqdim etish uchun uchinchi tomon platformalari bilan integratsiyalashadi. Ushbu integratsiyalardan foydalanishingiz shuningdek oʻsha taʼminotchilarning tegishli shartlari va siyosatlariga boʻysunadi. Biz uchinchi tomon xizmatlarining mavjudligi, aniqligi yoki amaliyotlari uchun javobgar emasmiz.",
+        "meta": {
+          "heading": "Meta (Instagram xabarlari)",
+          "body": "Biz ulangan Instagram Business yoki Creator hisobingizdagi kiruvchi Direct xabarlarni oʻqish va sizning nomingizdan javoblar yuborish uchun Meta kompaniyasining rasmiy Instagram Graph API'sidan foydalanamiz. Instagram integratsiyasidan foydalanishingiz Meta platforma shartlari va Instagram foydalanish shartlari bilan tartibga solinadi."
+        },
+        "google": {
+          "heading": "Google API (Kalendar)",
+          "intro": "Google Calendar'ni band qilish taʼminotchisi sifatida tanlaganingizda, siz VibeReception'ga Google OAuth orqali quyidagi doiralarga kirishga ruxsat berasiz:",
+          "scopes": {
+            "item1": "<code1>.../auth/userinfo.email</code1> va <code2>.../auth/userinfo.profile</code2> — kirish paytida hisobingizni aniqlash va ismingizni boshqaruv panelida koʻrsatish uchun.",
+            "item2": "<code1>.../auth/calendar</code1> va <code2>.../auth/calendar.events</code2> — bandligingizni oʻqish va sunʼiy intellekt sizning nomingizdan band qiladigan qabullarni yaratish, yangilash yoki bekor qilish uchun."
+          },
+          "para": "VibeReception tomonidan Google API'laridan olingan maʼlumotlardan foydalanish va uni boshqa ilovaga uzatish <policyLink>Google API Services User Data Policy</policyLink> hujjatiga, jumladan Limited Use talablariga muvofiqdir. Biz Google foydalanuvchi maʼlumotlarini sotmaymiz, ularni reklama uchun ishlatmaymiz, odamlarga ularni oʻqishga ruxsat bermaymiz (sizning roziligingiz bilan qoʻllab-quvvatlash, xavfsizlik yoki qonuniy rioya qilish hollari mustasno) va ulardan umumiy sunʼiy intellekt yoki mashinali oʻrganish modellarini oʻqitish uchun foydalanmaymiz. Siz kirishni istalgan vaqtda <revokeLink>myaccount.google.com/permissions</revokeLink> orqali yoki Sozlamalar → Band qilish boʻlimida uzish orqali bekor qilishingiz mumkin."
+        },
+        "stripe": {
+          "heading": "Stripe (Toʻlovlar)",
+          "body": "Obuna boʻyicha hisob-kitob Stripe tomonidan qayta ishlanadi. Toʻlov karta tafsilotlari bevosita Stripe tomonidan qayta ishlanadi va hech qachon VibeReception serverlarida saqlanmaydi."
+        },
+        "anthropic": {
+          "heading": "Anthropic (sunʼiy intellekt modeli taʼminotchisi)",
+          "body": "Sunʼiy intellekt javoblari Anthropic kompaniyasining Claude til modeli tomonidan yaratiladi. Anthropic'ga qayta ishlash uchun yuborilgan xabar mazmuni Anthropic'ning Tijorat shartlari bilan tartibga solinadi; Anthropic ushbu mazmundan oʻz modellarini oʻqitish uchun foydalanmaydi."
+        }
+      },
+      "availability": {
+        "heading": "9. Xizmat mavjudligi va oʻzgartirishlar",
+        "p1": "Biz yuqori mavjudlikni saqlashga intilamiz, lekin uzluksiz xizmatni kafolatlamaymiz. Biz Xizmatning istalgan qismini oqilona ogohlantirish bilan istalgan vaqtda oʻzgartirishimiz, toʻxtatishimiz yoki bekor qilishimiz mumkin. Rejalashtirilgan texnik xizmat imkon qadar oldindan xabar qilinadi.",
+        "p2": "Biz ushbu Shartlarni istalgan vaqtda yangilash huquqini oʻzimizda saqlab qolamiz. Muhim oʻzgarishlar elektron pochta yoki ilova ichidagi bildirishnoma orqali xabar qilinadi. Oʻzgarishlardan keyin Xizmatdan foydalanishni davom ettirish yangilangan Shartlarni qabul qilishni anglatadi."
+      },
+      "liability": {
+        "heading": "10. Javobgarlikni cheklash",
+        "p1": "Qonun tomonidan ruxsat etilgan maksimal darajada, VibeReception va uning mansabdor shaxslari, xodimlari va sheriklari Xizmatdan foydalanishingiz yoki undan foydalana olmasligingiz natijasida yuzaga keladigan har qanday bilvosita, tasodifiy, maxsus, keyingi yoki jazolovchi zararlar, jumladan, biroq ular bilan cheklanmagan holda, foyda, daromad, maʼlumotlar yoki biznes imkoniyatlari yoʻqolishi uchun javobgar emas.",
+        "p2": "Ushbu Shartlar yoki Xizmatdan kelib chiqadigan har qanday daʼvolar boʻyicha bizning umumiy jami javobgarligimiz daʼvodan oldingi 12 oy ichida siz bizga toʻlagan summadan oshmaydi.",
+        "p3": "Biz sunʼiy intellekt javoblari natijasida yuzaga keladigan har qanday zarar, jumladan mijozlaringizga taqdim etilgan notoʻgʻri maʼlumot, oʻtkazib yuborilgan yoki ikki marta band qilingan qabullar yoki mijozlarning avtomatik javoblardan norozi boʻlishi uchun javobgar emasmiz. Xizmat ishlashini kuzatish va zarur boʻlganda aralashish sizning zimmangizda."
+      },
+      "disclaimer": {
+        "heading": "11. Kafolatlardan voz kechish",
+        "p1": "Xizmat «boricha» va «mavjud boʻlganicha» hech qanday kafolatlarsiz, yaqqol yoki nazarda tutilgan, jumladan, biroq ular bilan cheklanmagan holda, sotuvga yaroqlilik, muayyan maqsadga muvofiqlik va huquqlarni buzmaslik boʻyicha nazarda tutilgan kafolatlarsiz taqdim etiladi.",
+        "p2": "Biz sunʼiy intellekt javoblari aniq, oʻrinli yoki xatolardan xoli boʻlishini kafolatlamaymiz. Sunʼiy intellekt tizimi saloningiz faoliyatiga yordam berish uchun vosita boʻlib, inson mulohazasi va nazoratining oʻrnini bosmaydi."
+      },
+      "termination": {
+        "heading": "12. Tugatish",
+        "p1": "Siz istalgan vaqtda obunangizni bekor qilib va hisobni oʻchirishni soʻrash uchun biz bilan bogʻlanib, hisobingizni tugatishingiz mumkin.",
+        "p2": "Agar siz ushbu Shartlarni buzsangiz, firibgarlik faoliyati bilan shugʻullansangiz yoki Xizmatdan boshqa foydalanuvchilarga yoki infratuzilmamizga zarar yetkazishi mumkin boʻlgan tarzda foydalansangiz, biz hisobingizni darhol toʻxtatib qoʻyishimiz yoki tugatishimiz mumkin. Biz oqilona imkoniyat boʻlganda tugatish haqida ogohlantiramiz.",
+        "p3": "Tugatilgandan soʻng, Xizmatdan foydalanish huquqingiz darhol toʻxtaydi. Biz maʼlumotlaringizni <link>Maxfiylik siyosatimiz</link> saqlash jadvaliga muvofiq saqlaymiz va qonun boʻyicha saqlash talab qilinmasa, ularni 30 kun ichida oʻchiramiz."
+      },
+      "indemnification": {
+        "heading": "13. Zararni qoplash",
+        "body": "Siz Xizmatdan foydalanishingiz, ushbu Shartlarni buzishingiz yoki uchinchi tomon huquqlarini buzishingiz natijasida yuzaga keladigan har qanday daʼvolar, yoʻqotishlar yoki zararlardan (jumladan yuridik xarajatlar) VibeReception'ni qoplashga va uni himoya qilishga rozilik bildirasiz."
+      },
+      "governingLaw": {
+        "heading": "14. Amaldagi qonun va nizolar",
+        "body": "Ushbu Shartlar Angliya va Uels qonunlariga muvofiq tartibga solinadi va talqin qilinadi, qonunlar toʻqnashuvi tamoyillarini hisobga olmagan holda. Ushbu Shartlar yoki Xizmatdan kelib chiqadigan har qanday nizolar Angliya va Uels sudlarida hal qilinadi."
+      },
+      "severability": {
+        "heading": "15. Boʻlinuvchanlik",
+        "body": "Agar ushbu Shartlarning biron-bir qoidasi bajarib boʻlmaydigan deb topilsa, qolgan qoidalar toʻliq kuchida amal qilishda davom etadi."
+      },
+      "contact": {
+        "heading": "16. Aloqa",
+        "lead": "Ushbu Shartlar boʻyicha savollar uchun biz bilan quyidagi manzil orqali bogʻlaning:"
+      }
+    }
+  },
+  "dataDeletion": {
+    "title": "Maʼlumotlarni oʻchirish",
+    "confirmation": {
+      "heading": "Oʻchirish soʻrovi tasdiqlandi",
+      "body1": "Maʼlumotlarni oʻchirish soʻrovingiz qabul qilindi va qayta ishlanmoqda. Sizning tasdiqlash kodingiz:",
+      "body2": "Iltimos, ushbu kodni yozuvlaringiz uchun saqlang. Oʻchirish 30 kun ichida yakunlanadi. Jarayon tugagach, tasdiqlash xati yuboriladi."
+    },
+    "sections": {
+      "overview": {
+        "heading": "Umumiy maʼlumot",
+        "body": "VibeReception sizga Instagram ulanishingiz bilan bogʻliq barcha maʼlumotlarni oʻchirishni soʻrash imkonini beradi. Buni avtomatik ravishda ilovamizni Instagram hisobingizdan uzish orqali yoki qoʻlda biz bilan elektron pochta orqali bogʻlanish orqali amalga oshirishingiz mumkin."
+      },
+      "method1": {
+        "heading": "1-usul: Avtomatik oʻchirish",
+        "p1": "Agar siz VibeReception'ni Instagram sozlamalari orqali Instagram hisobingizdan uzsangiz, biz avtomatik ravishda Meta'dan bildirishnoma olamiz va hisobingiz bilan bogʻliq barcha maʼlumotlarni darhol oʻchiramiz.",
+        "listLead": "Uzish uchun:",
+        "steps": [
+          "Instagram ilovasini oching va profilingizga oʻting",
+          "Sozlamalar → Veb-sayt ruxsatlari → Ilovalar va veb-saytlar boʻlimiga oʻting",
+          "VibeReception'ni toping va «Olib tashlash»ni tanlang"
+        ],
+        "p2": "Avtorizatsiya bekor qilinganidan soʻng, barcha bogʻliq maʼlumotlar tizimlarimizdan darhol oʻchiriladi."
+      },
+      "method2": {
+        "heading": "2-usul: Qoʻlda soʻrov",
+        "p1": "Shuningdek, <email>kaonstudio@gmail.com</email> manziliga «Data Deletion Request» mavzusi bilan xat yuborib, maʼlumotlarni oʻchirishni soʻrashingiz mumkin. Hisobingizni topa olishimiz uchun Instagram foydalanuvchi nomingizni yoki salon nomini koʻrsating.",
+        "p2": "Biz soʻrovingizni qayta ishlaymiz va oʻchirishni 30 kun ichida yakunlaymiz. Oʻchirish yakunlangach, sizga tasdiqlash xati yuboriladi."
+      },
+      "whatGetsDeleted": {
+        "heading": "Nima oʻchiriladi",
+        "lead": "Maʼlumotlarni oʻchirish soʻrovini qayta ishlaganimizda, quyidagi maʼlumotlar butunlay olib tashlanadi:",
+        "items": [
+          "Instagram ulanish tafsilotlari (hisob identifikatori, kirish tokenlari)",
+          "Saloningiz mijozlari bilan suhbatlar tarixi",
+          "Barcha xabarlar (ham mijoz, ham sunʼiy intellekt tomonidan yaratilgan)",
+          "Platforma orqali yaratilgan band qilish yozuvlari",
+          "Saloningiz bilan bogʻliq mijoz yozuvlari",
+          "Instagram suhbatlaridan olingan lid yozuvlari"
+        ]
+      },
+      "retention": {
+        "heading": "Maʼlumotlarni saqlash",
+        "p1": "Baʼzi anonimlashtirilgan va agregatlangan maʼlumotlar huquqiy, muvofiqlik yoki qonuniy biznes maqsadlarida (masalan, qonun talab qiladigan moliyaviy yozuvlar yoki anonimlashtirilgan tahlil) saqlanishi mumkin. Ushbu saqlangan maʼlumotlardan sizni yoki mijozlaringizni aniqlash uchun foydalanib boʻlmaydi.",
+        "p2": "Stripe orqali qayta ishlanadigan toʻlov yozuvlari amaldagi soliq va moliyaviy talablarga muvofiq 7 yilgacha saqlanishi mumkin."
+      },
+      "contact": {
+        "heading": "Aloqa",
+        "lead": "Agar sizda maʼlumotlarni oʻchirish boʻyicha savollar boʻlsa yoki yordam kerak boʻlsa, biz bilan quyidagi manzil orqali bogʻlaning:"
+      }
+    }
+  }
+}

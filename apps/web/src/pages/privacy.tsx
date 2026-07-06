@@ -1,7 +1,13 @@
 import { Link } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 
+const LINK = 'text-foreground underline underline-offset-4 transition-colors hover:text-accent';
+const CODE = 'font-mono text-[12px] text-foreground';
+
 export default function PrivacyPage() {
+  const { t } = useTranslation('legal');
+
   return (
     <main className="min-h-screen bg-background px-4 py-12 sm:px-8 md:px-12">
       <div className="mx-auto max-w-[720px]">
@@ -10,501 +16,540 @@ export default function PrivacyPage() {
           className="mb-12 inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-3 w-3" strokeWidth={1.5} />
-          Back
+          {t('nav.back')}
         </Link>
 
         <h1
           className="font-display text-[36px] font-light leading-tight tracking-[-0.02em] text-foreground sm:text-[48px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 300" }}
         >
-          Privacy Policy
+          {t('privacy.title')}
         </h1>
 
         <p className="mt-4 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          Last updated: May 2026
+          {t('lastUpdated', { date: 'May 2026' })}
         </p>
 
         <div className="mt-12 space-y-10 text-[15px] leading-relaxed text-muted-foreground">
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              1. Introduction
+              {t('privacy.sections.intro.heading')}
             </h2>
-            <p>
-              VibeReception (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;) provides an
-              AI-powered receptionist service for beauty salons. This Privacy Policy explains how we
-              collect, use, share, and protect personal information when you use our platform at
-              vibereception.com (the &quot;Service&quot;).
-            </p>
-            <p className="mt-3">
-              By using the Service, you agree to the practices described in this policy. If you do
-              not agree, please discontinue use of the Service.
-            </p>
+            <p>{t('privacy.sections.intro.p1')}</p>
+            <p className="mt-3">{t('privacy.sections.intro.p2')}</p>
           </section>
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              2. Information We Collect
+              {t('privacy.sections.collect.heading')}
             </h2>
-            <p className="mb-3">We collect the following categories of personal information:</p>
-            <p className="mt-3 font-medium text-foreground">Account Information</p>
+            <p className="mb-3">{t('privacy.sections.collect.lead')}</p>
+
+            <p className="mt-3 font-medium text-foreground">
+              {t('privacy.sections.collect.account.label')}
+            </p>
             <ul className="mt-2 list-inside list-disc space-y-1.5 pl-2">
-              <li>Instagram account details (username, profile information) via Instagram Login</li>
-              <li>Email address and name associated with your Instagram account</li>
-              <li>Salon business information (name, address, services, operating hours)</li>
+              {(
+                t('privacy.sections.collect.account.items', {
+                  returnObjects: true,
+                }) as unknown as string[]
+              ).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
             </ul>
-            <p className="mt-4 font-medium text-foreground">Customer Data</p>
+
+            <p className="mt-4 font-medium text-foreground">
+              {t('privacy.sections.collect.customer.label')}
+            </p>
             <ul className="mt-2 list-inside list-disc space-y-1.5 pl-2">
-              <li>Names, phone numbers, and email addresses of your salon&apos;s customers</li>
-              <li>Instagram handles of customers who message your salon</li>
-              <li>Booking history and appointment details</li>
+              {(
+                t('privacy.sections.collect.customer.items', {
+                  returnObjects: true,
+                }) as unknown as string[]
+              ).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
             </ul>
-            <p className="mt-4 font-medium text-foreground">Conversation Data</p>
+
+            <p className="mt-4 font-medium text-foreground">
+              {t('privacy.sections.collect.conversation.label')}
+            </p>
             <ul className="mt-2 list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                Instagram Direct Message content exchanged between your salon and its customers
-              </li>
-              <li>AI-generated responses produced by the Service</li>
+              {(
+                t('privacy.sections.collect.conversation.items', {
+                  returnObjects: true,
+                }) as unknown as string[]
+              ).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
             </ul>
-            <p className="mt-4 font-medium text-foreground">Payment Information</p>
+
+            <p className="mt-4 font-medium text-foreground">
+              {t('privacy.sections.collect.payment.label')}
+            </p>
             <ul className="mt-2 list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                Billing details processed through Stripe (we do not store full credit card numbers
-                on our servers)
-              </li>
-              <li>Subscription status and payment history</li>
+              {(
+                t('privacy.sections.collect.payment.items', {
+                  returnObjects: true,
+                }) as unknown as string[]
+              ).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
             </ul>
-            <p className="mt-4 font-medium text-foreground">Usage &amp; Analytics Data</p>
+
+            <p className="mt-4 font-medium text-foreground">
+              {t('privacy.sections.collect.usage.label')}
+            </p>
             <ul className="mt-2 list-inside list-disc space-y-1.5 pl-2">
-              <li>Device information, browser type, and IP address</li>
-              <li>Pages visited, features used, and interaction patterns</li>
-              <li>Referral source and marketing attribution data</li>
+              {(
+                t('privacy.sections.collect.usage.items', {
+                  returnObjects: true,
+                }) as unknown as string[]
+              ).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
             </ul>
           </section>
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              3. How We Use Your Information
+              {t('privacy.sections.howWeUse.heading')}
             </h2>
             <ul className="list-inside list-disc space-y-1.5 pl-2">
               <li>
-                <span className="font-medium text-foreground">AI-Powered Conversations:</span>{' '}
-                Instagram DM content is sent to Anthropic&apos;s Claude API to generate intelligent
-                replies on behalf of your salon. Messages are processed in real time and are not
-                used by Anthropic to train their models.
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.howWeUse.items.ai.label')}
+                </span>{' '}
+                {t('privacy.sections.howWeUse.items.ai.body')}
               </li>
               <li>
-                <span className="font-medium text-foreground">Appointment Booking:</span> Customer
-                information and booking requests are used to create, reschedule, and manage
-                appointments via Google Calendar integration.
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.howWeUse.items.booking.label')}
+                </span>{' '}
+                {t('privacy.sections.howWeUse.items.booking.body')}
               </li>
               <li>
-                <span className="font-medium text-foreground">Payment Processing:</span>{' '}
-                Subscription billing is handled through Stripe to manage your account and process
-                monthly payments.
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.howWeUse.items.payment.label')}
+                </span>{' '}
+                {t('privacy.sections.howWeUse.items.payment.body')}
               </li>
               <li>
-                <span className="font-medium text-foreground">Transactional Emails:</span> We use
-                Resend to deliver account-related notifications such as booking confirmations and
-                account updates.
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.howWeUse.items.emails.label')}
+                </span>{' '}
+                {t('privacy.sections.howWeUse.items.emails.body')}
               </li>
               <li>
-                <span className="font-medium text-foreground">Service Improvement:</span> Analytics
-                data helps us understand usage patterns and improve the Service.
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.howWeUse.items.improvement.label')}
+                </span>{' '}
+                {t('privacy.sections.howWeUse.items.improvement.body')}
               </li>
               <li>
-                <span className="font-medium text-foreground">Customer Support:</span> We use your
-                information to respond to inquiries and resolve issues.
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.howWeUse.items.support.label')}
+                </span>{' '}
+                {t('privacy.sections.howWeUse.items.support.body')}
               </li>
             </ul>
           </section>
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              4. Third-Party Services
+              {t('privacy.sections.thirdParty.heading')}
+            </h2>
+            <p className="mb-3">{t('privacy.sections.thirdParty.lead')}</p>
+            <ul className="list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.anthropic.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.anthropic.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.stripe.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.stripe.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.resend.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.resend.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.googleCalendar.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.googleCalendar.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.meta.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.meta.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.ga4.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.ga4.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.metaPixel.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.metaPixel.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.thirdParty.items.googleAds.label')}
+                </span>{' '}
+                {t('privacy.sections.thirdParty.items.googleAds.body')}
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.cookies.heading')}
+            </h2>
+            <p>{t('privacy.sections.cookies.lead')}</p>
+            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.cookies.items.essential.label')}
+                </span>{' '}
+                {t('privacy.sections.cookies.items.essential.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.cookies.items.analytics.label')}
+                </span>{' '}
+                {t('privacy.sections.cookies.items.analytics.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.cookies.items.advertising.label')}
+                </span>{' '}
+                {t('privacy.sections.cookies.items.advertising.body')}
+              </li>
+            </ul>
+            <p className="mt-3">{t('privacy.sections.cookies.note')}</p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.retention.heading')}
+            </h2>
+            <ul className="list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.retention.items.account.label')}
+                </span>{' '}
+                {t('privacy.sections.retention.items.account.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.retention.items.conversation.label')}
+                </span>{' '}
+                {t('privacy.sections.retention.items.conversation.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.retention.items.customer.label')}
+                </span>{' '}
+                {t('privacy.sections.retention.items.customer.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.retention.items.payment.label')}
+                </span>{' '}
+                {t('privacy.sections.retention.items.payment.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.retention.items.analytics.label')}
+                </span>{' '}
+                {t('privacy.sections.retention.items.analytics.body')}
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.rights.heading')}
+            </h2>
+            <p>{t('privacy.sections.rights.lead')}</p>
+            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.rights.items.access.label')}
+                </span>{' '}
+                {t('privacy.sections.rights.items.access.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.rights.items.correction.label')}
+                </span>{' '}
+                {t('privacy.sections.rights.items.correction.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.rights.items.deletion.label')}
+                </span>{' '}
+                {t('privacy.sections.rights.items.deletion.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.rights.items.portability.label')}
+                </span>{' '}
+                {t('privacy.sections.rights.items.portability.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.rights.items.objection.label')}
+                </span>{' '}
+                {t('privacy.sections.rights.items.objection.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.rights.items.restriction.label')}
+                </span>{' '}
+                {t('privacy.sections.rights.items.restriction.body')}
+              </li>
+            </ul>
+            <p className="mt-3">
+              <Trans
+                t={t}
+                i18nKey="privacy.sections.rights.contact"
+                components={{ email: <a href="mailto:kaonstudio@gmail.com" className={LINK} /> }}
+              />
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.dataDeletion.heading')}
+            </h2>
+            <p>
+              <Trans
+                t={t}
+                i18nKey="privacy.sections.dataDeletion.p1"
+                components={{
+                  ddlink: <Link to="/data-deletion" className={LINK} />,
+                  email: <a href="mailto:kaonstudio@gmail.com" className={LINK} />,
+                }}
+              />
+            </p>
+            <p className="mt-3">{t('privacy.sections.dataDeletion.p2')}</p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.gdpr.heading')}
+            </h2>
+            <p>{t('privacy.sections.gdpr.lead')}</p>
+            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.gdpr.items.contract.label')}
+                </span>{' '}
+                {t('privacy.sections.gdpr.items.contract.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.gdpr.items.legitimate.label')}
+                </span>{' '}
+                {t('privacy.sections.gdpr.items.legitimate.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.gdpr.items.consent.label')}
+                </span>{' '}
+                {t('privacy.sections.gdpr.items.consent.body')}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
+                  {t('privacy.sections.gdpr.items.legal.label')}
+                </span>{' '}
+                {t('privacy.sections.gdpr.items.legal.body')}
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.transfers.heading')}
+            </h2>
+            <p>{t('privacy.sections.transfers.body')}</p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.ccpa.heading')}
+            </h2>
+            <p>{t('privacy.sections.ccpa.lead')}</p>
+            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
+              {(
+                t('privacy.sections.ccpa.items', { returnObjects: true }) as unknown as string[]
+              ).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+            <p className="mt-3">
+              <Trans
+                t={t}
+                i18nKey="privacy.sections.ccpa.note"
+                components={{ email: <a href="mailto:kaonstudio@gmail.com" className={LINK} /> }}
+              />
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.security.heading')}
+            </h2>
+            <p>{t('privacy.sections.security.body')}</p>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
+              {t('privacy.sections.googleApi.heading')}
             </h2>
             <p className="mb-3">
-              We share personal information with the following third-party service providers, each
-              acting as a data processor on our behalf:
-            </p>
-            <ul className="list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                <span className="font-medium text-foreground">Anthropic</span> — AI language model
-                provider. Receives DM conversation content to generate replies.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Stripe</span> — Payment processing.
-                Receives billing and payment information.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Resend</span> — Email delivery.
-                Receives email addresses for transactional emails.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Google Calendar</span> — Appointment
-                management. Receives booking details and customer names.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Meta (Instagram)</span> — Platform
-                integration. We access Instagram DMs via Meta&apos;s Messaging API.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Google Analytics (GA4)</span> —
-                Website analytics. Collects anonymized usage data via cookies.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Meta Pixel</span> — Advertising
-                analytics. Tracks conversions for ad optimization.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Google Ads</span> — Server-side
-                conversion tracking for advertising performance measurement.
-              </li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              5. Cookies &amp; Tracking
-            </h2>
-            <p>We use cookies and similar technologies for the following purposes:</p>
-            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                <span className="font-medium text-foreground">Essential Cookies:</span>{' '}
-                Authentication tokens and session management required for the Service to function.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Analytics Cookies:</span> Google
-                Analytics (GA4) cookies to understand how visitors use our site.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Advertising Cookies:</span> Meta Pixel
-                and Google Ads cookies for conversion tracking and ad measurement.
-              </li>
-            </ul>
-            <p className="mt-3">
-              You can control cookie preferences through your browser settings. Disabling essential
-              cookies may prevent you from using the Service.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              6. Data Retention
-            </h2>
-            <ul className="list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                <span className="font-medium text-foreground">Account Data:</span> Retained for as
-                long as your account is active, plus 30 days after deletion to allow for account
-                recovery.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Conversation Data:</span> Instagram DM
-                content and AI-generated replies are retained for the duration of your active
-                subscription. Conversations are deleted within 30 days of account closure.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Customer Records:</span> Customer
-                names, contact details, and booking history are retained for as long as your account
-                is active and deleted within 30 days of account closure.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Payment Records:</span> Transaction
-                records may be retained for up to 7 years as required by applicable tax and
-                financial regulations.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Analytics Data:</span> Anonymized
-                analytics data may be retained indefinitely for aggregate trend analysis.
-              </li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              7. Your Rights
-            </h2>
-            <p>
-              Depending on your jurisdiction, you may have the following rights regarding your
-              personal information:
-            </p>
-            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                <span className="font-medium text-foreground">Access:</span> Request a copy of the
-                personal data we hold about you.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Correction:</span> Request correction
-                of inaccurate or incomplete data.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Deletion:</span> Request deletion of
-                your personal data, subject to legal retention requirements.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Portability:</span> Request a
-                machine-readable export of your data.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Objection:</span> Object to processing
-                of your data for certain purposes, including direct marketing.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Restriction:</span> Request that we
-                limit processing of your data in certain circumstances.
-              </li>
-            </ul>
-            <p className="mt-3">
-              To exercise any of these rights, contact us at{' '}
-              <a
-                href="mailto:kaonstudio@gmail.com"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
-                kaonstudio@gmail.com
-              </a>
-              . We will respond within 30 days.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              8. Data Deletion
-            </h2>
-            <p>
-              You may request deletion of your data at any time. For Instagram-specific data
-              deletion requests, please visit our{' '}
-              <Link
-                to="/data-deletion"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
-                Data Deletion
-              </Link>{' '}
-              page. You can also request full account and data deletion by emailing{' '}
-              <a
-                href="mailto:kaonstudio@gmail.com"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
-                kaonstudio@gmail.com
-              </a>
-              .
-            </p>
-            <p className="mt-3">
-              Upon receiving a valid deletion request, we will delete or anonymize your personal
-              data within 30 days, except where retention is required by law.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              9. Legal Basis for Processing (GDPR)
-            </h2>
-            <p>
-              If you are in the European Economic Area (EEA) or United Kingdom, we process your
-              personal data under the following lawful bases:
-            </p>
-            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
-              <li>
-                <span className="font-medium text-foreground">Contract Performance:</span>{' '}
-                Processing necessary to provide the Service you have subscribed to (account
-                management, AI conversations, booking).
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Legitimate Interest:</span> Analytics
-                and service improvement, fraud prevention, and customer support.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Consent:</span> Marketing
-                communications and non-essential cookies. You may withdraw consent at any time.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Legal Obligation:</span> Retaining
-                financial records as required by applicable law.
-              </li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              10. International Data Transfers
-            </h2>
-            <p>
-              Our Service and third-party providers operate primarily in the United States. If you
-              are located outside the US, your personal data will be transferred to and processed in
-              the US and other countries where our service providers operate. We ensure appropriate
-              safeguards are in place for such transfers, including Standard Contractual Clauses
-              where required under GDPR.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              11. California Privacy Rights (CCPA)
-            </h2>
-            <p>
-              If you are a California resident, you have additional rights under the California
-              Consumer Privacy Act (CCPA):
-            </p>
-            <ul className="mt-3 list-inside list-disc space-y-1.5 pl-2">
-              <li>The right to know what personal information we collect and how it is used.</li>
-              <li>The right to request deletion of your personal information.</li>
-              <li>The right to opt out of the sale of your personal information.</li>
-              <li>The right to non-discrimination for exercising your privacy rights.</li>
-            </ul>
-            <p className="mt-3">
-              We do not sell personal information. To exercise your rights, contact us at{' '}
-              <a
-                href="mailto:kaonstudio@gmail.com"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
-                kaonstudio@gmail.com
-              </a>
-              .
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              12. Data Security
-            </h2>
-            <p>
-              We implement industry-standard security measures to protect your personal information,
-              including encryption in transit (TLS), secure credential storage, and access controls.
-              However, no method of transmission or storage is 100% secure, and we cannot guarantee
-              absolute security.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              13. Google API Services User Data Policy
-            </h2>
-            <p className="mb-3">
-              VibeReception&apos;s use and transfer of information received from Google APIs to any
-              other app will adhere to the{' '}
-              <a
-                href="https://developers.google.com/terms/api-services-user-data-policy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
-                Google API Services User Data Policy
-              </a>
-              , including the Limited Use requirements.
+              <Trans
+                t={t}
+                i18nKey="privacy.sections.googleApi.intro"
+                components={{
+                  policyLink: (
+                    <a
+                      href="https://developers.google.com/terms/api-services-user-data-policy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={LINK}
+                    />
+                  ),
+                }}
+              />
             </p>
 
             <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">
-              OAuth scopes we request
+              {t('privacy.sections.googleApi.scopesHeading')}
             </h3>
             <ul className="list-inside list-disc space-y-1.5 pl-2">
               <li>
-                <span className="font-mono text-[12px] text-foreground">.../auth/userinfo.email</span>{' '}
-                — to identify your account during sign-in.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.scopes.email"
+                  components={{ code: <span className={CODE} /> }}
+                />
               </li>
               <li>
-                <span className="font-mono text-[12px] text-foreground">
-                  .../auth/userinfo.profile
-                </span>{' '}
-                — to show your name in the dashboard and on customer-facing confirmations.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.scopes.profile"
+                  components={{ code: <span className={CODE} /> }}
+                />
               </li>
               <li>
-                <span className="font-mono text-[12px] text-foreground">.../auth/calendar</span> and{' '}
-                <span className="font-mono text-[12px] text-foreground">
-                  .../auth/calendar.events
-                </span>{' '}
-                — only requested when you explicitly choose Google Calendar as your booking provider.
-                Used to read your availability and write appointment events on your behalf so the AI
-                receptionist can schedule and reschedule for you.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.scopes.calendar"
+                  components={{
+                    code1: <span className={CODE} />,
+                    code2: <span className={CODE} />,
+                  }}
+                />
               </li>
             </ul>
 
             <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">
-              Limited Use commitments
+              {t('privacy.sections.googleApi.limitedUseHeading')}
             </h3>
             <ul className="list-inside list-disc space-y-1.5 pl-2">
               <li>
-                We use Google user data <span className="font-medium text-foreground">only</span> to
-                provide and improve the user-facing features of VibeReception (sign-in, calendar
-                read/write for booking, profile display).
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.limitedUse.item1"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
               </li>
               <li>
-                We do <span className="font-medium text-foreground">not</span> transfer Google user
-                data to third parties except as necessary to provide the user-facing features (e.g.,
-                hosting infrastructure), to comply with applicable law, or as part of a merger,
-                acquisition, or sale of assets with notice to users.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.limitedUse.item2"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
               </li>
               <li>
-                We do <span className="font-medium text-foreground">not</span> use Google user data
-                for serving advertisements, including retargeting, personalized, or
-                interest-based advertising.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.limitedUse.item3"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
               </li>
               <li>
-                We do <span className="font-medium text-foreground">not</span> allow humans to read
-                Google user data, except: (a) with your affirmative consent for specific messages,
-                (b) when required for security purposes such as investigating abuse, (c) to comply
-                with applicable law, or (d) for the limited purpose of internal operations where
-                the data has been aggregated and anonymized.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.limitedUse.item4"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
               </li>
               <li>
-                We do <span className="font-medium text-foreground">not</span> use Google user data
-                to develop, improve, or train generalized AI or machine learning models. The
-                Anthropic Claude API used for AI receptionist replies receives Instagram DM content
-                only, not Google Calendar data.
+                <Trans
+                  t={t}
+                  i18nKey="privacy.sections.googleApi.limitedUse.item5"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
               </li>
             </ul>
 
-            <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">Revoking access</h3>
+            <h3 className="mt-6 mb-3 text-[13px] font-medium text-foreground">
+              {t('privacy.sections.googleApi.revokeHeading')}
+            </h3>
             <p>
-              You can revoke VibeReception&apos;s access to your Google account at any time at{' '}
-              <a
-                href="https://myaccount.google.com/permissions"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
-                myaccount.google.com/permissions
-              </a>{' '}
-              or by disconnecting Google Calendar from{' '}
-              <span className="font-medium text-foreground">Settings → Booking → Disconnect</span> in
-              the dashboard. Revoking access does not delete the bookings already stored in
-              VibeReception — see Section 12 (Your Rights) for deletion options.
+              <Trans
+                t={t}
+                i18nKey="privacy.sections.googleApi.revoke"
+                components={{
+                  link: (
+                    <a
+                      href="https://myaccount.google.com/permissions"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={LINK}
+                    />
+                  ),
+                  b: <span className="font-medium text-foreground" />,
+                }}
+              />
             </p>
           </section>
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              14. Children&apos;s Privacy
+              {t('privacy.sections.children.heading')}
             </h2>
-            <p>
-              The Service is not directed to individuals under 16 years of age. We do not knowingly
-              collect personal information from children. If we become aware that we have collected
-              data from a child under 16, we will delete it promptly.
-            </p>
+            <p>{t('privacy.sections.children.body')}</p>
           </section>
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              15. Changes to This Policy
+              {t('privacy.sections.changes.heading')}
             </h2>
-            <p>
-              We may update this Privacy Policy from time to time. We will notify you of material
-              changes by posting the updated policy on this page and updating the &quot;Last
-              updated&quot; date. Continued use of the Service after changes constitutes acceptance
-              of the updated policy.
-            </p>
+            <p>{t('privacy.sections.changes.body')}</p>
           </section>
 
           <section>
             <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.15em] text-foreground">
-              16. Contact Us
+              {t('privacy.sections.contact.heading')}
             </h2>
-            <p>
-              If you have questions about this Privacy Policy or wish to exercise your data rights,
-              please contact us at:
-            </p>
+            <p>{t('privacy.sections.contact.body')}</p>
             <p className="mt-3">
-              <a
-                href="mailto:kaonstudio@gmail.com"
-                className="text-foreground underline underline-offset-4 transition-colors hover:text-accent"
-              >
+              <a href="mailto:kaonstudio@gmail.com" className={LINK}>
                 kaonstudio@gmail.com
               </a>
             </p>
@@ -516,13 +561,13 @@ export default function PrivacyPage() {
             <span>VibeReception</span>
             <div className="flex items-center gap-8">
               <Link to="/terms" className="transition-colors hover:text-foreground">
-                Terms
+                {t('nav.terms')}
               </Link>
               <Link to="/data-deletion" className="transition-colors hover:text-foreground">
-                Data Deletion
+                {t('nav.dataDeletion')}
               </Link>
               <Link to="/login" className="transition-colors hover:text-foreground">
-                Sign In
+                {t('nav.signIn')}
               </Link>
             </div>
           </div>

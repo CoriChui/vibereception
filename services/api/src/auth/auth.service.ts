@@ -32,6 +32,7 @@ interface AuthResult {
     name: string | null;
     avatarUrl: string | null;
     role: string;
+    locale: string;
     activeSubscriptionCount: number;
     subscriptions: AuthUserSubscription[];
   };
@@ -438,6 +439,7 @@ export class AuthService {
         name: user.name,
         avatarUrl: user.avatarUrl,
         role: user.role,
+        locale: user.locale,
         activeSubscriptionCount: activeSubscriptions.length,
         subscriptions: subscriptions.map((s) => ({
           id: s.id,

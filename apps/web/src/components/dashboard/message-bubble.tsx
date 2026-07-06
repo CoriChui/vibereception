@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { formatClock } from '@/lib/date-utils';
 import type { Message } from '@receptionist/shared';
@@ -30,6 +31,7 @@ function getMetadataSentBy(metadata: unknown): string | undefined {
  * italic marginalia.
  */
 export function MessageBubble({ message, tz, needsReview, reviewReason }: MessageBubbleProps) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { role, content, createdAt, metadata } = message;
 
   if (role === 'SYSTEM') {
@@ -48,12 +50,12 @@ export function MessageBubble({ message, tz, needsReview, reviewReason }: Messag
   const isUser = role === 'USER';
   const sentBy = getMetadataSentBy(metadata);
   const kickerRole = isUser
-    ? 'Customer'
+    ? t('messageBubble.customer')
     : sentBy && sentBy !== 'ai'
       ? sentBy === 'staff'
-        ? 'Staff'
+        ? t('messageBubble.staff')
         : sentBy
-      : 'AI';
+      : t('messageBubble.ai');
   const clock = formatClock(createdAt, tz);
 
   return (
@@ -73,8 +75,8 @@ export function MessageBubble({ message, tz, needsReview, reviewReason }: Messag
           {needsReview && (
             <span
               className="ml-1 inline-flex items-center"
-              title={reviewReason ?? 'AI flagged this message for review'}
-              aria-label={reviewReason ?? 'AI flagged this message for review'}
+              title={reviewReason ?? t('messageBubble.flagged')}
+              aria-label={reviewReason ?? t('messageBubble.flagged')}
             >
               <span className="block h-[6px] w-[6px] rounded-full bg-destructive shadow-[0_0_0_3px_hsl(var(--destructive)/0.18)]" />
             </span>

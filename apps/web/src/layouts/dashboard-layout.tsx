@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft } from 'lucide-react';
 
 const MobileTitleContext = createContext<{
@@ -31,21 +32,22 @@ import { cn } from '@/lib/utils';
  */
 
 const NAV_ITEMS = [
-  { label: 'Overview', to: '/dashboard', end: true, gated: false },
-  { label: 'Playground', to: '/dashboard/playground', end: false, gated: false },
-  { label: 'Conversations', to: '/dashboard/conversations', end: false, gated: false },
-  { label: 'Leads', to: '/dashboard/leads', end: false, gated: true },
-  { label: 'Bookings', to: '/dashboard/bookings', end: false, gated: true },
-  { label: 'Customers', to: '/dashboard/customers', end: false, gated: true },
-  { label: 'Staff', to: '/dashboard/staff', end: false, gated: false },
-  { label: 'Settings', to: '/dashboard/settings', end: false, gated: false },
+  { labelKey: 'nav.overview', to: '/dashboard', end: true, gated: false },
+  { labelKey: 'nav.playground', to: '/dashboard/playground', end: false, gated: false },
+  { labelKey: 'nav.conversations', to: '/dashboard/conversations', end: false, gated: false },
+  { labelKey: 'nav.leads', to: '/dashboard/leads', end: false, gated: true },
+  { labelKey: 'nav.bookings', to: '/dashboard/bookings', end: false, gated: true },
+  { labelKey: 'nav.customers', to: '/dashboard/customers', end: false, gated: true },
+  { labelKey: 'nav.staff', to: '/dashboard/staff', end: false, gated: false },
+  { labelKey: 'nav.settings', to: '/dashboard/settings', end: false, gated: false },
 ] as const;
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { isPaid } = useSubscription();
   return (
     <nav className="flex flex-col">
-      {NAV_ITEMS.map(({ label, to, end, gated }, index) => {
+      {NAV_ITEMS.map(({ labelKey, to, end, gated }, index) => {
         const locked = gated && !isPaid;
         return (
           <NavLink
@@ -70,7 +72,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
                   <span className="font-display text-[10px] font-light tabular-nums tracking-widest">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <span className="text-[13px] font-medium tracking-wide">{label}</span>
+                  <span className="text-[13px] font-medium tracking-wide">{t(labelKey)}</span>
                   {locked && <Lock className="h-2.5 w-2.5 opacity-40" strokeWidth={1.5} />}
                 </span>
                 <span
@@ -93,6 +95,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { logout } = useAuth();
   const navigate = useNavigate();
 
@@ -116,7 +119,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="shrink-0 mb-8 sm:mb-12">
         <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          Salon
+          {t('nav.salon')}
         </p>
         <h2 className="mt-3 truncate font-display text-2xl font-light leading-tight tracking-tight text-foreground">
           {salon?.name ?? '—'}
@@ -133,23 +136,25 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         className="group shrink-0 flex items-center gap-3 pt-6 sm:pt-8 text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-foreground"
       >
         <LogOut className="h-3 w-3" strokeWidth={1.5} />
-        Sign out
+        {t('nav.signOut')}
       </button>
     </div>
   );
 }
 
 function usePageInfo(): { title: string; backTo: string | null } {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { pathname } = useLocation();
   const match = NAV_ITEMS.find((item) =>
     item.end ? pathname === item.to : pathname.startsWith(item.to),
   );
-  const title = match?.label ?? 'VibeReception';
+  const title = match ? t(match.labelKey) : 'VibeReception';
   const isSubPage = match && !match.end && pathname !== match.to;
   return { title, backTo: isSubPage ? match.to : null };
 }
 
 export default function DashboardLayout() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [customTitle, setCustomTitle] = useState<string | null>(null);
   const setTitle = useCallback((t: string | null) => setCustomTitle(t), []);
@@ -174,7 +179,7 @@ export default function DashboardLayout() {
                 type="button"
                 onClick={() => navigate(-1)}
                 className="flex h-9 w-9 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-                aria-label="Back"
+                aria-label={t('common:actions.back')}
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.5} />
               </button>
@@ -188,13 +193,13 @@ export default function DashboardLayout() {
           </div>
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu">
+              <Button variant="ghost" size="icon" aria-label={t('nav.openMenu')}>
                 <Menu className="h-5 w-5" strokeWidth={1.5} />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[260px] sm:w-[280px] p-0">
               <SheetHeader className="sr-only">
-                <SheetTitle>Navigation</SheetTitle>
+                <SheetTitle>{t('nav.navigation')}</SheetTitle>
               </SheetHeader>
               <SidebarContent onNavigate={() => setMobileOpen(false)} />
             </SheetContent>

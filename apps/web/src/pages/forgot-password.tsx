@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { authApi } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation('auth');
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -17,7 +19,7 @@ export default function ForgotPasswordPage() {
       await authApi.forgotPassword(email.trim());
       setSubmitted(true);
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError(t('genericError'));
     } finally {
       setSubmitting(false);
     }
@@ -39,22 +41,18 @@ export default function ForgotPasswordPage() {
       <section className="relative z-10 flex flex-1 items-center justify-center">
         <div className="w-full max-w-[340px]">
           <h1 className="mb-2 font-display text-2xl font-light tracking-tight text-foreground">
-            Reset your password
+            {t('forgot.title')}
           </h1>
-          <p className="mb-8 text-sm text-muted-foreground">
-            Enter your email and we'll send you a reset link.
-          </p>
+          <p className="mb-8 text-sm text-muted-foreground">{t('forgot.subtitle')}</p>
 
           {submitted ? (
             <div className="space-y-6">
-              <p className="text-sm text-foreground">
-                If an account exists for that email, we sent a reset link.
-              </p>
+              <p className="text-sm text-foreground">{t('forgot.sent')}</p>
               <Link
                 to="/login"
                 className="block text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
               >
-                ← Back to log in
+                {t('forgot.backToLoginArrow')}
               </Link>
             </div>
           ) : (
@@ -64,7 +62,7 @@ export default function ForgotPasswordPage() {
                   htmlFor="email"
                   className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                 >
-                  Email
+                  {t('fields.email')}
                 </label>
                 <input
                   id="email"
@@ -88,7 +86,7 @@ export default function ForgotPasswordPage() {
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-background text-[12px] font-medium uppercase tracking-[0.2em] text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Send reset link
+                {t('forgot.submit')}
               </button>
 
               <div className="pt-2 text-center">
@@ -96,7 +94,7 @@ export default function ForgotPasswordPage() {
                   to="/login"
                   className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Back to log in
+                  {t('forgot.backToLogin')}
                 </Link>
               </div>
             </form>
@@ -112,10 +110,10 @@ export default function ForgotPasswordPage() {
         <span>© MMXXVI VibeReception</span>
         <div className="flex items-center gap-8">
           <Link to="/privacy" className="transition-colors hover:text-foreground">
-            Privacy
+            {t('footer.privacy')}
           </Link>
           <Link to="/terms" className="transition-colors hover:text-foreground">
-            Terms
+            {t('footer.terms')}
           </Link>
         </div>
       </footer>

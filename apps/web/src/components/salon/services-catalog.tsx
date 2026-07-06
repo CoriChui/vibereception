@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { Pencil, Trash2, Download } from 'lucide-react';
 import {
   AlertDialog,
@@ -30,6 +31,7 @@ export interface ServicesCatalogProps {
 
 // ── Component ────────────────────────────────────────────────────────────────
 export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
+  const { t } = useTranslation(['salon', 'common']);
   const queryClient = useQueryClient();
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -98,18 +100,20 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
             className="font-display text-[20px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            No services yet.
+            {t('servicesCatalog.empty.title')}
           </p>
           <p className="mt-4 text-[10px] uppercase tracking-[0.25em] text-muted-foreground/60">
             {canImport
-              ? `Import them from ${importLabel ?? 'your provider'} in one click, or add them manually.`
-              : 'Add at least one to continue.'}
+              ? t('servicesCatalog.empty.importHint', {
+                  provider: importLabel ?? t('servicesCatalog.empty.importHintFallback'),
+                })
+              : t('servicesCatalog.empty.manualHint')}
           </p>
           <div className="mt-10 flex items-center justify-center gap-8">
             {canImport ? (
               <>
                 <EditorialSubmitButton type="button" onClick={() => setImportDialogOpen(true)}>
-                  Import from {importLabel}
+                  {t('servicesCatalog.empty.importButton', { provider: importLabel })}
                 </EditorialSubmitButton>
                 <button
                   type="button"
@@ -122,12 +126,12 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
                   >
                     +
                   </span>
-                  Or add manually
+                  {t('servicesCatalog.empty.addManually')}
                 </button>
               </>
             ) : (
               <EditorialSubmitButton type="button" onClick={handleAddService}>
-                Add your first service
+                {t('servicesCatalog.empty.addFirst')}
               </EditorialSubmitButton>
             )}
           </div>
@@ -146,7 +150,7 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
                   className="h-3 w-3 transition-colors group-hover:text-accent"
                   strokeWidth={1.5}
                 />
-                Import from {importLabel}
+                {t('servicesCatalog.importButton', { provider: importLabel })}
               </button>
             )}
             <button
@@ -160,7 +164,7 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
               >
                 +
               </span>
-              Add a service
+              {t('servicesCatalog.addService')}
             </button>
           </div>
 
@@ -193,9 +197,13 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
                     </p>
                   )}
                   <div className="flex items-center gap-3 pt-1 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
-                    <span className="tabular-nums">{formatPrice(service.price, salon?.currency)}</span>
+                    <span className="tabular-nums">
+                      {formatPrice(service.price, salon?.currency)}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{service.durationMinutes} min</span>
+                    <span className="tabular-nums">
+                      {t('units.minutesShort', { count: service.durationMinutes })}
+                    </span>
                   </div>
                 </div>
 
@@ -203,7 +211,7 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
                   <button
                     type="button"
                     onClick={() => handleEditService(service)}
-                    aria-label={`Edit ${service.name}`}
+                    aria-label={t('servicesCatalog.editAria', { name: service.name })}
                     className="text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -211,7 +219,7 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
                   <button
                     type="button"
                     onClick={() => setDeletingService(service)}
-                    aria-label={`Delete ${service.name}`}
+                    aria-label={t('servicesCatalog.deleteAria', { name: service.name })}
                     className="text-muted-foreground transition-colors hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -243,21 +251,28 @@ export function ServicesCatalog({ salonId }: ServicesCatalogProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete service?</AlertDialogTitle>
+            <AlertDialogTitle>{t('servicesCatalog.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-medium text-foreground">{deletingService?.name}</span>? This
-              action cannot be undone.
+              <Trans
+                t={t}
+                i18nKey="servicesCatalog.deleteDialog.description"
+                values={{ name: deletingService?.name ?? '' }}
+                components={{ strong: <span className="font-medium text-foreground" /> }}
+              />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              {t('common:actions.cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
               disabled={deleteMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+              {deleteMutation.isPending
+                ? t('servicesCatalog.deleteDialog.deleting')
+                : t('common:actions.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

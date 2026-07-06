@@ -1,0 +1,178 @@
+{
+  "steps": {
+    "profile": "Profil",
+    "booking": "Bron qilish",
+    "setup": "Sozlash",
+    "voice": "Ovoz",
+    "review": "Koʻrib chiqish"
+  },
+  "stepper": {
+    "progressLabel": "Sozlash jarayoni",
+    "ariaLabel": "{{label}}, {{total}} tadan {{current}}-qadam"
+  },
+  "layout": {
+    "signOut": "Chiqish"
+  },
+  "page": {
+    "salonNotFound": "Salon topilmadi. Avval «Profil» qadamini yakunlang.",
+    "salonLoadError": "Saloningizni yuklab boʻlmadi — sahifani yangilang yoki bir ozdan soʻng qayta urinib koʻring.",
+    "unknownStep": "Nomaʼlum",
+    "configureFallback": "Quyida «{{label}}» sozlamalarini kiriting.",
+    "finish": "Yakunlash"
+  },
+  "profileStep": {
+    "title": "Saloningiz haqida gapiring",
+    "subtitle": "Bu maʼlumot sizning sunʼiy intellekt administratoringizni shaxsiylashtirishga yordam beradi."
+  },
+  "voiceStep": {
+    "title": "Ovozni sozlang",
+    "subtitle": "VibeReception sizning nomingizdan gapirganda qanday jaranglashini belgilang."
+  },
+  "hoursEditor": {
+    "days": {
+      "monday": "Dushanba",
+      "tuesday": "Seshanba",
+      "wednesday": "Chorshanba",
+      "thursday": "Payshanba",
+      "friday": "Juma",
+      "saturday": "Shanba",
+      "sunday": "Yakshanba"
+    },
+    "dayAria": "{{day}} — {{state}}",
+    "open": "ochiq",
+    "closed": "yopiq",
+    "closedLabel": "Yopiq",
+    "to": "dan"
+  },
+  "oauthCard": {
+    "connect": "{{platform}}ni ulash",
+    "connectedAs": "@{{username}} sifatida ulangan",
+    "connected": "Ulangan",
+    "notConnected": "Ulanmagan",
+    "skip": "Oʻtkazib yuborish",
+    "connecting": "Ulanmoqda"
+  },
+  "setup": {
+    "hours": {
+      "title": "Ish soatlarini belgilang",
+      "subtitle": "Administratoringiz faqat shu soatlar ichida uchrashuvlarni taklif qiladi.",
+      "weeklyHours": "Haftalik ish soatlari",
+      "warning": "Davom etishdan oldin kamida bitta ish kunini belgilang.",
+      "saving": "Saqlanmoqda"
+    },
+    "services": {
+      "title": "Xizmatlaringizni qoʻshing",
+      "subtitle": "Administratoringiz sizning nomingizdan taklif qiladigan xizmatlar.",
+      "warning": "Davom etishdan oldin kamida bitta xizmat qoʻshing."
+    }
+  },
+  "serviceDialog": {
+    "editTitle": "Xizmatni tahrirlash",
+    "addTitle": "Xizmat qoʻshish",
+    "editSubtitle": "Mijozlaringiz koʻradigan tafsilotlarni aniqlashtiring.",
+    "addSubtitle": "Administratoringiz sizning nomingizdan taklif qila oladigan xizmatni yarating.",
+    "headsUp": "Diqqat",
+    "catalogHint": "Bu yerda qoʻlda qoʻshilgan xizmatlarni {{provider}} orqali bron qilib boʻlmaydi — mijoz bron qilmoqchi boʻlganda operatorga yoʻnaltiriladi. Xizmatni bron qilishga tayyor qilish uchun avval uni {{provider}}da yarating, soʻngra «Xizmatlar» boʻlimidagi «{{provider}}dan import qilish» tugmasidan foydalaning. Qoʻlda kiritish faqat sunʼiy intellekt eslatib oʻtishi kerak boʻlgan xizmatlar uchun mos (bepul maslahatlar, navbatsiz qabul va h.k.).",
+    "nameLabel": "Nomi",
+    "namePlaceholder": "Soch olish va fen bilan quritish",
+    "importedHint": "{{provider}}dan import qilingan — u yerda qayta nomlang va qaytadan import qiling.",
+    "descriptionLabel": "Tavsif",
+    "descriptionPlaceholder": "Aniq soch olish va yorqin yakuniy pardoz",
+    "priceLabel": "Narx",
+    "pricePlaceholder": "75",
+    "durationLabel": "Davomiyligi",
+    "durationMinutes_one": "{{count}} daqiqa",
+    "durationMinutes_other": "{{count}} daqiqa",
+    "saving": "Saqlanmoqda",
+    "adding": "Qoʻshilmoqda",
+    "saveChanges": "Oʻzgarishlarni saqlash",
+    "addService": "Xizmat qoʻshish"
+  },
+  "booking": {
+    "connectTitle": "Taqvimingizni ulang",
+    "googleBlurb": "VibeReception uchrashuvlarni toʻgʻridan-toʻgʻri Google Calendar taqvimingizga yozadi. Yangi vositani oʻrganish shart emas.",
+    "pickerBlurb": "Allaqachon foydalanadigan taqvimingizni tanlang. Keyinchalik sozlamalardan almashtirishingiz mumkin.",
+    "connectError": "Ulanishni boshlab boʻlmadi — qayta urinib koʻring.",
+    "connectErrorPicker": "Ulanishni boshlab boʻlmadi — qayta urinib koʻring yoki boshqa taqvimni tanlang.",
+    "googleCardBlurb": "Sizni Google’ga yoʻnaltiramiz. Tasdiqlaganingizdan soʻng bu yerga qaytasiz.",
+    "continueWithGoogle": "Google bilan davom etish",
+    "whyGoogle": "Nega Google?",
+    "back": "← Orqaga",
+    "providerBlurbs": {
+      "calendly": "Har bir suhbatda mustaqil bron qilish havolalarini yuboring.",
+      "google": "API orqali toʻgʻridan-toʻgʻri bron va bandlikning toʻliq sinxronlanishi.",
+      "square": "Square Bookings va Customers bilan ikki tomonlama sinxronlash.",
+      "apple": "Ilova paroli orqali iCloud bilan sinxronlash.",
+      "builtIn": "VibeReception’dan yagona taqvim sifatida foydalaning."
+    },
+    "reactivatedToast_one": "{{count}} ta {{label}} xizmatingiz yana faol.",
+    "reactivatedToast_other": "{{count}} ta {{label}} xizmatlaringiz yana faol.",
+    "connectedToast": "{{label}}ga ulandi. Bron qilishni boshlash uchun xizmatlaringizni import qiling.",
+    "importServices": "Xizmatlarni import qilish",
+    "importingToast_one": "Taqvimingizdan {{count}} ta bron import qilinmoqda.",
+    "importingToast_other": "Taqvimingizdan {{count}} ta bron import qilinmoqda.",
+    "switchedToast": "Ichki rejalashtirgichga oʻtildi.",
+    "window": {
+      "last30": "Soʻnggi 30 kun",
+      "last90": "Soʻnggi 90 kun",
+      "last180": "Soʻnggi 180 kun",
+      "all": "Butun tarix"
+    },
+    "postConnect": {
+      "title": "Taqvim ulandi",
+      "blurbWithEmail": "{{email}} sifatida ulangan. Qancha tarixni olib kelishni tanlang.",
+      "blurb": "Qancha tarixni olib kelishni tanlang.",
+      "importTitle": "{{provider}}dan tarixni import qilish",
+      "importBlurb": "Oʻtgan uchrashuvlar sunʼiy intellektingiz foydalana oladigan mijoz yozuvlariga aylanadi. Buni istalgan vaqtda qayta ishga tushirishingiz mumkin.",
+      "importError": "Importni boshlab boʻlmadi — qayta urinib koʻring.",
+      "skipForNow": "Hozircha oʻtkazib yuborish",
+      "starting": "Boshlanmoqda",
+      "startImport": "Importni boshlash"
+    },
+    "whyGoogleSheet": {
+      "title": "Nega Google Calendar?",
+      "intro": "Taqvimingiz Google’niki boʻlishi shart emas. Boshqa koʻpchilik vositalar u bilan sinxronlanadi:",
+      "fresha": "Fresha → Fresha sozlamalarida «Google bilan sinxronlash»ni yoqing",
+      "apple": "Apple Calendar → «Sozlamalar»da Google hisobingizni qoʻshing",
+      "outlook": "Outlook → Microsoft Google bilan ikki tomonlama sinxronlashni taʼminlaydi",
+      "outro": "Biz uchrashuvlarni Google’ga bir marta yozamiz — qolgani oʻz-oʻzidan ergashadi. Bitta taqvim, hamma joyda.",
+      "gotIt": "Tushunarli"
+    },
+    "builtIn": {
+      "title": "Ish soatlarini belgilang",
+      "blurb": "VibeReception’ning ichki rejalashtirgichi uchrashuvlarni faqat shu soatlar ichida taklif qiladi. Ularni keyinchalik «Sozlamalar → Bron qilish» boʻlimidan oʻzgartirishingiz mumkin.",
+      "weeklyHours": "Haftalik ish soatlari",
+      "saving": "Saqlanmoqda",
+      "use": "Ichki rejalashtirgichdan foydalanish",
+      "salonNotLoaded": "Salon yuklanmagan"
+    },
+    "apple": {
+      "title": "Apple Calendar’ni ulash",
+      "blurb": "Apple Calendar OAuth oʻrniga ilova parolidan foydalanadi. Uni <1>appleid.apple.com</1> → «Sign-In and Security» → «App-Specific Passwords» boʻlimida yarating. Uni «VibeReception» deb nomlang.",
+      "appleIdLabel": "Apple ID",
+      "appleIdPlaceholder": "you@icloud.com",
+      "aspLabel": "Ilova paroli",
+      "aspPlaceholder": "xxxx-xxxx-xxxx-xxxx",
+      "error": "Apple bu maʼlumotlarni qabul qilmadi. Parolni tekshirib koʻring.",
+      "connecting": "Ulanmoqda",
+      "connect": "Apple’ni ulash"
+    }
+  },
+  "review": {
+    "title": "Koʻrib chiqish va faollashtirish",
+    "subtitle": "VibeReception xabarlaringizga javob bera boshlashidan oldingi soʻnggi nazar.",
+    "incompleteTitle": "Majburiy qadamlar tugallanmagan",
+    "incompletePrefix": "Iltimos, quyidagilarni yakunlang:",
+    "stepLabels": {
+      "salonProfile": "Salon profili",
+      "services": "Xizmatlar",
+      "booking": "Bron qilish",
+      "aiTone": "Sunʼiy intellekt ohangi"
+    },
+    "optional": "*ixtiyoriy*",
+    "salonNotConfigured": "Hali sozlanmagan",
+    "noServices": "Xizmatlar qoʻshilmagan",
+    "defaultTone": "Standart ohang ishlatilmoqda",
+    "activate": "VibeReception’ni faollashtirish"
+  }
+}

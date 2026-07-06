@@ -22,6 +22,7 @@ export type { PaymentMethodInfo };
 
 import { getMetaCookies } from './meta-cookies.js';
 import { getUtmParams } from './utm.js';
+import { getCurrentLocale } from './i18n';
 
 // Default to a relative path so requests go through whatever host serves the SPA.
 // In dev with Vite, /api is proxied to the API server (see vite.config.ts).
@@ -49,6 +50,7 @@ export async function apiClient<T>(path: string, options: ApiClientOptions = {})
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'Accept-Language': getCurrentLocale(),
     ...(customHeaders as Record<string, string>),
   };
 
@@ -99,6 +101,7 @@ export async function apiClientPaginated<T>(
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'Accept-Language': getCurrentLocale(),
     ...(customHeaders as Record<string, string>),
   };
 
@@ -283,6 +286,13 @@ export const authApi = {
     return apiClient<null>('/auth/reset-password', {
       method: 'POST',
       body: { token, password },
+    });
+  },
+
+  updateLocale(locale: string): Promise<{ locale: string }> {
+    return apiClient<{ locale: string }>('/auth/locale', {
+      method: 'PATCH',
+      body: { locale },
     });
   },
 };

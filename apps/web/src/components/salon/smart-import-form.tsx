@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { read, utils } from 'xlsx';
 
@@ -30,6 +31,16 @@ const ACCEPTED_EXTENSIONS =
 
 const SUPPORTED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 
+// Job status → localized label key. Unknown statuses fall back to the raw,
+// human-readable form (lower-cased, underscores → spaces).
+const STATUS_KEYS = {
+  PENDING: 'smartImport.statuses.pending',
+  RUNNING: 'smartImport.statuses.running',
+  AWAITING_PREVIEW: 'smartImport.statuses.awaitingPreview',
+  COMPLETED: 'smartImport.statuses.completed',
+  FAILED: 'smartImport.statuses.failed',
+} as const;
+
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -42,6 +53,7 @@ interface SmartImportFormProps {
 }
 
 export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
+  const { t } = useTranslation(['salon', 'common']);
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
@@ -99,7 +111,7 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
     }
     if (mime.startsWith('image/') || SUPPORTED_IMAGE_MIME.has(`image/${ext}`)) {
       if (!SUPPORTED_IMAGE_MIME.has(mime)) {
-        setLocalError(`Unsupported image type: ${mime || ext}`);
+        setLocalError(t('smartImport.unsupportedImage', { type: mime || ext }));
         return;
       }
       setBinaryFile(file);
@@ -150,7 +162,7 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
     <div className="space-y-6">
       {!jobId && (
         <>
-          <EditorialField label="Upload file" htmlFor="import-file" optional>
+          <EditorialField label={t('smartImport.uploadFile.label')} htmlFor="import-file" optional>
             <label
               htmlFor="import-file"
               onDragOver={(e) => {
@@ -176,21 +188,26 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
                 <>
                   <span className="truncate text-foreground">{fileName}</span>
                   <span className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-                    {fileSize !== null ? formatBytes(fileSize) : ''}
-                    {binaryFile ? ' — sent as file' : ' — parsed as text'}
+                    {binaryFile
+                      ? t('smartImport.uploadFile.sentAsFile', {
+                          size: fileSize !== null ? formatBytes(fileSize) : '',
+                        })
+                      : t('smartImport.uploadFile.parsedAsText', {
+                          size: fileSize !== null ? formatBytes(fileSize) : '',
+                        })}
                   </span>
                 </>
               ) : (
                 <>
-                  <span>Click or drop a file here</span>
+                  <span>{t('smartImport.uploadFile.prompt')}</span>
                   <span className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground/60">
-                    CSV, Excel, PDF, or image (JPG, PNG, WebP, GIF)
+                    {t('smartImport.uploadFile.formats')}
                   </span>
                 </>
               )}
             </label>
           </EditorialField>
-          <EditorialField label="Or paste appointments" htmlFor="paste">
+          <EditorialField label={t('smartImport.paste.label')} htmlFor="paste">
             <EditorialTextarea
               id="paste"
               value={text}
@@ -201,7 +218,7 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
                 setBinaryFile(null);
                 setSource('SMART_IMPORT_PASTE');
               }}
-              placeholder="Sarah Smith, haircut, Thursday 2pm, sarah@example.com&#10;..."
+              placeholder={t('smartImport.paste.placeholder')}
               rows={6}
             />
           </EditorialField>
@@ -210,21 +227,23 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
             <EditorialFormError>
               {uploadMutation.error instanceof Error
                 ? uploadMutation.error.message
-                : 'Upload failed — please try again.'}
+                : t('smartImport.uploadFailed')}
             </EditorialFormError>
           )}
           <div className="flex items-center justify-end gap-6">
             <EditorialCancelButton type="button" onClick={onCancel}>
-              Cancel
+              {t('common:actions.cancel')}
             </EditorialCancelButton>
             <EditorialSubmitButton
               type="button"
               onClick={() => uploadMutation.mutate()}
               loading={uploadMutation.isPending}
-              loadingText="Uploading"
+              loadingText={t('smartImport.uploading')}
               disabled={!binaryFile && !text.trim()}
             >
-              Upload{fileName ? ` "${fileName}"` : ''}
+              {fileName
+                ? t('smartImport.uploadNamed', { name: fileName })
+                : t('smartImport.upload')}
             </EditorialSubmitButton>
           </div>
         </>
@@ -233,42 +252,46 @@ export function SmartImportForm({ onSuccess, onCancel }: SmartImportFormProps) {
       {jobId && job && (
         <div className="space-y-4">
           <p className="text-[12px] text-muted-foreground">
-            Status:{' '}
-            <span className="text-foreground">{job.status.replace('_', ' ').toLowerCase()}</span>
+            {t('smartImport.statusLabel')}{' '}
+            <span className="text-foreground">
+              {job.status in STATUS_KEYS
+                ? t(STATUS_KEYS[job.status as keyof typeof STATUS_KEYS])
+                : job.status.replace('_', ' ').toLowerCase()}
+            </span>
           </p>
           {job.status === 'RUNNING' || job.status === 'PENDING' ? (
             <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
-              Extracting bookings…
+              {t('smartImport.extracting')}
             </div>
           ) : null}
           {job.status === 'AWAITING_PREVIEW' && (
             <>
               <p className="text-[12px] text-foreground">
-                Found {previewBookings.length} booking{previewBookings.length !== 1 ? 's' : ''}.
-                Review and confirm below.
+                {t('smartImport.found', { count: previewBookings.length })}
               </p>
               <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-                By committing you consent to importing these records into your Customer + Booking
-                tables.
+                {t('smartImport.consent')}
               </p>
               <div className="flex items-center justify-end gap-6">
                 <EditorialCancelButton type="button" onClick={onCancel}>
-                  Discard
+                  {t('smartImport.discard')}
                 </EditorialCancelButton>
                 <EditorialSubmitButton
                   type="button"
                   onClick={() => commitMutation.mutate()}
                   loading={commitMutation.isPending}
-                  loadingText="Importing"
+                  loadingText={t('importServices.importing')}
                 >
-                  Import {previewBookings.length}
+                  {t('smartImport.importCount', { count: previewBookings.length })}
                 </EditorialSubmitButton>
               </div>
             </>
           )}
           {job.status === 'FAILED' && (
-            <EditorialFormError>{job.errorMessage ?? 'Import failed'}</EditorialFormError>
+            <EditorialFormError>
+              {job.errorMessage ?? t('smartImport.importFailed')}
+            </EditorialFormError>
           )}
         </div>
       )}

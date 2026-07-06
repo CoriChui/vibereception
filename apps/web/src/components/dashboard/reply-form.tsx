@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { EditorialTextarea, EditorialSubmitButton } from '@/components/ui/editorial-sheet';
 import { useToast } from '@/components/ui/editorial-toast';
@@ -11,6 +12,7 @@ interface ReplyFormProps {
 }
 
 export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFormProps) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [content, setContent] = useState('');
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -22,7 +24,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
       void queryClient.invalidateQueries({ queryKey: ['conversation', salonId, conversationId] });
     },
     onError: () => {
-      toast({ message: "Couldn't send reply. Try again." });
+      toast({ message: t('replyForm.sendError') });
     },
   });
 
@@ -51,7 +53,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
           htmlFor="reply-content"
           className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
         >
-          Reply
+          {t('replyForm.label')}
         </label>
         <div className="mt-3 sm:mt-4">
           <EditorialTextarea
@@ -60,7 +62,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
             onChange={(e) => setContent(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              disabled ? 'Conversation is read-only' : 'Type a reply… (\u2318+Enter to send)'
+              disabled ? t('replyForm.placeholderDisabled') : t('replyForm.placeholderActive')
             }
             disabled={disabled || isPending}
             rows={3}
@@ -69,7 +71,7 @@ export function ReplyForm({ salonId, conversationId, disabled = false }: ReplyFo
       </div>
       <div className="flex items-center justify-end">
         <EditorialSubmitButton type="submit" loading={isPending} disabled={isDisabled}>
-          Send reply
+          {t('replyForm.submit')}
         </EditorialSubmitButton>
       </div>
     </form>

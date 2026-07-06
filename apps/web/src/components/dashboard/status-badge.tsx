@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 /*
@@ -17,22 +18,26 @@ interface StatusBadgeProps {
 }
 
 interface StatusConfig {
-  label: string;
+  labelKey:
+    | 'statusBadge.active'
+    | 'statusBadge.closed'
+    | 'statusBadge.new'
+    | 'statusBadge.engaged'
+    | 'statusBadge.booked'
+    | 'statusBadge.lost';
   dot: DotKind;
 }
 
 const STATUS_CONFIG: Record<string, StatusConfig> = {
   // Conversation statuses
-  ACTIVE: { label: 'Active', dot: 'filled-accent' },
-  CLOSED: { label: 'Closed', dot: 'hollow-muted' },
+  ACTIVE: { labelKey: 'statusBadge.active', dot: 'filled-accent' },
+  CLOSED: { labelKey: 'statusBadge.closed', dot: 'hollow-muted' },
   // Lead statuses
-  NEW: { label: 'New', dot: 'filled-foreground' },
-  ENGAGED: { label: 'Engaged', dot: 'filled-accent' },
-  BOOKED: { label: 'Booked', dot: 'filled-accent' },
-  LOST: { label: 'Lost', dot: 'hollow-muted' },
+  NEW: { labelKey: 'statusBadge.new', dot: 'filled-foreground' },
+  ENGAGED: { labelKey: 'statusBadge.engaged', dot: 'filled-accent' },
+  BOOKED: { labelKey: 'statusBadge.booked', dot: 'filled-accent' },
+  LOST: { labelKey: 'statusBadge.lost', dot: 'hollow-muted' },
 };
-
-const FALLBACK_CONFIG: StatusConfig = { label: '', dot: 'hollow-muted' };
 
 function getDotClasses(kind: DotKind): string {
   switch (kind) {
@@ -49,7 +54,10 @@ function getDotClasses(kind: DotKind): string {
 }
 
 export function StatusBadge({ status, size = 'default', className }: StatusBadgeProps) {
-  const config = STATUS_CONFIG[status] ?? { ...FALLBACK_CONFIG, label: status };
+  const { t } = useTranslation(['dashboard', 'common']);
+  const config = STATUS_CONFIG[status];
+  const label = config ? t(config.labelKey) : status;
+  const dot = config?.dot ?? 'hollow-muted';
   const dotSize = size === 'sm' ? 'h-[6px] w-[6px]' : 'h-[7px] w-[7px]';
 
   return (
@@ -61,11 +69,8 @@ export function StatusBadge({ status, size = 'default', className }: StatusBadge
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn('block rounded-full', dotSize, getDotClasses(config.dot))}
-      />
-      {config.label}
+      <span aria-hidden="true" className={cn('block rounded-full', dotSize, getDotClasses(dot))} />
+      {label}
     </span>
   );
 }

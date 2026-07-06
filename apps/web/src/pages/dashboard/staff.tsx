@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, X } from 'lucide-react';
 
@@ -39,15 +40,15 @@ const TIME_OPTIONS: string[] = (() => {
 })();
 
 // JS Date.getDay convention: 0=Sunday..6=Saturday
-const WEEKDAYS: Array<{ dow: number; label: string; short: string }> = [
-  { dow: 1, label: 'Monday', short: 'Mon' },
-  { dow: 2, label: 'Tuesday', short: 'Tue' },
-  { dow: 3, label: 'Wednesday', short: 'Wed' },
-  { dow: 4, label: 'Thursday', short: 'Thu' },
-  { dow: 5, label: 'Friday', short: 'Fri' },
-  { dow: 6, label: 'Saturday', short: 'Sat' },
-  { dow: 0, label: 'Sunday', short: 'Sun' },
-];
+const WEEKDAYS = [
+  { dow: 1, labelKey: 'staff.weekdays.monday' },
+  { dow: 2, labelKey: 'staff.weekdays.tuesday' },
+  { dow: 3, labelKey: 'staff.weekdays.wednesday' },
+  { dow: 4, labelKey: 'staff.weekdays.thursday' },
+  { dow: 5, labelKey: 'staff.weekdays.friday' },
+  { dow: 6, labelKey: 'staff.weekdays.saturday' },
+  { dow: 0, labelKey: 'staff.weekdays.sunday' },
+] as const;
 
 type AvailabilityState = Record<number, { open: boolean; startTime: string; endTime: string }>;
 
@@ -59,27 +60,30 @@ function defaultAvailabilityState(): AvailabilityState {
   return s;
 }
 
-type PolicyOption = { value: StaffAssignmentPolicy; title: string; blurb: string };
-
-const POLICY_OPTIONS: PolicyOption[] = [
+const POLICY_OPTION_KEYS = [
   {
     value: 'ASK_CUSTOMER',
-    title: 'Ask the customer',
-    blurb: 'AI asks which staff member the customer prefers before booking.',
+    titleKey: 'staff.policy.options.askCustomer.title',
+    blurbKey: 'staff.policy.options.askCustomer.blurb',
   },
   {
     value: 'LEAVE_UNASSIGNED',
-    title: 'Leave unassigned',
-    blurb: 'AI never assigns staff. You distribute bookings manually.',
+    titleKey: 'staff.policy.options.leaveUnassigned.title',
+    blurbKey: 'staff.policy.options.leaveUnassigned.blurb',
   },
   {
     value: 'AUTO_LEAST_BOOKED',
-    title: 'Auto-pick least booked',
-    blurb: 'AI assigns whoever has the fewest appointments in the next 7 days.',
+    titleKey: 'staff.policy.options.autoLeastBooked.title',
+    blurbKey: 'staff.policy.options.autoLeastBooked.blurb',
   },
-];
+] as const satisfies ReadonlyArray<{
+  value: StaffAssignmentPolicy;
+  titleKey: string;
+  blurbKey: string;
+}>;
 
 export default function StaffPage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showInactive, setShowInactive] = useState(false);
@@ -110,18 +114,18 @@ export default function StaffPage() {
 
   const hasStaff = staff.length > 0;
   const description = hasStaff
-    ? `${staff.length} team member${staff.length === 1 ? '' : 's'}. AI books appointments directly to the right person.`
-    : 'Team members the AI can recommend, mention, and book appointments to.';
+    ? t('staff.descriptionCount', { count: staff.length })
+    : t('staff.description');
 
   const handleSaved = () => {
     void queryClient.invalidateQueries({ queryKey: ['staff'] });
     setEditing(null);
-    toast({ message: 'Saved.' });
+    toast({ message: t('staff.saved') });
   };
 
   return (
     <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8 md:space-y-10 max-w-4xl">
-      <PageHeader title="Staff" description={description} />
+      <PageHeader title={t('staff.title')} description={description} />
 
       {!hasStaff ? (
         <EmptyState onAdd={() => setEditing('new')} />
@@ -131,16 +135,16 @@ export default function StaffPage() {
             <EditorialToggle
               checked={showInactive}
               onChange={setShowInactive}
-              label="Show inactive"
+              label={t('staff.showInactive')}
             />
             <EditorialSubmitButton type="button" onClick={() => setEditing('new')}>
-              Add team member
+              {t('staff.addMember')}
             </EditorialSubmitButton>
           </div>
 
           <div className="border border-border">
             {visible.length === 0 ? (
-              <p className="p-8 text-[13px] text-muted-foreground">No matching staff.</p>
+              <p className="p-8 text-[13px] text-muted-foreground">{t('staff.noMatching')}</p>
             ) : (
               visible.map((s, idx) => (
                 <StaffListRow
@@ -176,27 +180,27 @@ export default function StaffPage() {
 // ── Empty state ──────────────────────────────────────────────────
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <div className="border border-border bg-transparent p-4 sm:p-6 md:p-10">
       <div className="space-y-3">
         <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-          Team
+          {t('staff.empty.kicker')}
         </p>
         <p
           className="font-display text-[28px] font-light italic leading-tight text-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
         >
-          No team yet
+          {t('staff.empty.title')}
         </p>
         <div className="h-px w-12 bg-accent" />
         <p className="max-w-[480px] text-[13px] leading-relaxed text-muted-foreground">
-          Add a team member when you&apos;re ready. VibeReception can recommend them by name, book
-          appointments to the right person, and keep schedules from overlapping.
+          {t('staff.empty.body')}
         </p>
       </div>
       <div className="mt-8">
         <EditorialSubmitButton type="button" onClick={onAdd}>
-          Add your first team member
+          {t('staff.empty.addFirst')}
         </EditorialSubmitButton>
       </div>
     </div>
@@ -214,6 +218,7 @@ function StaffListRow({
   first: boolean;
   onClick: () => void;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const services = staff.serviceAssignments
     .map((a) => a.salonService.name)
     .sort((a, b) => a.localeCompare(b));
@@ -262,7 +267,7 @@ function StaffListRow({
 
       <span className="text-[12px] leading-relaxed text-muted-foreground">
         {services.length === 0 ? (
-          <span className="italic text-muted-foreground/60">No services assigned</span>
+          <span className="italic text-muted-foreground/60">{t('staff.noServicesAssigned')}</span>
         ) : (
           services.join('  ·  ')
         )}
@@ -280,15 +285,22 @@ function StaffListRow({
 // ── Policy selector ──────────────────────────────────────────────
 
 function PolicyCard({ value, onSaved }: { value: StaffAssignmentPolicy; onSaved: () => void }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { toast } = useToast();
   const [selected, setSelected] = useState<StaffAssignmentPolicy>(value);
   useEffect(() => setSelected(value), [value]);
+
+  const policyOptions = POLICY_OPTION_KEYS.map(({ value: v, titleKey, blurbKey }) => ({
+    value: v,
+    title: t(titleKey),
+    blurb: t(blurbKey),
+  }));
 
   const mutation = useMutation({
     mutationFn: (next: StaffAssignmentPolicy) =>
       salonApi.updateSalon('', { staffAssignmentPolicy: next }),
     onSuccess: () => {
-      toast({ message: 'Policy updated.' });
+      toast({ message: t('staff.policy.updated') });
       onSaved();
     },
   });
@@ -297,13 +309,13 @@ function PolicyCard({ value, onSaved }: { value: StaffAssignmentPolicy; onSaved:
     <div className="border border-border bg-transparent p-4 sm:p-6 md:p-8 space-y-6">
       <div className="space-y-3">
         <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-          AI assignment policy
+          {t('staff.policy.kicker')}
         </p>
         <p
           className="font-display text-[22px] font-light italic leading-tight text-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
         >
-          How should the AI pick a staff member?
+          {t('staff.policy.question')}
         </p>
         <div className="h-px w-12 bg-accent" />
       </div>
@@ -311,7 +323,7 @@ function PolicyCard({ value, onSaved }: { value: StaffAssignmentPolicy; onSaved:
       <EditorialRadioList
         name="staff-policy"
         value={selected}
-        options={POLICY_OPTIONS}
+        options={policyOptions}
         onChange={(next) => setSelected(next)}
       />
 
@@ -320,10 +332,10 @@ function PolicyCard({ value, onSaved }: { value: StaffAssignmentPolicy; onSaved:
           type="button"
           onClick={() => mutation.mutate(selected)}
           loading={mutation.isPending}
-          loadingText="Saving"
+          loadingText={t('staff.saving')}
           disabled={selected === value}
         >
-          Save policy
+          {t('staff.policy.save')}
         </EditorialSubmitButton>
       </div>
     </div>
@@ -345,6 +357,7 @@ function StaffFormSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [name, setName] = useState(staff?.name ?? '');
   const [role, setRole] = useState(staff?.role ?? '');
   const [description, setDescription] = useState(staff?.description ?? '');
@@ -417,11 +430,11 @@ function StaffFormSheet({
       if (err instanceof ApiClientError) {
         const code = err.apiError.errors?.[0]?.code;
         if (code === 'STAFF.DUPLICATE_NAME') {
-          setError('A staff member with that name already exists.');
+          setError(t('staff.form.errors.duplicate'));
           return;
         }
       }
-      setError('Could not save. Try again.');
+      setError(t('staff.form.errors.generic'));
     },
   });
 
@@ -456,7 +469,7 @@ function StaffFormSheet({
     e.preventDefault();
     setError(null);
     if (!name.trim()) {
-      setError('Name is required.');
+      setError(t('staff.form.errors.nameRequired'));
       return;
     }
     saveMutation.mutate();
@@ -474,50 +487,50 @@ function StaffFormSheet({
   return (
     <EditorialSheet open onOpenChange={(open) => !open && onClose()}>
       <EditorialSheetContent
-        title={staff ? 'Edit team member' : 'Add team member'}
-        subtitle={staff ? staff.name : 'Assign services the AI can offer through them.'}
+        title={staff ? t('staff.form.editTitle') : t('staff.form.addTitle')}
+        subtitle={staff ? staff.name : t('staff.form.addSubtitle')}
       >
         <form onSubmit={handleSubmit}>
           <EditorialSheetBody>
-            <EditorialField label="Name" htmlFor="staff-name">
+            <EditorialField label={t('staff.form.nameLabel')} htmlFor="staff-name">
               <EditorialInput
                 id="staff-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Maria Smith"
+                placeholder={t('staff.form.namePlaceholder')}
                 required
                 maxLength={100}
               />
             </EditorialField>
 
-            <EditorialField label="Role" htmlFor="staff-role">
+            <EditorialField label={t('staff.form.roleLabel')} htmlFor="staff-role">
               <EditorialInput
                 id="staff-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                placeholder="Senior stylist"
+                placeholder={t('staff.form.rolePlaceholder')}
                 maxLength={100}
               />
             </EditorialField>
 
-            <EditorialField label="Description" htmlFor="staff-desc">
+            <EditorialField label={t('staff.form.descLabel')} htmlFor="staff-desc">
               <textarea
                 id="staff-desc"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Specializes in balayage and color corrections. 8 years experience with curly hair."
+                placeholder={t('staff.form.descPlaceholder')}
                 maxLength={500}
                 rows={3}
                 className="w-full resize-none border-0 border-b border-border bg-transparent px-0 pb-2 text-[14px] text-foreground placeholder:text-muted-foreground/50 focus:border-accent focus:outline-none"
               />
             </EditorialField>
 
-            <EditorialField label="Instagram handle" htmlFor="staff-ig">
+            <EditorialField label={t('staff.form.igLabel')} htmlFor="staff-ig">
               <EditorialInput
                 id="staff-ig"
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
-                placeholder="maria_styles"
+                placeholder={t('staff.form.igPlaceholder')}
                 maxLength={30}
               />
             </EditorialField>
@@ -528,7 +541,7 @@ function StaffFormSheet({
               servicesContent={
                 activeServices.length === 0 ? (
                   <p className="text-[12px] italic text-muted-foreground">
-                    No active services yet. Add them in Settings → Services first.
+                    {t('staff.form.noActiveServices')}
                   </p>
                 ) : (
                   <div className="border border-border">
@@ -540,7 +553,7 @@ function StaffFormSheet({
                           type="button"
                           role="checkbox"
                           aria-checked={assigned}
-                          aria-label={`Assign ${svc.name}`}
+                          aria-label={t('staff.form.assignAria', { name: svc.name })}
                           onClick={() => toggleService(svc.id)}
                           className={cn(
                             'flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 pl-4 sm:pl-5 pr-4 text-left transition-colors focus:outline-none min-h-[44px]',
@@ -563,7 +576,7 @@ function StaffFormSheet({
                               assigned ? 'text-accent' : 'text-muted-foreground/40',
                             )}
                           >
-                            {assigned ? '— assigned' : 'assign'}
+                            {assigned ? t('staff.form.assigned') : t('staff.form.assign')}
                           </span>
                         </button>
                       );
@@ -601,8 +614,12 @@ function StaffFormSheet({
             />
 
             {staff && (
-              <EditorialField label="Status">
-                <EditorialToggle checked={isActive} onChange={setIsActive} label="Active" />
+              <EditorialField label={t('staff.form.statusLabel')}>
+                <EditorialToggle
+                  checked={isActive}
+                  onChange={setIsActive}
+                  label={t('staff.form.active')}
+                />
               </EditorialField>
             )}
 
@@ -613,10 +630,10 @@ function StaffFormSheet({
             <EditorialSubmitButton
               type="submit"
               loading={saveMutation.isPending}
-              loadingText="Saving"
+              loadingText={t('staff.saving')}
               className="w-full"
             >
-              Save
+              {t('common:actions.save')}
             </EditorialSubmitButton>
           </div>
         </form>
@@ -628,8 +645,8 @@ function StaffFormSheet({
 // ── Services / Schedule tabs ──────────────────────────────────────────
 
 const STAFF_TABS = [
-  { value: 'services' as const, label: 'Services' },
-  { value: 'schedule' as const, label: 'Schedule' },
+  { value: 'services' as const, labelKey: 'staff.tabs.services' as const },
+  { value: 'schedule' as const, labelKey: 'staff.tabs.schedule' as const },
 ];
 
 function StaffSheetTabs({
@@ -643,10 +660,11 @@ function StaffSheetTabs({
   servicesContent: React.ReactNode;
   scheduleContent: React.ReactNode;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="flex items-center gap-4 sm:gap-6 border-b border-border">
-        {STAFF_TABS.map(({ value, label }) => (
+        {STAFF_TABS.map(({ value, labelKey }) => (
           <button
             key={value}
             type="button"
@@ -659,7 +677,7 @@ function StaffSheetTabs({
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            {label}
+            {t(labelKey)}
           </button>
         ))}
       </div>
@@ -678,15 +696,17 @@ function WeeklyHoursEditor({
   value: AvailabilityState;
   onChange: (next: AvailabilityState) => void;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   function setDay(dow: number, patch: Partial<AvailabilityState[number]>) {
     onChange({ ...value, [dow]: { ...value[dow], ...patch } });
   }
 
   return (
     <div className="divide-y divide-border/60 border border-border">
-      {WEEKDAYS.map(({ dow, label }) => {
+      {WEEKDAYS.map(({ dow, labelKey }) => {
         const day = value[dow];
         const isOpen = day.open;
+        const label = t(labelKey);
         return (
           <div
             key={dow}
@@ -696,7 +716,10 @@ function WeeklyHoursEditor({
               type="button"
               onClick={() => setDay(dow, { open: !isOpen })}
               aria-pressed={isOpen}
-              aria-label={`${label} — ${isOpen ? 'working' : 'off'}`}
+              aria-label={t('staff.hours.dayAria', {
+                day: label,
+                state: isOpen ? t('staff.hours.working') : t('staff.hours.off'),
+              })}
               className="group flex shrink-0 items-center gap-2 sm:gap-3 focus:outline-none w-[80px] sm:w-[140px] min-h-[36px] sm:min-h-[44px]"
             >
               <span
@@ -728,7 +751,7 @@ function WeeklyHoursEditor({
                   className="flex-1 sm:flex-none sm:w-[88px]"
                 />
                 <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.2em] text-muted-foreground/60">
-                  to
+                  {t('staff.hours.to')}
                 </span>
                 <EditorialSelect
                   value={day.endTime}
@@ -739,7 +762,7 @@ function WeeklyHoursEditor({
               </div>
             ) : (
               <span className="flex-1 font-display text-[12px] sm:text-[14px] italic text-muted-foreground/50">
-                Day off
+                {t('staff.hours.dayOff')}
               </span>
             )}
           </div>
@@ -774,6 +797,7 @@ function TimeOffSection({
   onRemove: (id: string) => void;
   addDisabled: boolean;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <div className="space-y-4">
       {list.length > 0 && (
@@ -803,7 +827,7 @@ function TimeOffSection({
                 <button
                   type="button"
                   onClick={() => onRemove(to.id)}
-                  aria-label="Remove time off"
+                  aria-label={t('staff.timeOff.removeAria')}
                   className="rounded p-1 text-muted-foreground/70 transition-colors hover:bg-accent/[0.08] hover:text-foreground"
                 >
                   <X className="h-4 w-4" strokeWidth={1.5} />
@@ -818,7 +842,7 @@ function TimeOffSection({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1.5">
             <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-              Start
+              {t('staff.timeOff.start')}
             </span>
             <EditorialInput
               type="datetime-local"
@@ -828,7 +852,7 @@ function TimeOffSection({
           </label>
           <label className="space-y-1.5">
             <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-              End
+              {t('staff.timeOff.end')}
             </span>
             <EditorialInput
               type="datetime-local"
@@ -838,14 +862,14 @@ function TimeOffSection({
           </label>
         </div>
         <EditorialInput
-          placeholder="Reason (optional)"
+          placeholder={t('staff.timeOff.reasonPlaceholder')}
           value={reasonValue}
           onChange={(e) => onReasonChange(e.target.value)}
           maxLength={200}
         />
         <div className="flex justify-end">
           <EditorialSubmitButton type="button" onClick={onAdd} disabled={addDisabled}>
-            Add time off
+            {t('staff.timeOff.add')}
           </EditorialSubmitButton>
         </div>
       </div>

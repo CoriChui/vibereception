@@ -1,0 +1,10 @@
+{
+  "generic": "Nimadir xato ketdi. Qayta urinib koʻring.",
+  "auth": {
+    "invalidCredentials": "Email yoki parol notoʻgʻri.",
+    "emailAlreadyExists": "Bu email bilan hisob allaqachon mavjud — kirishni sinab koʻring.",
+    "resetTokenExpired": "Tiklash havolasi muddati tugagan. Yangisini soʻrang.",
+    "resetTokenInvalid": "Tiklash havolasi yaroqsiz. Yangisini soʻrang.",
+    "googleAuthFailed": "Google orqali kirib boʻlmadi. Qayta urinib koʻring."
+  }
+}

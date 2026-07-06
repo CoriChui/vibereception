@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useMobileTitle } from '@/layouts/dashboard-layout';
@@ -33,6 +34,7 @@ export default function ConversationDetailPage() {
   // param name is `id`. Alias it locally to `conversationId` for readability
   // — using the wrong name here silently disables the entire query (enabled
   // false) and renders a blank detail page with just a back link.
+  const { t } = useTranslation(['dashboard', 'common']);
   const { id: conversationId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -99,7 +101,7 @@ export default function ConversationDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
     onError: () => {
-      toast({ message: "Couldn't return to AI. Try again." });
+      toast({ message: t('conversationDetail.returnError') });
     },
   });
 
@@ -111,7 +113,7 @@ export default function ConversationDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
     onError: () => {
-      toast({ message: "Couldn't close conversation. Try again." });
+      toast({ message: t('conversationDetail.closeError') });
     },
   });
 
@@ -122,7 +124,7 @@ export default function ConversationDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
     onError: () => {
-      toast({ message: "Couldn't take over. Try again." });
+      toast({ message: t('conversationDetail.takeOverError') });
     },
   });
 
@@ -165,7 +167,9 @@ export default function ConversationDetailPage() {
                   disabled={takeOverMutation.isPending}
                   className="text-[10px] uppercase tracking-[0.2em] text-accent hover:underline disabled:opacity-50"
                 >
-                  {takeOverMutation.isPending ? 'Taking over…' : 'Take over →'}
+                  {takeOverMutation.isPending
+                    ? t('conversationDetail.takingOver')
+                    : t('conversationDetail.takeOver')}
                 </button>
               ) : (
                 <button
@@ -174,7 +178,9 @@ export default function ConversationDetailPage() {
                   disabled={handBackMutation.isPending}
                   className="text-[10px] uppercase tracking-[0.2em] text-accent hover:underline disabled:opacity-50"
                 >
-                  {handBackMutation.isPending ? 'Handing back…' : 'Hand back to AI →'}
+                  {handBackMutation.isPending
+                    ? t('conversationDetail.handingBack')
+                    : t('conversationDetail.handBack')}
                 </button>
               )}
             </div>
@@ -192,7 +198,7 @@ export default function ConversationDetailPage() {
               className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
             />
             <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-              {isAi ? 'AI' : 'Staff'}
+              {isAi ? t('conversationDetail.roleAi') : t('conversationDetail.roleStaff')}
             </span>
           </div>
           <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
@@ -234,7 +240,7 @@ export default function ConversationDetailPage() {
 
       {isError && (
         <div className="flex flex-1 items-center justify-center text-sm text-destructive">
-          Failed to load conversation.
+          {t('conversationDetail.loadError')}
         </div>
       )}
 
@@ -244,7 +250,7 @@ export default function ConversationDetailPage() {
           {bookings.length > 0 && (
             <div className="mt-10 space-y-4">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                Bookings from this conversation
+                {t('conversationDetail.bookingsFromConversation')}
               </p>
               <div className="border border-border">
                 {bookings.map((b, idx) => (
@@ -267,7 +273,7 @@ export default function ConversationDetailPage() {
                   className="py-10 text-center font-display text-[14px] font-light italic text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  No messages yet.
+                  {t('conversationDetail.noMessages')}
                 </p>
               )}
               {messages.map((msg) => (
@@ -284,7 +290,7 @@ export default function ConversationDetailPage() {
                 className="text-center font-display text-[13px] font-light italic text-muted-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
               >
-                This conversation is closed.
+                {t('conversationDetail.closed')}
               </p>
             )}
 
@@ -296,7 +302,7 @@ export default function ConversationDetailPage() {
                   loading={takeOverMutation.isPending}
                   className="w-full lg:w-auto"
                 >
-                  Take over
+                  {t('conversationDetail.takeOverAction')}
                 </EditorialSubmitButton>
               </div>
             )}
@@ -314,7 +320,7 @@ export default function ConversationDetailPage() {
                     onClick={() => setConfirmAction('return')}
                     disabled={isReturnPending || isClosePending}
                   >
-                    Return to AI
+                    {t('conversationDetail.returnToAi')}
                   </EditorialCancelButton>
                   <EditorialCancelButton
                     type="button"
@@ -322,7 +328,7 @@ export default function ConversationDetailPage() {
                     disabled={isClosePending || isReturnPending}
                     className="text-destructive hover:text-destructive"
                   >
-                    Close conversation
+                    {t('conversationDetail.closeConversation')}
                   </EditorialCancelButton>
                 </div>
               </div>
@@ -337,18 +343,22 @@ export default function ConversationDetailPage() {
         onOpenChange={(open) => !open && setConfirmAction(null)}
       >
         <EditorialSheetContent
-          title={confirmAction === 'close' ? 'Close conversation?' : 'Return to AI?'}
+          title={
+            confirmAction === 'close'
+              ? t('conversationDetail.confirm.closeTitle')
+              : t('conversationDetail.confirm.returnTitle')
+          }
           subtitle={
             confirmAction === 'close'
-              ? 'The customer cannot reach you through this thread after it closes.'
-              : 'The AI will resume responding on your behalf from the next message.'
+              ? t('conversationDetail.confirm.closeSubtitle')
+              : t('conversationDetail.confirm.returnSubtitle')
           }
         >
           <EditorialSheetBody>
             <p className="text-[13px] leading-relaxed text-muted-foreground">
               {confirmAction === 'close'
-                ? 'Use this when the issue is resolved — closed conversations are read-only and surface in the Closed filter.'
-                : 'Use this when you want the AI to handle follow-ups again. Your reply history stays visible to the customer.'}
+                ? t('conversationDetail.confirm.closeBody')
+                : t('conversationDetail.confirm.returnBody')}
             </p>
           </EditorialSheetBody>
           <EditorialSheetFooter>
@@ -358,19 +368,25 @@ export default function ConversationDetailPage() {
               onClick={() => setConfirmAction(null)}
               disabled={isClosePending || isReturnPending}
             >
-              Cancel
+              {t('common:actions.cancel')}
             </EditorialCancelButton>
             <EditorialSubmitButton
               type="button"
               onClick={() => (confirmAction === 'close' ? closeConversation() : returnToAi())}
               loading={confirmAction === 'close' ? isClosePending : isReturnPending}
-              loadingText={confirmAction === 'close' ? 'Closing' : 'Returning'}
+              loadingText={
+                confirmAction === 'close'
+                  ? t('conversationDetail.confirm.closing')
+                  : t('conversationDetail.confirm.returning')
+              }
               className={cn(
                 confirmAction === 'close' &&
                   'bg-destructive text-destructive-foreground hover:bg-destructive/90',
               )}
             >
-              {confirmAction === 'close' ? 'Confirm close' : 'Confirm return to AI'}
+              {confirmAction === 'close'
+                ? t('conversationDetail.confirm.confirmClose')
+                : t('conversationDetail.confirm.confirmReturn')}
             </EditorialSubmitButton>
           </EditorialSheetFooter>
         </EditorialSheetContent>
@@ -382,11 +398,13 @@ export default function ConversationDetailPage() {
 // ─── Message + inline tool-call markers ────────────────────────────────
 
 function MessageWithMarkers({ message, tz }: { message: Message; tz?: string }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const calls = message.role === 'ASSISTANT' ? extractToolCalls(message.metadata) : [];
   const markers = calls
     .map((c) =>
       toolCallSegments(c, {
         formatMoment: (iso) => formatTimelineMoment(iso, tz),
+        t,
       }),
     )
     .filter((segs): segs is string[] => segs !== null && segs.length > 0);
@@ -471,8 +489,20 @@ function BookingContextRow({
 // Inline status chip for bookings — StatusBadge is keyed to conversation
 // statuses only, so we render a tiny editorial dot + label directly
 // instead of extending the badge component.
+const BOOKING_STATUS_KEYS = {
+  PENDING: 'bookingStatus.pending',
+  CONFIRMED: 'bookingStatus.confirmed',
+  CANCELLED: 'bookingStatus.cancelled',
+  COMPLETED: 'bookingStatus.completed',
+  NO_SHOW: 'bookingStatus.noShow',
+} as const;
+
 function BookingStatusChip({ status }: { status: BookingRecord['status'] }) {
-  const label = status.replace(/_/g, ' ').toLowerCase();
+  const { t } = useTranslation(['dashboard', 'common']);
+  const label =
+    status in BOOKING_STATUS_KEYS
+      ? t(BOOKING_STATUS_KEYS[status as keyof typeof BOOKING_STATUS_KEYS])
+      : status.replace(/_/g, ' ').toLowerCase();
   const dot =
     status === 'CONFIRMED' || status === 'PENDING'
       ? 'bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]'

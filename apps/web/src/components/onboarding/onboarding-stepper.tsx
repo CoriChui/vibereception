@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 /*
@@ -8,11 +9,11 @@ import { cn } from '@/lib/utils';
  */
 
 export const ONBOARDING_STEPS = [
-  { label: 'Profile' },
-  { label: 'Booking' },
-  { label: 'Setup' },
-  { label: 'Voice' },
-  { label: 'Review' },
+  { labelKey: 'steps.profile' },
+  { labelKey: 'steps.booking' },
+  { labelKey: 'steps.setup' },
+  { labelKey: 'steps.voice' },
+  { labelKey: 'steps.review' },
 ] as const;
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'] as const;
@@ -36,8 +37,9 @@ export function OnboardingStepper({
   completedSteps,
   onStepClick,
 }: OnboardingStepperProps) {
+  const { t } = useTranslation(['onboarding', 'common']);
   return (
-    <nav aria-label="Onboarding progress" className="relative w-full">
+    <nav aria-label={t('stepper.progressLabel')} className="relative w-full">
       {/* Hairline that runs behind all the markers */}
       <div aria-hidden="true" className="absolute left-0 right-0 top-[28px] h-px bg-border" />
 
@@ -51,14 +53,20 @@ export function OnboardingStepper({
           const canNavigate =
             onStepClick !== undefined && (status === 'completed' || status === 'current');
 
+          const stepLabel = t(step.labelKey);
+
           return (
-            <li key={step.label} className="flex flex-col items-center">
+            <li key={step.labelKey} className="flex flex-col items-center">
               <button
                 type="button"
                 onClick={() => canNavigate && onStepClick?.(index)}
                 disabled={!canNavigate}
                 aria-current={status === 'current' ? 'step' : undefined}
-                aria-label={`${step.label}, step ${index + 1} of ${ONBOARDING_STEPS.length}`}
+                aria-label={t('stepper.ariaLabel', {
+                  label: stepLabel,
+                  current: index + 1,
+                  total: ONBOARDING_STEPS.length,
+                })}
                 className={cn(
                   'group flex w-full flex-col items-center focus:outline-none',
                   canNavigate ? 'cursor-pointer' : 'cursor-default',
@@ -105,7 +113,7 @@ export function OnboardingStepper({
                     status === 'upcoming' && 'text-muted-foreground/50',
                   )}
                 >
-                  {step.label}
+                  {stepLabel}
                 </span>
               </button>
             </li>

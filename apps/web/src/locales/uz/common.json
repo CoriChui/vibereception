@@ -1,0 +1,51 @@
+{
+  "appName": "VibeReception",
+  "actions": {
+    "save": "Saqlash",
+    "cancel": "Bekor qilish",
+    "delete": "Oʻchirish",
+    "edit": "Tahrirlash",
+    "close": "Yopish",
+    "confirm": "Tasdiqlash",
+    "back": "Orqaga",
+    "next": "Keyingi",
+    "continue": "Davom etish",
+    "retry": "Qayta urinish",
+    "search": "Qidirish",
+    "add": "Qoʻshish",
+    "remove": "Olib tashlash",
+    "copy": "Nusxalash",
+    "copied": "Nusxalandi",
+    "done": "Tayyor",
+    "connect": "Ulash",
+    "disconnect": "Uzish"
+  },
+  "states": {
+    "loading": "Yuklanmoqda…",
+    "saving": "Saqlanmoqda…",
+    "empty": "Hozircha boʻsh",
+    "error": "Nimadir xato ketdi",
+    "noResults": "Natija topilmadi"
+  },
+  "language": {
+    "label": "Til",
+    "switch": "Tilni oʻzgartirish"
+  },
+  "time": {
+    "today": "bugun",
+    "yesterday": "kecha",
+    "justNow": "hozirgina",
+    "daysAgo_one": "{{count}} kun oldin",
+    "daysAgo_other": "{{count}} kun oldin",
+    "weeksAgo_one": "{{count}} hafta oldin",
+    "weeksAgo_other": "{{count}} hafta oldin",
+    "monthsAgo_one": "{{count}} oy oldin",
+    "monthsAgo_other": "{{count}} oy oldin",
+    "yearsAgo_one": "{{count}} yil oldin",
+    "yearsAgo_other": "{{count}} yil oldin",
+    "minutesAgoShort": "{{count}} daq oldin",
+    "hoursAgoShort": "{{count}} soat oldin",
+    "daysAgoShort": "{{count}} kun oldin"
+  },
+  "optional": "(ixtiyoriy)"
+}

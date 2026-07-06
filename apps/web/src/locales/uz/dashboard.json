@@ -1,0 +1,478 @@
+{
+  "nav": {
+    "overview": "Umumiy koʻrinish",
+    "playground": "Sinov maydoni",
+    "conversations": "Suhbatlar",
+    "leads": "Lidlar",
+    "bookings": "Bandlar",
+    "customers": "Mijozlar",
+    "staff": "Xodimlar",
+    "settings": "Sozlamalar",
+    "salon": "Salon",
+    "navigation": "Navigatsiya",
+    "signOut": "Chiqish",
+    "openMenu": "Menyuni ochish"
+  },
+  "connectInstagram": {
+    "title": "Ishga tushirish uchun Instagramni ulang",
+    "body": "AI-administratoringiz Instagram xabarlariga javob beradi — boshlash uchun akkauntingizni ulang.",
+    "button": "Instagramni ulash"
+  },
+  "bookingStatus": {
+    "pending": "Kutilmoqda",
+    "confirmed": "Tasdiqlangan",
+    "cancelled": "Bekor qilingan",
+    "completed": "Yakunlangan",
+    "noShow": "Kelmadi"
+  },
+  "statusBadge": {
+    "active": "Faol",
+    "closed": "Yopilgan",
+    "new": "Yangi",
+    "engaged": "Ishlanmoqda",
+    "booked": "Band qilingan",
+    "lost": "Yoʻqotilgan"
+  },
+  "messageBubble": {
+    "customer": "Mijoz",
+    "staff": "Xodim",
+    "ai": "AI",
+    "flagged": "AI bu xabarni tekshirish uchun belgiladi"
+  },
+  "replyForm": {
+    "label": "Javob",
+    "placeholderDisabled": "Suhbat faqat oʻqish uchun",
+    "placeholderActive": "Javob yozing… (⌘+Enter — yuborish)",
+    "submit": "Javobni yuborish",
+    "sendError": "Javobni yuborib boʻlmadi. Qayta urinib koʻring."
+  },
+  "timeline": {
+    "serviceFallback": "band",
+    "booked": "AI band qildi: {{service}}",
+    "cancelled": "AI bekor qildi: {{service}}",
+    "rescheduled": "AI qayta rejalashtirdi: {{service}}",
+    "escalated": "AI odamga uzatdi",
+    "checkedAvailability": "AI boʻsh vaqtni tekshirdi",
+    "slotsFound_one": "{{count}} ta boʻsh vaqt topildi",
+    "slotsFound_other": "{{count}} ta boʻsh vaqt topildi"
+  },
+  "upgrade": {
+    "proFeature": "Pro imkoniyati",
+    "compact": "<strong>{{feature}}</strong> Pro tarifida mavjud.",
+    "unlockBody": "{{feature}} va AI-administratorning barcha imkoniyatlarini ochish uchun 14 kunlik bepul sinovni boshlang.",
+    "startTrialShort": "Bepul sinovni boshlash",
+    "startTrial": "14 kunlik bepul sinovni boshlash",
+    "cardRequired": "Karta kerak · Istalgan vaqtda bekor qilinadi",
+    "features": {
+      "leadTracking": "Lidlarni kuzatish",
+      "customerManagement": "Mijozlarni boshqarish",
+      "bookingManagement": "Bandlovlarni boshqarish"
+    }
+  },
+  "home": {
+    "title": "Umumiy koʻrinish",
+    "greeting": "Salom, {{name}}",
+    "description": "VibeReception siz uchun bajarayotgan hamma narsa bir qarashda.",
+    "upgradeFeature": "AI-administrator",
+    "sections": {
+      "today": "Bugun",
+      "thisWeek": "Bu hafta",
+      "thisMonth": "Bu oy",
+      "needsReview": "Tekshiruv talab qiladi",
+      "breakdown": "Taqsimot"
+    },
+    "today": {
+      "newDms": "Yangi xabarlar",
+      "newDmsDesc": "Bugun qabul qilindi",
+      "aiReplied": "AI javoblari",
+      "aiRepliedDesc": "Bugun yuborildi",
+      "newBookings": "Yangi bandlar",
+      "newBookingsDesc": "Bugun yaratildi",
+      "needsAttention": "Eʼtibor talab qiladi",
+      "needsAttentionDesc": "Javobingizni kutmoqda"
+    },
+    "week": {
+      "conversations": "Suhbatlar",
+      "conversationsDesc": "Soʻnggi 7 kun",
+      "bookings": "Bandlar",
+      "conversion": "Konversiya",
+      "conversionDesc": "Xabar → band",
+      "takenOver": "Qoʻlga olingan",
+      "takenOverDesc": "Siz qoʻlga olgan suhbatlar",
+      "noPriorWeek": "Taqqoslash uchun oldingi hafta yoʻq"
+    },
+    "wow": {
+      "newActivity": "Bu haftada yangi faollik",
+      "noBookings": "Bu haftada hali bandlar yoʻq",
+      "delta": "oʻtgan haftaga nisbatan {{sign}}{{pct}}%"
+    },
+    "month": {
+      "bookings": "Bandlar",
+      "conversations": "Suhbatlar",
+      "conversationsDesc": "Jami",
+      "handoffRate": "Odamga uzatish ulushi",
+      "escalated_one": "{{count}} ta uzatildi",
+      "escalated_other": "{{count}} ta uzatildi",
+      "vsLastMonth": "oʻtgan oyga nisbatan {{text}}"
+    },
+    "needsReview": {
+      "empty": "Hammasi koʻrib chiqilgan — belgilangan xabarlar yoʻq.",
+      "flaggedFallback": "AI tekshirish uchun belgiladi",
+      "review": "Koʻrib chiqish →",
+      "unknownUser": "nomaʼlum"
+    },
+    "breakdown": {
+      "bySource": "Manba boʻyicha bandlar",
+      "busiestDays": "Eng band kunlar",
+      "topServices": "Top xizmatlar",
+      "noData": "Hali maʼlumot yoʻq"
+    },
+    "chartDays": {
+      "monday": "Dush",
+      "tuesday": "Sesh",
+      "wednesday": "Chor",
+      "thursday": "Pay",
+      "friday": "Jum",
+      "saturday": "Shan",
+      "sunday": "Yak"
+    },
+    "createdVia": {
+      "manual": "Qoʻlda",
+      "synced": "Sinxronlangan",
+      "imported": "Import qilingan"
+    },
+    "bookingsCount_one": "{{count}} ta band",
+    "bookingsCount_other": "{{count}} ta band",
+    "insights": {
+      "label": "Tahlillar",
+      "empty": "Hozircha muhim narsa yoʻq. Trend va anomaliyalar paydo boʻlishi bilan shu yerda koʻrsatamiz."
+    }
+  },
+  "conversations": {
+    "title": "Suhbatlar",
+    "countDescription_one": "VibeReception {{count}} ta suhbatni bajardi.",
+    "countDescription_other": "VibeReception {{count}} ta suhbatni bajardi.",
+    "emptyDescription": "VibeReception siz uchun bajaradigan har bir xabar shu yerda.",
+    "autoReplyOff": "AI avtojavobi oʻchirilgan. Xabarlar saqlanadi, lekin AI javob bermaydi.",
+    "enable": "Yoqish",
+    "searchPlaceholder": "Ism yoki xabar boʻyicha qidirish...",
+    "loadError": "Suhbatlarni yuklab boʻlmadi.",
+    "emptyTitle": "Hali suhbatlar yoʻq",
+    "emptyAll": "Mijozlar yozganda suhbatlar shu yerda paydo boʻladi.",
+    "emptyFiltered": "Hozircha «{{status}}» holatidagi suhbatlar yoʻq.",
+    "aiPrefix": "AI: {{content}}",
+    "human": "Odam",
+    "sandbox": "Sinov maydoni",
+    "tabs": {
+      "all": "Hammasi",
+      "active": "Faol",
+      "closed": "Yopilgan"
+    },
+    "statusWord": {
+      "active": "faol",
+      "closed": "yopilgan"
+    }
+  },
+  "conversationDetail": {
+    "loadError": "Suhbatni yuklab boʻlmadi.",
+    "returnError": "AIga qaytarib boʻlmadi. Qayta urinib koʻring.",
+    "closeError": "Suhbatni yopib boʻlmadi. Qayta urinib koʻring.",
+    "takeOverError": "Qoʻlga olib boʻlmadi. Qayta urinib koʻring.",
+    "bookingsFromConversation": "Ushbu suhbatdan bandlar",
+    "noMessages": "Hali xabarlar yoʻq.",
+    "closed": "Bu suhbat yopilgan.",
+    "takeOver": "Qoʻlga olish →",
+    "takingOver": "Qoʻlga olinmoqda…",
+    "handBack": "AIga qaytarish →",
+    "handingBack": "Qaytarilmoqda…",
+    "takeOverAction": "Qoʻlga olish",
+    "returnToAi": "AIga qaytarish",
+    "closeConversation": "Suhbatni yopish",
+    "roleAi": "AI",
+    "roleStaff": "Xodim",
+    "confirm": {
+      "closeTitle": "Suhbat yopilsinmi?",
+      "returnTitle": "AIga qaytarilsinmi?",
+      "closeSubtitle": "Yopilgandan soʻng mijoz bu tred orqali siz bilan bogʻlana olmaydi.",
+      "returnSubtitle": "AI keyingi xabardan boshlab yana sizning nomingizdan javob bera boshlaydi.",
+      "closeBody": "Masala hal boʻlganda foydalaning — yopilgan suhbatlar faqat oʻqish uchun boʻlib, «Yopilgan» filtrida koʻrinadi.",
+      "returnBody": "AI yana yozishmani davom ettirishini xohlasangiz foydalaning. Javoblaringiz tarixi mijozga koʻrinib turadi.",
+      "confirmClose": "Yopishni tasdiqlash",
+      "confirmReturn": "AIga qaytarishni tasdiqlash",
+      "closing": "Yopilmoqda",
+      "returning": "Qaytarilmoqda"
+    }
+  },
+  "leads": {
+    "title": "Lidlar",
+    "countDescription_one": "Barcha kanal va bosqichlar boʻyicha {{count}} ta lid.",
+    "countDescription_other": "Barcha kanal va bosqichlar boʻyicha {{count}} ta lid.",
+    "emptyDescription": "VibeReception qoʻlga kiritgan har bir lid shu yerga tushadi — ishlashga tayyor.",
+    "searchPlaceholder": "Ism boʻyicha qidirish...",
+    "loadError": "Lidlarni yuklab boʻlmadi.",
+    "emptyTitle": "Hali lidlar yoʻq",
+    "emptyAll": "Mijozlar yozganda lidlar shu yerda paydo boʻladi.",
+    "emptyFiltered": "Hozircha «{{status}}» holatidagi lidlar yoʻq.",
+    "tabs": {
+      "all": "Hammasi",
+      "new": "Yangi",
+      "engaged": "Ishlanmoqda",
+      "booked": "Band qilingan",
+      "lost": "Yoʻqotilgan"
+    },
+    "statusWord": {
+      "new": "yangi",
+      "engaged": "ishlanayotgan",
+      "booked": "band qilingan",
+      "lost": "yoʻqotilgan"
+    },
+    "card": {
+      "firstContact": "Birinchi aloqa {{time}}",
+      "lastContact": "Oxirgi: {{time}}",
+      "updateError": "Lid holatini yangilab boʻlmadi. Qayta urinib koʻring.",
+      "markLost": "Yoʻqotilgan deb belgilash",
+      "leadLabel": "Lid: {{name}}",
+      "reasonLabel": "Sabab",
+      "reasonHint": "Nega bu lid konvertatsiya boʻlmadi? Voronka hisobotlari uchun ishlatiladi.",
+      "noteLabel": "Izoh",
+      "noteHint": "Ixtiyoriy kontekst — eslashga yordam beradigan narsa.",
+      "notePlaceholder": "masalan: Biz bermaydigan chegirma soʻradi.",
+      "statusOptions": {
+        "new": "Yangi",
+        "engaged": "Ishlanmoqda",
+        "booked": "Band qilingan",
+        "lost": "Yoʻqotilgan"
+      },
+      "lostReasons": {
+        "price": {
+          "title": "Narx",
+          "blurb": "Bu lid uchun juda qimmat."
+        },
+        "timing": {
+          "title": "Vaqt",
+          "blurb": "Mos boʻsh vaqt topilmadi."
+        },
+        "noResponse": {
+          "title": "Javob yoʻq",
+          "blurb": "Lid birinchi aloqadan soʻng yoʻqoldi."
+        },
+        "competitor": {
+          "title": "Raqobatchi",
+          "blurb": "Boshqa salonni tanladi."
+        },
+        "other": {
+          "title": "Boshqa",
+          "blurb": "Sababini izohlash uchun izoh qoʻshing."
+        }
+      }
+    }
+  },
+  "customers": {
+    "title": "Mijozlar",
+    "countDescription_one": "Barcha band manbalari boʻyicha {{count}} ta mijoz.",
+    "countDescription_other": "Barcha band manbalari boʻyicha {{count}} ta mijoz.",
+    "emptyDescription": "Barcha band manbalaridan — import, AI bandlari va jonli xabarlardan — mijozlar shu yerda paydo boʻladi.",
+    "searchPlaceholder": "Ism, telefon yoki email...",
+    "loadError": "Mijozlarni yuklab boʻlmadi.",
+    "emptyNoMatch": "Mos keladigani yoʻq",
+    "emptyNone": "Hali mijozlar yoʻq",
+    "emptyNoMatchDesc": "«{{query}}» boʻyicha hech narsa topilmadi.",
+    "emptyNoneDesc": "Mijozlar roʻyxatini toʻldirish uchun band provayderini ulang yoki Smart Import ishga tushiring.",
+    "anonymous": "Anonim",
+    "sandbox": "Sinov maydoni",
+    "playground": "Sinov maydoni",
+    "bookingsCount_one": "{{count}} ta band",
+    "bookingsCount_other": "{{count}} ta band",
+    "segment": {
+      "new": "Yangi",
+      "regular": "Doimiy",
+      "vip": "VIP",
+      "dormant": "Faolsiz"
+    },
+    "source": {
+      "builtIn": "Ichki",
+      "aiBooking": "AI bandi",
+      "walkIn": "Bandssiz",
+      "imported": "Import qilingan"
+    }
+  },
+  "customerDetail": {
+    "loadError": "Mijozni yuklab boʻlmadi.",
+    "customer": "Mijoz",
+    "sandboxCustomer": "Sinov maydoni mijozi",
+    "stats": {
+      "bookings": "Bandlar",
+      "upcoming_one": "{{count}} ta kutilmoqda",
+      "upcoming_other": "{{count}} ta kutilmoqda",
+      "lifetimeAllSources": "Barcha manbalar boʻyicha butun davr",
+      "lifetimeValue": "Umumiy qiymat",
+      "lifetimeValueDesc": "Band qilingan va olingan daromad",
+      "firstSeen": "Birinchi marta",
+      "lastVisit": "Oxirgi tashrif"
+    },
+    "sections": {
+      "upcoming": "Kutilayotgan",
+      "history": "Tarix",
+      "conversations": "Suhbatlar",
+      "notesTags": "Izohlar va teglar"
+    },
+    "empty": {
+      "upcoming": "Kutilayotgan uchrashuvlar yoʻq.",
+      "past": "Oʻtgan uchrashuvlar yoʻq.",
+      "conversations": "Bu mijozga bogʻlangan suhbatlar yoʻq."
+    },
+    "sheet": {
+      "duration": "Davomiyligi",
+      "status": "Holati",
+      "price": "Narxi",
+      "staff": "Xodim",
+      "playground": "Sinov maydoni"
+    },
+    "minutes": "{{count}} daq",
+    "conversationStatus": {
+      "handoff": "Uzatish",
+      "active": "Faol",
+      "closed": "Yopilgan"
+    },
+    "sandbox": "Sinov maydoni",
+    "unassigned": "Tayinlanmagan",
+    "notes": {
+      "label": "Shaxsiy izohlar",
+      "placeholder": "Allergiya, afzalliklar — eslab qolishga arziydigan hamma narsa.",
+      "tags": "Teglar",
+      "addTag": "Teg qoʻshish",
+      "add": "Qoʻshish",
+      "removeTag": "{{tag}} tegini olib tashlash",
+      "saving": "Saqlanmoqda…",
+      "saved": "Saqlandi"
+    },
+    "segment": {
+      "vip": "VIP",
+      "regular": "Doimiy",
+      "new": "Yangi",
+      "dormant": "Faolsiz"
+    },
+    "relative": {
+      "today": "bugun",
+      "tomorrow": "ertaga",
+      "yesterday": "kecha",
+      "inDays": "{{count}} kundan soʻng",
+      "daysAgo": "{{count}} kun oldin",
+      "inWeeks": "{{count}} haftadan soʻng",
+      "weeksAgo": "{{count}} hafta oldin",
+      "inMonths": "{{count}} oydan soʻng",
+      "monthsAgo": "{{count}} oy oldin",
+      "yearsAgo": "{{count}} yil oldin"
+    }
+  },
+  "staff": {
+    "title": "Xodimlar",
+    "descriptionCount_one": "{{count}} ta jamoa aʼzosi. AI mijozlarni toʻgʻridan-toʻgʻri kerakli odamga band qiladi.",
+    "descriptionCount_other": "{{count}} ta jamoa aʼzosi. AI mijozlarni toʻgʻridan-toʻgʻri kerakli odamga band qiladi.",
+    "description": "AI tavsiya qila oladigan, eslatib oʻtadigan va mijozlarni band qiladigan jamoa aʼzolari.",
+    "showInactive": "Nofaollarni koʻrsatish",
+    "addMember": "Jamoa aʼzosini qoʻshish",
+    "noMatching": "Mos xodimlar yoʻq.",
+    "saved": "Saqlandi.",
+    "saving": "Saqlanmoqda",
+    "noServicesAssigned": "Xizmatlar tayinlanmagan",
+    "empty": {
+      "kicker": "Jamoa",
+      "title": "Hali jamoa yoʻq",
+      "body": "Tayyor boʻlganingizda jamoa aʼzosini qoʻshing. VibeReception uni ism bilan tavsiya qila oladi, mijozlarni kerakli odamga band qiladi va jadvallar ustma-ust tushishining oldini oladi.",
+      "addFirst": "Birinchi jamoa aʼzosini qoʻshing"
+    },
+    "policy": {
+      "kicker": "AI tayinlash siyosati",
+      "question": "AI xodimni qanday tanlashi kerak?",
+      "save": "Siyosatni saqlash",
+      "updated": "Siyosat yangilandi.",
+      "options": {
+        "askCustomer": {
+          "title": "Mijozdan soʻrash",
+          "blurb": "AI band qilishdan oldin mijoz qaysi xodimni afzal koʻrishini soʻraydi."
+        },
+        "leaveUnassigned": {
+          "title": "Tayinlamasdan qoldirish",
+          "blurb": "AI hech qachon xodim tayinlamaydi. Bandlarni oʻzingiz taqsimlaysiz."
+        },
+        "autoLeastBooked": {
+          "title": "Avto: eng kam band",
+          "blurb": "AI keyingi 7 kunda eng kam uchrashuvi bor xodimni tayinlaydi."
+        }
+      }
+    },
+    "form": {
+      "editTitle": "Jamoa aʼzosini tahrirlash",
+      "addTitle": "Jamoa aʼzosini qoʻshish",
+      "addSubtitle": "AI uning orqali taklif qila oladigan xizmatlarni tayinlang.",
+      "nameLabel": "Ism",
+      "namePlaceholder": "Maria Smith",
+      "roleLabel": "Lavozim",
+      "rolePlaceholder": "Katta stilist",
+      "descLabel": "Tavsif",
+      "descPlaceholder": "Balayaj va rang korreksiyasiga ixtisoslashgan. Jingalak sochlar bilan 8 yillik tajriba.",
+      "igLabel": "Instagram username",
+      "igPlaceholder": "maria_styles",
+      "noActiveServices": "Hali faol xizmatlar yoʻq. Avval ularni «Sozlamalar → Xizmatlar» boʻlimida qoʻshing.",
+      "assignAria": "{{name}}ni tayinlash",
+      "assigned": "— tayinlangan",
+      "assign": "tayinlash",
+      "statusLabel": "Holati",
+      "active": "Faol",
+      "errors": {
+        "duplicate": "Bunday ismli xodim allaqachon mavjud.",
+        "generic": "Saqlab boʻlmadi. Qayta urinib koʻring.",
+        "nameRequired": "Ism majburiy."
+      }
+    },
+    "tabs": {
+      "services": "Xizmatlar",
+      "schedule": "Jadval"
+    },
+    "hours": {
+      "to": "dan",
+      "dayOff": "Dam olish kuni",
+      "working": "ishlaydi",
+      "off": "dam oladi",
+      "dayAria": "{{day}} — {{state}}"
+    },
+    "timeOff": {
+      "removeAria": "Dam olishni olib tashlash",
+      "start": "Boshlanishi",
+      "end": "Tugashi",
+      "reasonPlaceholder": "Sabab (ixtiyoriy)",
+      "add": "Dam olish qoʻshish"
+    },
+    "weekdays": {
+      "monday": "Dushanba",
+      "tuesday": "Seshanba",
+      "wednesday": "Chorshanba",
+      "thursday": "Payshanba",
+      "friday": "Juma",
+      "saturday": "Shanba",
+      "sunday": "Yakshanba"
+    }
+  },
+  "playground": {
+    "title": "Sinov maydoni",
+    "description": "AIingizni real mijoz xabarlari bilan sinab koʻring. Bu yerdagi hech narsa haqiqiy metrikalar, bandlar yoki mijozlaringizga taʼsir qilmaydi — mijoz Instagramingizga yozganda VibeReception qanday javob berishini xavfsiz koʻrib chiqish maydoni.",
+    "suggestedPrompts": "Tavsiya etilgan xabarlar",
+    "prompt1": "Salom, ertaga soat 15:00 da soch olishga boʻsh joy bormi?",
+    "prompt2": "Narxlaringiz qanday?",
+    "prompt3": "Yakshanba kuni ishlaysizmi?",
+    "prompt4": "Soat 15:00 dagi bandimni bekor qilishim kerak, yordam bera olasizmi?",
+    "handoffTitle": "Odamga uzatildi",
+    "handoffBody": "AI bu suhbatga odam kerak deb qaror qildi — real rejimda mijozga ushlab turuvchi xabar yuborilar va sizga email xabarnoma kelardi. Sinov maydonida bu amallar oʻchirilgan.",
+    "ai": "AI",
+    "you": "Siz",
+    "thinking": "oʻylamoqda…",
+    "inputPlaceholder": "Mijoz sifatida xabar yozing…",
+    "inputAria": "Sinov maydoni xabar maydoni",
+    "send": "Yuborish",
+    "sending": "Yuborilmoqda",
+    "hint": "Enter — yuborish · Shift + Enter — yangi qator",
+    "clearing": "Tozalanmoqda…",
+    "clear": "Suhbatni tozalash"
+  }
+}

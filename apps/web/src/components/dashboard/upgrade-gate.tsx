@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { billingApi } from '@/lib/api-client';
 import { useSubscription } from '@/lib/hooks/use-subscription';
@@ -32,6 +33,7 @@ export function UpgradeBanner({ feature }: { feature: string }) {
 }
 
 function UpgradePrompt({ feature, compact }: { feature: string; compact?: boolean }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const checkoutMutation = useMutation({
     mutationFn: () => billingApi.createCheckoutSession(),
     onSuccess: ({ url }) => {
@@ -44,8 +46,12 @@ function UpgradePrompt({ feature, compact }: { feature: string; compact?: boolea
       <div className="flex items-center gap-4 border border-border bg-accent/[0.03] px-4 py-3 sm:px-6">
         <div className="flex-1 min-w-0">
           <p className="text-[12px] leading-relaxed text-muted-foreground">
-            <span className="font-medium text-foreground">{feature}</span> is available on the Pro
-            plan.
+            <Trans
+              t={t}
+              i18nKey="upgrade.compact"
+              values={{ feature }}
+              components={{ strong: <span className="font-medium text-foreground" /> }}
+            />
           </p>
         </div>
         <button
@@ -57,7 +63,7 @@ function UpgradePrompt({ feature, compact }: { feature: string; compact?: boolea
           {checkoutMutation.isPending ? (
             <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} />
           ) : (
-            'Start free trial'
+            t('upgrade.startTrialShort')
           )}
         </button>
       </div>
@@ -67,7 +73,7 @@ function UpgradePrompt({ feature, compact }: { feature: string; compact?: boolea
   return (
     <div className="flex flex-col items-center justify-center py-16 sm:py-24 px-4">
       <p className="mb-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-        Pro feature
+        {t('upgrade.proFeature')}
       </p>
       <h2
         className="mb-3 text-center font-display text-[28px] font-light italic leading-tight text-foreground sm:text-[36px]"
@@ -77,8 +83,7 @@ function UpgradePrompt({ feature, compact }: { feature: string; compact?: boolea
       </h2>
       <div className="mb-6 h-px w-12 bg-accent" />
       <p className="mb-8 max-w-[400px] text-center text-[13px] leading-relaxed text-muted-foreground">
-        Start your 14-day free trial to unlock {feature.toLowerCase()} and the full AI receptionist
-        experience.
+        {t('upgrade.unlockBody', { feature })}
       </p>
       <button
         type="button"
@@ -89,11 +94,11 @@ function UpgradePrompt({ feature, compact }: { feature: string; compact?: boolea
         {checkoutMutation.isPending ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
         ) : (
-          'Start 14-day free trial'
+          t('upgrade.startTrial')
         )}
       </button>
       <p className="mt-3 text-[11px] italic text-muted-foreground/60">
-        Card required · Cancel anytime
+        {t('upgrade.cardRequired')}
       </p>
     </div>
   );

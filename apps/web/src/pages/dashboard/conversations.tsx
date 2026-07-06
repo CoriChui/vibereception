@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { Loader2, Search, X } from 'lucide-react';
 
@@ -14,13 +15,23 @@ const PAGE_SIZE = 20;
 
 type FilterStatus = 'ALL' | ConversationStatus;
 
-const FILTER_TABS: { value: FilterStatus; label: string; apiStatus?: ConversationStatus }[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'ACTIVE', label: 'Active', apiStatus: 'ACTIVE' },
-  { value: 'CLOSED', label: 'Closed', apiStatus: 'CLOSED' },
+const FILTER_TABS: {
+  value: FilterStatus;
+  labelKey: 'conversations.tabs.all' | 'conversations.tabs.active' | 'conversations.tabs.closed';
+  apiStatus?: ConversationStatus;
+}[] = [
+  { value: 'ALL', labelKey: 'conversations.tabs.all' },
+  { value: 'ACTIVE', labelKey: 'conversations.tabs.active', apiStatus: 'ACTIVE' },
+  { value: 'CLOSED', labelKey: 'conversations.tabs.closed', apiStatus: 'CLOSED' },
 ];
 
+const STATUS_WORD_KEYS = {
+  ACTIVE: 'conversations.statusWord.active',
+  CLOSED: 'conversations.statusWord.closed',
+} as const;
+
 export default function ConversationsPage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [activeFilter, setActiveFilter] = useState<FilterStatus>('ALL');
   const [searchInput, setSearchInput] = useState('');
   const search = useDebounce(searchInput.trim());
@@ -74,8 +85,8 @@ export default function ConversationsPage() {
   const allCount = countQueries[0]?.data?.pagination.total ?? 0;
   const description =
     allCount > 0
-      ? `${allCount} conversation${allCount !== 1 ? 's' : ''} handled by VibeReception.`
-      : 'Every message VibeReception handles on your behalf lives here.';
+      ? t('conversations.countDescription', { count: allCount })
+      : t('conversations.emptyDescription');
 
   const { scrollRef, sentinelRef } = useInfiniteScroll({
     hasNextPage,
@@ -90,19 +101,19 @@ export default function ConversationsPage() {
   return (
     <div className="flex h-full flex-col max-w-4xl">
       <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
-        <PageHeader title="Conversations" description={description} />
+        <PageHeader title={t('conversations.title')} description={description} />
 
         {aiAutoReply === false && (
           <div className="flex items-center gap-3 border border-border bg-accent/[0.04] px-4 py-3">
             <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-muted-foreground/40" />
             <p className="flex-1 text-[12px] leading-relaxed text-muted-foreground">
-              AI auto-reply is off. Messages are saved but the AI is not responding.
+              {t('conversations.autoReplyOff')}
             </p>
             <a
               href="/dashboard/settings"
               className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-accent transition-colors hover:text-foreground"
             >
-              Enable
+              {t('conversations.enable')}
             </a>
           </div>
         )}
@@ -116,7 +127,7 @@ export default function ConversationsPage() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name or message..."
+            placeholder={t('conversations.searchPlaceholder')}
             className="w-full bg-transparent py-2.5 pl-6 pr-8 text-[14px] text-foreground placeholder:text-muted-foreground/40 border-b border-border focus:border-accent focus:outline-none transition-colors"
           />
           {searchInput && (
@@ -131,7 +142,7 @@ export default function ConversationsPage() {
         </div>
 
         <div className="flex items-center gap-4 sm:gap-6 md:gap-10 border-b border-border overflow-x-auto overflow-y-hidden">
-          {FILTER_TABS.map(({ value, label }, idx) => {
+          {FILTER_TABS.map(({ value, labelKey }, idx) => {
             const active = activeFilter === value;
             const countQuery = countQueries[idx];
             const count = countQuery?.data?.pagination.total;
@@ -148,7 +159,7 @@ export default function ConversationsPage() {
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <span>{label}</span>
+                <span>{t(labelKey)}</span>
                 {count !== undefined && count > 0 && (
                   <span
                     className={cn(
@@ -174,7 +185,7 @@ export default function ConversationsPage() {
 
         {isError && (
           <div className="flex items-center justify-center py-16 text-sm text-destructive">
-            Failed to load conversations.
+            {t('conversations.loadError')}
           </div>
         )}
 
@@ -184,15 +195,15 @@ export default function ConversationsPage() {
               className="font-display text-[20px] font-light italic leading-snug text-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
             >
-              No conversations yet
+              {t('conversations.emptyTitle')}
             </p>
             <p
               className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
               {activeFilter === 'ALL'
-                ? 'Conversations will appear here once customers reach out.'
-                : `No ${activeFilter.toLowerCase()} conversations at the moment.`}
+                ? t('conversations.emptyAll')
+                : t('conversations.emptyFiltered', { status: t(STATUS_WORD_KEYS[activeFilter]) })}
             </p>
           </div>
         )}

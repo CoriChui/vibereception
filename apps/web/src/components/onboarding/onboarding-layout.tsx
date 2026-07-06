@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth-context';
 import { OnboardingStepper } from './onboarding-stepper';
 
@@ -26,6 +27,7 @@ export function OnboardingLayout({
 }: OnboardingLayoutProps) {
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const { t } = useTranslation(['onboarding', 'common']);
 
   async function handleSignOut() {
     await logout();
@@ -49,7 +51,7 @@ export function OnboardingLayout({
           }}
           className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
         >
-          Sign Out
+          {t('layout.signOut')}
         </button>
       </header>
 

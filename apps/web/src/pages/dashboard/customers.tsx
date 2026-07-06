@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Loader2, Search, X } from 'lucide-react';
 
@@ -12,10 +14,11 @@ import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 25;
 
-function sourceLabel(provider: string | null): string {
+function sourceLabel(provider: string | null, t: TFunction<'dashboard'>): string {
   if (!provider) return '';
   const normalized = provider.trim().toUpperCase();
   switch (normalized) {
+    // Brand / proper nouns — never translated.
     case 'GOOGLE_CALENDAR':
       return 'Google Calendar';
     case 'CALENDLY':
@@ -25,13 +28,13 @@ function sourceLabel(provider: string | null): string {
     case 'APPLE_CALENDAR':
       return 'Apple Calendar';
     case 'BUILT_IN':
-      return 'Built-in';
+      return t('customers.source.builtIn');
     case 'AI':
     case 'AI_BOT':
-      return 'AI booking';
+      return t('customers.source.aiBooking');
     case 'WALK_IN':
     case 'WALKIN':
-      return 'Walk-in';
+      return t('customers.source.walkIn');
     case 'SMART_IMPORT':
     case 'SMART_IMPORT_CSV':
     case 'SMART_IMPORT_PDF':
@@ -39,7 +42,7 @@ function sourceLabel(provider: string | null): string {
     case 'SMART_IMPORT_PASTE':
     case 'IMPORT':
     case 'IMPORTED':
-      return 'Imported';
+      return t('customers.source.imported');
     default:
       return normalized
         .toLowerCase()
@@ -63,6 +66,17 @@ function segmentOf(c: CustomerListItem): Segment {
   return null;
 }
 
+// VIP stays literal; the rest resolve to translation keys.
+const SEGMENT_LABEL_KEYS = {
+  NEW: 'customers.segment.new',
+  REGULAR: 'customers.segment.regular',
+  DORMANT: 'customers.segment.dormant',
+} as const;
+
+function segmentLabel(seg: Exclude<Segment, null>, t: TFunction<'dashboard'>): string {
+  return seg === 'VIP' ? 'VIP' : t(SEGMENT_LABEL_KEYS[seg]);
+}
+
 function segmentClass(seg: Exclude<Segment, null>): string {
   switch (seg) {
     case 'VIP':
@@ -77,6 +91,7 @@ function segmentClass(seg: Exclude<Segment, null>): string {
 }
 
 export default function CustomersPage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [searchInput, setSearchInput] = useState('');
   const search = useDebounce(searchInput.trim());
 
@@ -106,14 +121,12 @@ export default function CustomersPage() {
   });
 
   const description =
-    total > 0
-      ? `${total.toLocaleString()} customer${total !== 1 ? 's' : ''} across every booking source.`
-      : 'Customers from every booking source — imports, AI bookings, and live DMs — appear here.';
+    total > 0 ? t('customers.countDescription', { count: total }) : t('customers.emptyDescription');
 
   return (
     <div className="flex h-full flex-col max-w-4xl">
       <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
-        <PageHeader title="Customers" description={description} />
+        <PageHeader title={t('customers.title')} description={description} />
 
         <div className="relative border-b border-border">
           <Search
@@ -124,7 +137,7 @@ export default function CustomersPage() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Name, phone, or email..."
+            placeholder={t('customers.searchPlaceholder')}
             className="w-full bg-transparent py-2.5 pl-6 pr-8 text-[14px] text-foreground placeholder:text-muted-foreground/40 focus:outline-none transition-colors"
           />
           {searchInput && (
@@ -148,7 +161,7 @@ export default function CustomersPage() {
 
         {isError && (
           <div className="flex items-center justify-center py-16 text-sm text-destructive">
-            Failed to load customers.
+            {t('customers.loadError')}
           </div>
         )}
 
@@ -158,15 +171,15 @@ export default function CustomersPage() {
               className="font-display text-[20px] font-light italic leading-snug text-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
             >
-              {search ? 'No matches' : 'No customers yet'}
+              {search ? t('customers.emptyNoMatch') : t('customers.emptyNone')}
             </p>
             <p
               className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
               {search
-                ? `Nothing matches "${search}".`
-                : 'Connect a booking provider or run Smart Import to seed your customer list.'}
+                ? t('customers.emptyNoMatchDesc', { query: search })
+                : t('customers.emptyNoneDesc')}
             </p>
           </div>
         )}
@@ -187,15 +200,15 @@ export default function CustomersPage() {
 }
 
 function CustomerRow({ customer, first }: { customer: CustomerListItem; first: boolean }) {
-  const displayName = customer.name?.trim() || customer.phone || customer.email || 'Anonymous';
-  const kicker = customer.isSandbox ? 'Sandbox' : sourceLabel(customer.provider);
+  const { t } = useTranslation(['dashboard', 'common']);
+  const displayName =
+    customer.name?.trim() || customer.phone || customer.email || t('customers.anonymous');
+  const kicker = customer.isSandbox ? t('customers.sandbox') : sourceLabel(customer.provider, t);
 
   const contact =
     customer.phone ?? customer.email ?? (customer.instagramId ? `@${customer.instagramId}` : null);
 
-  const bookingLabel = `${customer.bookingCount} ${
-    customer.bookingCount === 1 ? 'booking' : 'bookings'
-  }`;
+  const bookingLabel = t('customers.bookingsCount', { count: customer.bookingCount });
   const lastSeen = formatRelativeDays(customer.lastSeenAt);
 
   const segment = segmentOf(customer);
@@ -224,7 +237,7 @@ function CustomerRow({ customer, first }: { customer: CustomerListItem; first: b
         {customer.isSandbox && (
           <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.25em] text-accent/70">
             <span aria-hidden="true" className="block h-[6px] w-[6px] rounded-full bg-accent/40" />
-            Playground
+            {t('customers.playground')}
           </span>
         )}
       </div>
@@ -246,7 +259,7 @@ function CustomerRow({ customer, first }: { customer: CustomerListItem; first: b
               segmentClass(segment),
             )}
           >
-            {segment}
+            {segmentLabel(segment, t)}
           </span>
         )}
       </div>

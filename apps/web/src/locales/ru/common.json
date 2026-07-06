@@ -1,0 +1,59 @@
+{
+  "appName": "VibeReception",
+  "actions": {
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "delete": "Удалить",
+    "edit": "Изменить",
+    "close": "Закрыть",
+    "confirm": "Подтвердить",
+    "back": "Назад",
+    "next": "Далее",
+    "continue": "Продолжить",
+    "retry": "Повторить",
+    "search": "Поиск",
+    "add": "Добавить",
+    "remove": "Убрать",
+    "copy": "Копировать",
+    "copied": "Скопировано",
+    "done": "Готово",
+    "connect": "Подключить",
+    "disconnect": "Отключить"
+  },
+  "states": {
+    "loading": "Загрузка…",
+    "saving": "Сохранение…",
+    "empty": "Пока пусто",
+    "error": "Что-то пошло не так",
+    "noResults": "Ничего не найдено"
+  },
+  "language": {
+    "label": "Язык",
+    "switch": "Сменить язык"
+  },
+  "time": {
+    "today": "сегодня",
+    "yesterday": "вчера",
+    "justNow": "только что",
+    "daysAgo_one": "{{count}} день назад",
+    "daysAgo_few": "{{count}} дня назад",
+    "daysAgo_many": "{{count}} дней назад",
+    "daysAgo_other": "{{count}} дней назад",
+    "weeksAgo_one": "{{count}} неделю назад",
+    "weeksAgo_few": "{{count}} недели назад",
+    "weeksAgo_many": "{{count}} недель назад",
+    "weeksAgo_other": "{{count}} недель назад",
+    "monthsAgo_one": "{{count}} месяц назад",
+    "monthsAgo_few": "{{count}} месяца назад",
+    "monthsAgo_many": "{{count}} месяцев назад",
+    "monthsAgo_other": "{{count}} месяцев назад",
+    "yearsAgo_one": "{{count}} год назад",
+    "yearsAgo_few": "{{count}} года назад",
+    "yearsAgo_many": "{{count}} лет назад",
+    "yearsAgo_other": "{{count}} лет назад",
+    "minutesAgoShort": "{{count}} мин назад",
+    "hoursAgoShort": "{{count}} ч назад",
+    "daysAgoShort": "{{count}} д назад"
+  },
+  "optional": "(необязательно)"
+}

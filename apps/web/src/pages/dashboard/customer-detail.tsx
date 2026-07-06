@@ -14,6 +14,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, X } from 'lucide-react';
 import { useMobileTitle } from '@/layouts/dashboard-layout';
@@ -77,23 +79,23 @@ function deriveSegments(stats: CustomerStats): Segment[] {
 
 // ── Small formatters ────────────────────────────────────────────────────
 
-function formatRelative(iso: string): string {
+function formatRelative(iso: string, t: TFunction<'dashboard'>): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   if (days < 0) {
     const abs = Math.abs(days);
-    if (abs < 1) return 'today';
-    if (abs === 1) return 'tomorrow';
-    if (abs < 7) return `in ${abs}d`;
-    if (abs < 30) return `in ${Math.floor(abs / 7)}w`;
-    return `in ${Math.floor(abs / 30)}mo`;
+    if (abs < 1) return t('customerDetail.relative.today');
+    if (abs === 1) return t('customerDetail.relative.tomorrow');
+    if (abs < 7) return t('customerDetail.relative.inDays', { count: abs });
+    if (abs < 30) return t('customerDetail.relative.inWeeks', { count: Math.floor(abs / 7) });
+    return t('customerDetail.relative.inMonths', { count: Math.floor(abs / 30) });
   }
-  if (days < 1) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days}d ago`;
-  if (days < 30) return `${Math.floor(days / 7)}w ago`;
-  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-  return `${Math.floor(days / 365)}y ago`;
+  if (days < 1) return t('customerDetail.relative.today');
+  if (days === 1) return t('customerDetail.relative.yesterday');
+  if (days < 7) return t('customerDetail.relative.daysAgo', { count: days });
+  if (days < 30) return t('customerDetail.relative.weeksAgo', { count: Math.floor(days / 7) });
+  if (days < 365) return t('customerDetail.relative.monthsAgo', { count: Math.floor(days / 30) });
+  return t('customerDetail.relative.yearsAgo', { count: Math.floor(days / 365) });
 }
 
 function formatMoney(cents: number): string {
@@ -157,11 +159,12 @@ function StaffInitialChip({
   staffName: string | null;
   staffId: string | null;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   if (!staffName) {
     return (
       <span
-        aria-label="Unassigned"
-        title="Unassigned"
+        aria-label={t('customerDetail.unassigned')}
+        title={t('customerDetail.unassigned')}
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border text-[8px] text-muted-foreground/60"
       >
         —
@@ -185,15 +188,32 @@ function StaffInitialChip({
 
 // ── Status pill (terminal bookings) ─────────────────────────────────────
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  CONFIRMED: 'Confirmed',
-  CANCELLED: 'Cancelled',
-  COMPLETED: 'Completed',
-  NO_SHOW: 'No-show',
-};
+const BOOKING_STATUS_KEYS = {
+  PENDING: 'bookingStatus.pending',
+  CONFIRMED: 'bookingStatus.confirmed',
+  CANCELLED: 'bookingStatus.cancelled',
+  COMPLETED: 'bookingStatus.completed',
+  NO_SHOW: 'bookingStatus.noShow',
+} as const;
+
+function bookingStatusLabel(status: string, t: TFunction<'dashboard'>): string {
+  return status in BOOKING_STATUS_KEYS
+    ? t(BOOKING_STATUS_KEYS[status as keyof typeof BOOKING_STATUS_KEYS])
+    : status;
+}
+
+const SEGMENT_LABEL_KEYS = {
+  REGULAR: 'customerDetail.segment.regular',
+  NEW: 'customerDetail.segment.new',
+  DORMANT: 'customerDetail.segment.dormant',
+} as const;
+
+function segmentLabel(seg: Segment, t: TFunction<'dashboard'>): string {
+  return seg === 'VIP' ? 'VIP' : t(SEGMENT_LABEL_KEYS[seg]);
+}
 
 function StatusPill({ status }: { status: string }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const tone =
     status === 'CANCELLED' || status === 'NO_SHOW'
       ? 'text-destructive/80'
@@ -202,7 +222,7 @@ function StatusPill({ status }: { status: string }) {
         : 'text-foreground';
   return (
     <span className={cn('text-[10px] font-medium uppercase tracking-[0.22em]', tone)}>
-      {STATUS_LABEL[status] ?? status}
+      {bookingStatusLabel(status, t)}
     </span>
   );
 }
@@ -210,10 +230,11 @@ function StatusPill({ status }: { status: string }) {
 // ── Segment kicker ──────────────────────────────────────────────────────
 
 function SegmentKicker({ segments }: { segments: Segment[] }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   if (segments.length === 0) {
     return (
       <span className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/70">
-        Customer
+        {t('customerDetail.customer')}
       </span>
     );
   }
@@ -222,7 +243,7 @@ function SegmentKicker({ segments }: { segments: Segment[] }) {
       {segments.map((seg, i) => (
         <span key={seg} className="flex items-center gap-3">
           {i > 0 && <span aria-hidden="true" className="h-px w-3 bg-accent/40" />}
-          {seg}
+          {segmentLabel(seg, t)}
         </span>
       ))}
     </span>
@@ -232,6 +253,7 @@ function SegmentKicker({ segments }: { segments: Segment[] }) {
 // ── Page ────────────────────────────────────────────────────────────────
 
 export default function CustomerDetailPage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
 
@@ -260,7 +282,7 @@ export default function CustomerDetailPage() {
     return (
       <div className="max-w-4xl space-y-8 p-4 sm:p-6 md:p-10">
         <p className="text-sm text-destructive">
-          {error instanceof Error ? error.message : 'Failed to load customer.'}
+          {error instanceof Error ? error.message : t('customerDetail.loadError')}
         </p>
       </div>
     );
@@ -286,8 +308,10 @@ function CustomerDetailView({
   detail: CustomerDetail;
   onInvalidate: () => void;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { customer, bookings, conversations, stats } = detail;
-  const displayName = customer.name?.trim() || customer.phone || customer.email || 'Anonymous';
+  const displayName =
+    customer.name?.trim() || customer.phone || customer.email || t('customers.anonymous');
   const segments = useMemo(() => deriveSegments(stats), [stats]);
   useMobileTitle(displayName);
   const [selectedBooking, setSelectedBooking] = useState<CustomerBookingSummary | null>(null);
@@ -323,7 +347,7 @@ function CustomerDetailView({
         {customer.isSandbox && (
           <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
             <span aria-hidden="true" className="block h-[6px] w-[6px] rounded-full bg-accent/40" />
-            Sandbox customer
+            {t('customerDetail.sandboxCustomer')}
           </span>
         )}
       </div>
@@ -332,36 +356,36 @@ function CustomerDetailView({
       <section>
         <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
           <StatCard
-            label="Bookings"
+            label={t('customerDetail.stats.bookings')}
             value={stats.lifetimeBookingCount}
             description={
               stats.upcomingCount > 0
-                ? `${stats.upcomingCount} upcoming`
-                : 'Lifetime across all sources'
+                ? t('customerDetail.stats.upcoming', { count: stats.upcomingCount })
+                : t('customerDetail.stats.lifetimeAllSources')
             }
           />
           <StatCard
-            label="Lifetime value"
+            label={t('customerDetail.stats.lifetimeValue')}
             value={formatMoney(stats.lifetimeValueCents)}
-            description="Booked and realised revenue"
+            description={t('customerDetail.stats.lifetimeValueDesc')}
           />
           <StatCard
-            label="First seen"
+            label={t('customerDetail.stats.firstSeen')}
             value={formatMonth(stats.firstSeenAt)}
-            description={formatRelative(stats.firstSeenAt)}
+            description={formatRelative(stats.firstSeenAt, t)}
           />
           <StatCard
-            label="Last visit"
-            value={formatRelative(stats.lastSeenAt)}
+            label={t('customerDetail.stats.lastVisit')}
+            value={formatRelative(stats.lastSeenAt, t)}
             description={formatMonth(stats.lastSeenAt)}
           />
         </div>
       </section>
 
       {/* ── Upcoming bookings ──────────────────────────────── */}
-      <SectionDivider title="Upcoming" count={upcoming.length} />
+      <SectionDivider title={t('customerDetail.sections.upcoming')} count={upcoming.length} />
       {upcoming.length === 0 ? (
-        <EmptyHint>No upcoming appointments.</EmptyHint>
+        <EmptyHint>{t('customerDetail.empty.upcoming')}</EmptyHint>
       ) : (
         <div className="divide-y divide-border">
           {upcoming.map((b) => (
@@ -371,9 +395,9 @@ function CustomerDetailView({
       )}
 
       {/* ── Past bookings ──────────────────────────────────── */}
-      <SectionDivider title="History" count={past.length} />
+      <SectionDivider title={t('customerDetail.sections.history')} count={past.length} />
       {past.length === 0 ? (
-        <EmptyHint>No past appointments.</EmptyHint>
+        <EmptyHint>{t('customerDetail.empty.past')}</EmptyHint>
       ) : (
         <div className="divide-y divide-border">
           {past.map((b) => (
@@ -398,31 +422,30 @@ function CustomerDetailView({
                 <div className="grid grid-cols-2 gap-px bg-border">
                   <div className="bg-background p-4 sm:p-5">
                     <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-                      Duration
+                      {t('customerDetail.sheet.duration')}
                     </p>
                     <p
                       className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
                       style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
                     >
-                      {selectedBooking.durationMinutes} min
+                      {t('customerDetail.minutes', { count: selectedBooking.durationMinutes })}
                     </p>
                   </div>
                   <div className="bg-background p-4 sm:p-5">
                     <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-                      Status
+                      {t('customerDetail.sheet.status')}
                     </p>
                     <p
                       className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
                       style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
                     >
-                      {selectedBooking.status.charAt(0) +
-                        selectedBooking.status.slice(1).toLowerCase()}
+                      {bookingStatusLabel(selectedBooking.status, t)}
                     </p>
                   </div>
                   {selectedBooking.priceCents != null && selectedBooking.priceCents > 0 && (
                     <div className="bg-background p-4 sm:p-5">
                       <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-                        Price
+                        {t('customerDetail.sheet.price')}
                       </p>
                       <p
                         className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
@@ -435,7 +458,7 @@ function CustomerDetailView({
                   {selectedBooking.staffMemberName && (
                     <div className="bg-background p-4 sm:p-5">
                       <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-                        Staff
+                        {t('customerDetail.sheet.staff')}
                       </p>
                       <p
                         className="mt-2 font-display text-[20px] sm:text-[24px] font-light italic text-foreground"
@@ -453,7 +476,7 @@ function CustomerDetailView({
                       aria-hidden="true"
                       className="block h-[6px] w-[6px] rounded-full bg-accent/40"
                     />
-                    Playground
+                    {t('customerDetail.sheet.playground')}
                   </span>
                 )}
               </div>
@@ -463,9 +486,12 @@ function CustomerDetailView({
       </EditorialSheet>
 
       {/* ── Conversations ──────────────────────────────────── */}
-      <SectionDivider title="Conversations" count={conversations.length} />
+      <SectionDivider
+        title={t('customerDetail.sections.conversations')}
+        count={conversations.length}
+      />
       {conversations.length === 0 ? (
-        <EmptyHint>No conversations linked to this customer.</EmptyHint>
+        <EmptyHint>{t('customerDetail.empty.conversations')}</EmptyHint>
       ) : (
         <div className="divide-y divide-border">
           {conversations.map((c) => (
@@ -475,7 +501,7 @@ function CustomerDetailView({
       )}
 
       {/* ── Notes + tags ───────────────────────────────────── */}
-      <SectionDivider title="Notes & tags" />
+      <SectionDivider title={t('customerDetail.sections.notesTags')} />
       <NotesEditor customer={customer} onSaved={onInvalidate} />
     </div>
   );
@@ -554,7 +580,19 @@ function BookingRow({
 
 // ── Conversation row ────────────────────────────────────────────────────
 
+const CONVERSATION_STATUS_KEYS = {
+  ACTIVE: 'customerDetail.conversationStatus.active',
+  CLOSED: 'customerDetail.conversationStatus.closed',
+} as const;
+
 function ConversationRow({ conversation }: { conversation: CustomerConversationSummary }) {
+  const { t } = useTranslation(['dashboard', 'common']);
+  const statusLabel =
+    conversation.assignedTo === 'HUMAN' && conversation.status !== 'CLOSED'
+      ? t('customerDetail.conversationStatus.handoff')
+      : conversation.status in CONVERSATION_STATUS_KEYS
+        ? t(CONVERSATION_STATUS_KEYS[conversation.status as keyof typeof CONVERSATION_STATUS_KEYS])
+        : conversation.status;
   return (
     <Link
       to={`/dashboard/conversations/${conversation.id}`}
@@ -578,13 +616,11 @@ function ConversationRow({ conversation }: { conversation: CustomerConversationS
                   : 'text-foreground',
             )}
           >
-            {conversation.assignedTo === 'HUMAN' && conversation.status !== 'CLOSED'
-              ? 'Handoff'
-              : conversation.status}
+            {statusLabel}
           </span>
           {conversation.isSandbox && (
             <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
-              Sandbox
+              {t('customerDetail.sandbox')}
             </span>
           )}
         </div>
@@ -593,7 +629,7 @@ function ConversationRow({ conversation }: { conversation: CustomerConversationS
         )}
       </div>
       <span className="shrink-0 text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-        {formatRelative(conversation.lastContactAt)}
+        {formatRelative(conversation.lastContactAt, t)}
       </span>
     </Link>
   );
@@ -614,6 +650,7 @@ function NotesEditor({
   customer: CustomerDetail['customer'];
   onSaved: () => void;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { initialNotes, initialTags } = useMemo(
     () => ({
       initialNotes: readAttr<string | null>(customer.attributes, 'notes', null) ?? '',
@@ -681,17 +718,17 @@ function NotesEditor({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <EditorialField label="Private notes" htmlFor="customer-notes">
+      <EditorialField label={t('customerDetail.notes.label')} htmlFor="customer-notes">
         <EditorialTextarea
           id="customer-notes"
           rows={3}
-          placeholder="Allergies, preferences, anything worth remembering."
+          placeholder={t('customerDetail.notes.placeholder')}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
       </EditorialField>
 
-      <EditorialField label="Tags" htmlFor="customer-tag-input">
+      <EditorialField label={t('customerDetail.notes.tags')} htmlFor="customer-tag-input">
         <div className="space-y-3">
           {tags.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -704,7 +741,7 @@ function NotesEditor({
                   <button
                     type="button"
                     onClick={() => removeTag(tag)}
-                    aria-label={`Remove tag ${tag}`}
+                    aria-label={t('customerDetail.notes.removeTag', { tag })}
                     className="text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <X className="h-3 w-3" strokeWidth={1.5} />
@@ -716,7 +753,7 @@ function NotesEditor({
           <div className="flex items-end gap-4">
             <EditorialInput
               id="customer-tag-input"
-              placeholder="Add a tag"
+              placeholder={t('customerDetail.notes.addTag')}
               value={draftTag}
               onChange={(e) => setDraftTag(e.target.value)}
               onKeyDown={(e) => {
@@ -728,7 +765,7 @@ function NotesEditor({
               maxLength={32}
             />
             <EditorialCancelButton type="button" onClick={addTag}>
-              Add
+              {t('customerDetail.notes.add')}
             </EditorialCancelButton>
           </div>
         </div>
@@ -736,7 +773,9 @@ function NotesEditor({
 
       {saveStatus !== 'idle' && (
         <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent/70">
-          {saveStatus === 'saving' ? 'Saving…' : 'Saved'}
+          {saveStatus === 'saving'
+            ? t('customerDetail.notes.saving')
+            : t('customerDetail.notes.saved')}
         </p>
       )}
     </div>

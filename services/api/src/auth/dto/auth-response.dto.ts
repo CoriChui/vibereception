@@ -39,6 +39,9 @@ export class AuthUserDto {
   @ApiProperty()
   role!: string;
 
+  @ApiProperty({ description: 'UI language preference: en | ru | uz' })
+  locale!: string;
+
   @ApiProperty()
   activeSubscriptionCount!: number;
 

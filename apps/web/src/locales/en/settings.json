@@ -1,0 +1,123 @@
+{
+  "header": {
+    "title": "Settings"
+  },
+  "tabs": {
+    "profile": "Profile",
+    "services": "Services",
+    "booking": "Booking",
+    "voice": "Voice",
+    "billing": "Billing"
+  },
+  "saveChanges": "Save changes",
+  "saved": "Saved.",
+  "oauth": {
+    "reactivated_one": "Your {{count}} {{provider}} service is active again.",
+    "reactivated_other": "Your {{count}} {{provider}} services are active again.",
+    "connectedNeedsImport": "Connected to {{provider}}. Import your services to start booking.",
+    "importServices": "Import services",
+    "connected": "Connected to {{provider}}."
+  },
+  "instagram": {
+    "imported": "Salon info imported from @{{handle}}.",
+    "connectedAs": "Connected as <u>@{{handle}}</u>",
+    "notConnected": "No Instagram account connected.",
+    "disconnected": "Instagram disconnected."
+  },
+  "profile": {
+    "description": "Update your salon information, business hours, and contact details."
+  },
+  "services": {
+    "description": "Manage the services your salon offers. These are used by VibeReception to answer booking questions."
+  },
+  "booking": {
+    "description": "Connect your calendar and re-import booking history.",
+    "importTitle": "Import historical data",
+    "importBody": "Import bookings and customers from a CSV export or pasted text. Works with any booking system.",
+    "importCta": "Import →",
+    "importSuccess": "Data imported successfully."
+  },
+  "voice": {
+    "description": "Shape how VibeReception speaks on your behalf."
+  },
+  "notifications": {
+    "aiHeading": "AI",
+    "heading": "Notifications",
+    "autoReply": {
+      "label": "AI auto-reply",
+      "hint": "When enabled, the AI automatically responds to Instagram DMs. Turn off to handle messages manually."
+    },
+    "reengage": {
+      "label": "AI re-engage timeout (minutes)",
+      "hint": "After you take over a conversation, if you don't reply within this many minutes, AI will automatically re-engage. Set to 0 to disable."
+    },
+    "handoff": {
+      "label": "Email on handoff",
+      "hint": "Get notified when AI escalates a conversation to you."
+    },
+    "booking": {
+      "label": "Email on new booking",
+      "hint": "Get notified when AI creates a booking on your behalf."
+    }
+  },
+  "danger": {
+    "title": "Danger zone",
+    "deleteAllData": "Delete all data",
+    "deleteAllBody": "Permanently delete your salon, all conversations, bookings, customers, staff, and connected integrations. This cannot be undone.",
+    "deleteEverything": "Delete everything",
+    "deleting": "Deleting...",
+    "confirmTitle": "Delete everything?",
+    "confirmBody": "This will permanently delete your salon and all associated data. Type your salon name to confirm.",
+    "salonNameLabel": "Salon name"
+  },
+  "billing": {
+    "description": "Manage your plan and billing information.",
+    "currentPlan": "Current plan",
+    "planPro": "VibeReception Pro",
+    "planFreeTrial": "Free trial",
+    "planNotSubscribed": "Not subscribed",
+    "trialEnds_one": "Your free trial ends in <b>{{count}} day</b>.",
+    "trialEnds_other": "Your free trial ends in <b>{{count}} days</b>.",
+    "trialEndsWithDate_one": "Your free trial ends in <b>{{count}} day</b> — on <b>{{date}}</b>.",
+    "trialEndsWithDate_other": "Your free trial ends in <b>{{count}} days</b> — on <b>{{date}}</b>.",
+    "activePlan": "Active — <b>$399/month</b>.",
+    "activePlanRenews": "Active — <b>$399/month</b>, renews on <b>{{date}}</b>.",
+    "cancelNotice": "Your subscription is set to cancel at the end of the current billing period.",
+    "noSubscription": "You don't have an active subscription. Upgrade below to unlock the AI receptionist.",
+    "manageBilling": "Manage billing",
+    "startTrial": "Start 14-day free trial",
+    "trialNote": "Card required · Cancel anytime during the trial",
+    "whatYouGet": "What you get",
+    "headline": "A receptionist that never sleeps.",
+    "subheadline": "VibeReception Pro turns every Instagram DM into a confirmed booking on your calendar — without you lifting a finger.",
+    "perMonth": " / month",
+    "trialTagline": "14-day free trial · Cancel anytime",
+    "startFreeTrial": "Start free trial",
+    "benefits": {
+      "answer": {
+        "title": "Answer every DM instantly",
+        "description": "Customers get replies in seconds — at 2am, on your day off, while you're with a client. No more missed messages buried at the bottom of your inbox."
+      },
+      "convert": {
+        "title": "Turn conversations into bookings",
+        "description": "The AI reads customer intent, checks your calendar availability, and creates the appointment automatically. You just see it appear on the dashboard."
+      },
+      "tone": {
+        "title": "Sounds like your salon",
+        "description": "Train the AI on your tone of voice in under a minute. Every reply matches how you actually talk — casual, warm, professional, your call."
+      },
+      "calendar": {
+        "title": "Works with your existing calendar",
+        "description": "Calendly, Google Calendar, Square Appointments, Apple Calendar, or our built-in scheduler — pick one, the AI handles the rest. No need to switch tools."
+      },
+      "afterHours": {
+        "title": "Capture after-hours demand",
+        "description": "40% of salon bookings happen outside business hours. Your Instagram is always open — now your receptionist is too."
+      },
+      "handoff": {
+        "title": "Human handoff when it matters",
+        "description": "Complex requests, complaints, and special asks escalate to you with full conversation context. Nothing important slips through."
+      }
+    }
+  }
+}

@@ -1,0 +1,496 @@
+{
+  "nav": {
+    "overview": "Обзор",
+    "playground": "Песочница",
+    "conversations": "Диалоги",
+    "leads": "Лиды",
+    "bookings": "Записи",
+    "customers": "Клиенты",
+    "staff": "Сотрудники",
+    "settings": "Настройки",
+    "salon": "Салон",
+    "navigation": "Навигация",
+    "signOut": "Выйти",
+    "openMenu": "Открыть меню"
+  },
+  "connectInstagram": {
+    "title": "Подключите Instagram, чтобы запуститься",
+    "body": "Ваш AI-администратор отвечает на сообщения в Instagram — подключите аккаунт, чтобы начать.",
+    "button": "Подключить Instagram"
+  },
+  "bookingStatus": {
+    "pending": "Ожидает",
+    "confirmed": "Подтверждено",
+    "cancelled": "Отменено",
+    "completed": "Завершено",
+    "noShow": "Неявка"
+  },
+  "statusBadge": {
+    "active": "Активен",
+    "closed": "Закрыт",
+    "new": "Новый",
+    "engaged": "В работе",
+    "booked": "Записан",
+    "lost": "Потерян"
+  },
+  "messageBubble": {
+    "customer": "Клиент",
+    "staff": "Сотрудник",
+    "ai": "AI",
+    "flagged": "AI пометил это сообщение для проверки"
+  },
+  "replyForm": {
+    "label": "Ответ",
+    "placeholderDisabled": "Диалог доступен только для чтения",
+    "placeholderActive": "Введите ответ… (⌘+Enter — отправить)",
+    "submit": "Отправить ответ",
+    "sendError": "Не удалось отправить ответ. Попробуйте ещё раз."
+  },
+  "timeline": {
+    "serviceFallback": "запись",
+    "booked": "AI записал: {{service}}",
+    "cancelled": "AI отменил: {{service}}",
+    "rescheduled": "AI перенёс: {{service}}",
+    "escalated": "AI передал человеку",
+    "checkedAvailability": "AI проверил доступность",
+    "slotsFound_one": "Найден {{count}} слот",
+    "slotsFound_few": "Найдено {{count}} слота",
+    "slotsFound_many": "Найдено {{count}} слотов",
+    "slotsFound_other": "Найдено {{count}} слотов"
+  },
+  "upgrade": {
+    "proFeature": "Функция Pro",
+    "compact": "<strong>{{feature}}</strong> доступна в тарифе Pro.",
+    "unlockBody": "Начните 14-дневный бесплатный период, чтобы разблокировать {{feature}} и все возможности AI-администратора.",
+    "startTrialShort": "Начать бесплатный период",
+    "startTrial": "Начать 14-дневный бесплатный период",
+    "cardRequired": "Нужна карта · Отмена в любой момент",
+    "features": {
+      "leadTracking": "Отслеживание лидов",
+      "customerManagement": "Управление клиентами",
+      "bookingManagement": "Управление записями"
+    }
+  },
+  "home": {
+    "title": "Обзор",
+    "greeting": "Здравствуйте, {{name}}",
+    "description": "Всё, что VibeReception делает для вас, — с одного взгляда.",
+    "upgradeFeature": "AI-администратор",
+    "sections": {
+      "today": "Сегодня",
+      "thisWeek": "Эта неделя",
+      "thisMonth": "Этот месяц",
+      "needsReview": "Требует проверки",
+      "breakdown": "Разбивка"
+    },
+    "today": {
+      "newDms": "Новые сообщения",
+      "newDmsDesc": "Получено сегодня",
+      "aiReplied": "Ответов AI",
+      "aiRepliedDesc": "Отправлено сегодня",
+      "newBookings": "Новые записи",
+      "newBookingsDesc": "Создано сегодня",
+      "needsAttention": "Требует внимания",
+      "needsAttentionDesc": "Ожидает вашего ответа"
+    },
+    "week": {
+      "conversations": "Диалоги",
+      "conversationsDesc": "Последние 7 дней",
+      "bookings": "Записи",
+      "conversion": "Конверсия",
+      "conversionDesc": "Сообщение → запись",
+      "takenOver": "Перехвачено",
+      "takenOverDesc": "Диалоги, которые вы перехватили",
+      "noPriorWeek": "Нет прошлой недели для сравнения"
+    },
+    "wow": {
+      "newActivity": "Новая активность на этой неделе",
+      "noBookings": "Пока нет записей на этой неделе",
+      "delta": "{{sign}}{{pct}}% к прошлой неделе"
+    },
+    "month": {
+      "bookings": "Записи",
+      "conversations": "Диалоги",
+      "conversationsDesc": "Всего",
+      "handoffRate": "Доля передач человеку",
+      "escalated_one": "{{count}} передан",
+      "escalated_few": "{{count}} передано",
+      "escalated_many": "{{count}} передано",
+      "escalated_other": "{{count}} передано",
+      "vsLastMonth": "{{text}} к прошлому месяцу"
+    },
+    "needsReview": {
+      "empty": "Всё разобрано — помеченных сообщений нет.",
+      "flaggedFallback": "AI пометил для проверки",
+      "review": "Проверить →",
+      "unknownUser": "неизвестно"
+    },
+    "breakdown": {
+      "bySource": "Записи по источнику",
+      "busiestDays": "Самые загруженные дни",
+      "topServices": "Топ услуг",
+      "noData": "Пока нет данных"
+    },
+    "chartDays": {
+      "monday": "Пн",
+      "tuesday": "Вт",
+      "wednesday": "Ср",
+      "thursday": "Чт",
+      "friday": "Пт",
+      "saturday": "Сб",
+      "sunday": "Вс"
+    },
+    "createdVia": {
+      "manual": "Вручную",
+      "synced": "Синхронизировано",
+      "imported": "Импортировано"
+    },
+    "bookingsCount_one": "{{count}} запись",
+    "bookingsCount_few": "{{count}} записи",
+    "bookingsCount_many": "{{count}} записей",
+    "bookingsCount_other": "{{count}} записей",
+    "insights": {
+      "label": "Инсайты",
+      "empty": "Сейчас ничего примечательного. Мы будем показывать здесь тренды и аномалии по мере их появления."
+    }
+  },
+  "conversations": {
+    "title": "Диалоги",
+    "countDescription_one": "{{count}} диалог обработан VibeReception.",
+    "countDescription_few": "{{count}} диалога обработано VibeReception.",
+    "countDescription_many": "{{count}} диалогов обработано VibeReception.",
+    "countDescription_other": "{{count}} диалогов обработано VibeReception.",
+    "emptyDescription": "Каждое сообщение, которое VibeReception обрабатывает за вас, — здесь.",
+    "autoReplyOff": "Автоответ AI выключен. Сообщения сохраняются, но AI не отвечает.",
+    "enable": "Включить",
+    "searchPlaceholder": "Поиск по имени или сообщению...",
+    "loadError": "Не удалось загрузить диалоги.",
+    "emptyTitle": "Пока нет диалогов",
+    "emptyAll": "Диалоги появятся здесь, как только клиенты напишут.",
+    "emptyFiltered": "Сейчас нет диалогов со статусом «{{status}}».",
+    "aiPrefix": "AI: {{content}}",
+    "human": "Человек",
+    "sandbox": "Песочница",
+    "tabs": {
+      "all": "Все",
+      "active": "Активные",
+      "closed": "Закрытые"
+    },
+    "statusWord": {
+      "active": "активных",
+      "closed": "закрытых"
+    }
+  },
+  "conversationDetail": {
+    "loadError": "Не удалось загрузить диалог.",
+    "returnError": "Не удалось вернуть AI. Попробуйте ещё раз.",
+    "closeError": "Не удалось закрыть диалог. Попробуйте ещё раз.",
+    "takeOverError": "Не удалось перехватить. Попробуйте ещё раз.",
+    "bookingsFromConversation": "Записи из этого диалога",
+    "noMessages": "Пока нет сообщений.",
+    "closed": "Этот диалог закрыт.",
+    "takeOver": "Перехватить →",
+    "takingOver": "Перехват…",
+    "handBack": "Вернуть AI →",
+    "handingBack": "Возврат…",
+    "takeOverAction": "Перехватить",
+    "returnToAi": "Вернуть AI",
+    "closeConversation": "Закрыть диалог",
+    "roleAi": "AI",
+    "roleStaff": "Сотрудник",
+    "confirm": {
+      "closeTitle": "Закрыть диалог?",
+      "returnTitle": "Вернуть AI?",
+      "closeSubtitle": "После закрытия клиент не сможет связаться с вами через этот тред.",
+      "returnSubtitle": "AI снова начнёт отвечать от вашего имени со следующего сообщения.",
+      "closeBody": "Используйте это, когда вопрос решён — закрытые диалоги доступны только для чтения и попадают в фильтр «Закрытые».",
+      "returnBody": "Используйте это, когда хотите, чтобы AI снова вёл переписку. История ваших ответов остаётся видимой клиенту.",
+      "confirmClose": "Подтвердить закрытие",
+      "confirmReturn": "Подтвердить возврат AI",
+      "closing": "Закрываем",
+      "returning": "Возвращаем"
+    }
+  },
+  "leads": {
+    "title": "Лиды",
+    "countDescription_one": "{{count}} лид по всем каналам и этапам.",
+    "countDescription_few": "{{count}} лида по всем каналам и этапам.",
+    "countDescription_many": "{{count}} лидов по всем каналам и этапам.",
+    "countDescription_other": "{{count}} лидов по всем каналам и этапам.",
+    "emptyDescription": "Каждый лид, который захватывает VibeReception, попадает сюда — готовый к работе.",
+    "searchPlaceholder": "Поиск по имени...",
+    "loadError": "Не удалось загрузить лиды.",
+    "emptyTitle": "Пока нет лидов",
+    "emptyAll": "Лиды появятся здесь, как только клиенты напишут.",
+    "emptyFiltered": "Сейчас нет лидов со статусом «{{status}}».",
+    "tabs": {
+      "all": "Все",
+      "new": "Новые",
+      "engaged": "В работе",
+      "booked": "Записаны",
+      "lost": "Потеряны"
+    },
+    "statusWord": {
+      "new": "новых",
+      "engaged": "в работе",
+      "booked": "записанных",
+      "lost": "потерянных"
+    },
+    "card": {
+      "firstContact": "Первый контакт {{time}}",
+      "lastContact": "Последний: {{time}}",
+      "updateError": "Не удалось обновить статус лида. Попробуйте ещё раз.",
+      "markLost": "Отметить потерянным",
+      "leadLabel": "Лид: {{name}}",
+      "reasonLabel": "Причина",
+      "reasonHint": "Почему лид не сконвертировался? Используется в отчётах по воронке.",
+      "noteLabel": "Заметка",
+      "noteHint": "Необязательный контекст — всё, что поможет вспомнить.",
+      "notePlaceholder": "напр. Просил скидку, которую мы не даём.",
+      "statusOptions": {
+        "new": "Новый",
+        "engaged": "В работе",
+        "booked": "Записан",
+        "lost": "Потерян"
+      },
+      "lostReasons": {
+        "price": {
+          "title": "Цена",
+          "blurb": "Слишком дорого для этого лида."
+        },
+        "timing": {
+          "title": "Время",
+          "blurb": "Не удалось найти подходящий слот."
+        },
+        "noResponse": {
+          "title": "Нет ответа",
+          "blurb": "Лид пропал после первого контакта."
+        },
+        "competitor": {
+          "title": "Конкурент",
+          "blurb": "Выбрал другой салон."
+        },
+        "other": {
+          "title": "Другое",
+          "blurb": "Добавьте заметку с пояснением."
+        }
+      }
+    }
+  },
+  "customers": {
+    "title": "Клиенты",
+    "countDescription_one": "{{count}} клиент из всех источников записи.",
+    "countDescription_few": "{{count}} клиента из всех источников записи.",
+    "countDescription_many": "{{count}} клиентов из всех источников записи.",
+    "countDescription_other": "{{count}} клиентов из всех источников записи.",
+    "emptyDescription": "Клиенты из всех источников записи — импорта, записей AI и живых сообщений — появляются здесь.",
+    "searchPlaceholder": "Имя, телефон или email...",
+    "loadError": "Не удалось загрузить клиентов.",
+    "emptyNoMatch": "Нет совпадений",
+    "emptyNone": "Пока нет клиентов",
+    "emptyNoMatchDesc": "Ничего не найдено по запросу «{{query}}».",
+    "emptyNoneDesc": "Подключите провайдера записи или запустите Smart Import, чтобы наполнить список клиентов.",
+    "anonymous": "Аноним",
+    "sandbox": "Песочница",
+    "playground": "Песочница",
+    "bookingsCount_one": "{{count}} запись",
+    "bookingsCount_few": "{{count}} записи",
+    "bookingsCount_many": "{{count}} записей",
+    "bookingsCount_other": "{{count}} записей",
+    "segment": {
+      "new": "Новый",
+      "regular": "Постоянный",
+      "vip": "VIP",
+      "dormant": "Уснувший"
+    },
+    "source": {
+      "builtIn": "Встроенный",
+      "aiBooking": "Запись AI",
+      "walkIn": "Без записи",
+      "imported": "Импортировано"
+    }
+  },
+  "customerDetail": {
+    "loadError": "Не удалось загрузить клиента.",
+    "customer": "Клиент",
+    "sandboxCustomer": "Клиент из песочницы",
+    "stats": {
+      "bookings": "Записи",
+      "upcoming_one": "{{count}} предстоит",
+      "upcoming_few": "{{count}} предстоит",
+      "upcoming_many": "{{count}} предстоит",
+      "upcoming_other": "{{count}} предстоит",
+      "lifetimeAllSources": "За всё время по всем источникам",
+      "lifetimeValue": "Пожизненная ценность",
+      "lifetimeValueDesc": "Забронированная и реализованная выручка",
+      "firstSeen": "Первый раз",
+      "lastVisit": "Последний визит"
+    },
+    "sections": {
+      "upcoming": "Предстоящие",
+      "history": "История",
+      "conversations": "Диалоги",
+      "notesTags": "Заметки и теги"
+    },
+    "empty": {
+      "upcoming": "Нет предстоящих записей.",
+      "past": "Нет прошлых записей.",
+      "conversations": "К этому клиенту не привязаны диалоги."
+    },
+    "sheet": {
+      "duration": "Длительность",
+      "status": "Статус",
+      "price": "Цена",
+      "staff": "Сотрудник",
+      "playground": "Песочница"
+    },
+    "minutes": "{{count}} мин",
+    "conversationStatus": {
+      "handoff": "Передача",
+      "active": "Активен",
+      "closed": "Закрыт"
+    },
+    "sandbox": "Песочница",
+    "unassigned": "Не назначен",
+    "notes": {
+      "label": "Личные заметки",
+      "placeholder": "Аллергии, предпочтения, всё, что стоит запомнить.",
+      "tags": "Теги",
+      "addTag": "Добавить тег",
+      "add": "Добавить",
+      "removeTag": "Удалить тег {{tag}}",
+      "saving": "Сохранение…",
+      "saved": "Сохранено"
+    },
+    "segment": {
+      "vip": "VIP",
+      "regular": "Постоянный",
+      "new": "Новый",
+      "dormant": "Уснувший"
+    },
+    "relative": {
+      "today": "сегодня",
+      "tomorrow": "завтра",
+      "yesterday": "вчера",
+      "inDays": "через {{count}}д",
+      "daysAgo": "{{count}}д назад",
+      "inWeeks": "через {{count}}нед",
+      "weeksAgo": "{{count}}нед назад",
+      "inMonths": "через {{count}}мес",
+      "monthsAgo": "{{count}}мес назад",
+      "yearsAgo": "{{count}}г назад"
+    }
+  },
+  "staff": {
+    "title": "Сотрудники",
+    "descriptionCount_one": "{{count}} сотрудник. AI записывает клиентов сразу к нужному человеку.",
+    "descriptionCount_few": "{{count}} сотрудника. AI записывает клиентов сразу к нужному человеку.",
+    "descriptionCount_many": "{{count}} сотрудников. AI записывает клиентов сразу к нужному человеку.",
+    "descriptionCount_other": "{{count}} сотрудников. AI записывает клиентов сразу к нужному человеку.",
+    "description": "Сотрудники, которых AI может рекомендовать, упоминать и к которым записывает клиентов.",
+    "showInactive": "Показать неактивных",
+    "addMember": "Добавить сотрудника",
+    "noMatching": "Нет подходящих сотрудников.",
+    "saved": "Сохранено.",
+    "saving": "Сохранение",
+    "noServicesAssigned": "Услуги не назначены",
+    "empty": {
+      "kicker": "Команда",
+      "title": "Пока нет команды",
+      "body": "Добавьте сотрудника, когда будете готовы. VibeReception может рекомендовать его по имени, записывать клиентов к нужному человеку и не допускать пересечений в расписании.",
+      "addFirst": "Добавьте первого сотрудника"
+    },
+    "policy": {
+      "kicker": "Политика назначения AI",
+      "question": "Как AI должен выбирать сотрудника?",
+      "save": "Сохранить политику",
+      "updated": "Политика обновлена.",
+      "options": {
+        "askCustomer": {
+          "title": "Спрашивать клиента",
+          "blurb": "AI спрашивает, какого сотрудника предпочитает клиент, перед записью."
+        },
+        "leaveUnassigned": {
+          "title": "Оставлять без назначения",
+          "blurb": "AI никогда не назначает сотрудника. Вы распределяете записи вручную."
+        },
+        "autoLeastBooked": {
+          "title": "Авто: наименее загруженный",
+          "blurb": "AI назначает того, у кого меньше всего записей на ближайшие 7 дней."
+        }
+      }
+    },
+    "form": {
+      "editTitle": "Редактировать сотрудника",
+      "addTitle": "Добавить сотрудника",
+      "addSubtitle": "Назначьте услуги, которые AI может предлагать через него.",
+      "nameLabel": "Имя",
+      "namePlaceholder": "Мария Смирнова",
+      "roleLabel": "Роль",
+      "rolePlaceholder": "Старший стилист",
+      "descLabel": "Описание",
+      "descPlaceholder": "Специализируется на балаяже и коррекции цвета. 8 лет опыта работы с вьющимися волосами.",
+      "igLabel": "Ник в Instagram",
+      "igPlaceholder": "maria_styles",
+      "noActiveServices": "Пока нет активных услуг. Сначала добавьте их в разделе «Настройки → Услуги».",
+      "assignAria": "Назначить {{name}}",
+      "assigned": "— назначено",
+      "assign": "назначить",
+      "statusLabel": "Статус",
+      "active": "Активен",
+      "errors": {
+        "duplicate": "Сотрудник с таким именем уже существует.",
+        "generic": "Не удалось сохранить. Попробуйте ещё раз.",
+        "nameRequired": "Имя обязательно."
+      }
+    },
+    "tabs": {
+      "services": "Услуги",
+      "schedule": "Расписание"
+    },
+    "hours": {
+      "to": "до",
+      "dayOff": "Выходной",
+      "working": "работает",
+      "off": "выходной",
+      "dayAria": "{{day}} — {{state}}"
+    },
+    "timeOff": {
+      "removeAria": "Удалить отгул",
+      "start": "Начало",
+      "end": "Конец",
+      "reasonPlaceholder": "Причина (необязательно)",
+      "add": "Добавить отгул"
+    },
+    "weekdays": {
+      "monday": "Понедельник",
+      "tuesday": "Вторник",
+      "wednesday": "Среда",
+      "thursday": "Четверг",
+      "friday": "Пятница",
+      "saturday": "Суббота",
+      "sunday": "Воскресенье"
+    }
+  },
+  "playground": {
+    "title": "Песочница",
+    "description": "Проверьте свой AI на реалистичных сообщениях клиентов. Ничего здесь не влияет на ваши настоящие метрики, записи или клиентов — это безопасное место, чтобы посмотреть, как VibeReception ответит, когда клиент напишет в ваш Instagram.",
+    "suggestedPrompts": "Примеры сообщений",
+    "prompt1": "Здравствуйте, есть ли место на стрижку завтра в 15:00?",
+    "prompt2": "Какие у вас цены?",
+    "prompt3": "Вы работаете в воскресенье?",
+    "prompt4": "Мне нужно отменить запись на 15:00, поможете?",
+    "handoffTitle": "Передача человеку",
+    "handoffBody": "AI решил, что этому диалогу нужен человек — в продакшене клиенту ушло бы удерживающее сообщение, а вам — уведомление на email. В песочнице эти действия отключены.",
+    "ai": "AI",
+    "you": "Вы",
+    "thinking": "думает…",
+    "inputPlaceholder": "Введите сообщение как клиент…",
+    "inputAria": "Поле ввода в песочнице",
+    "send": "Отправить",
+    "sending": "Отправка",
+    "hint": "Enter — отправить · Shift + Enter — новая строка",
+    "clearing": "Очистка…",
+    "clear": "Очистить диалог"
+  }
+}

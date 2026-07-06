@@ -12,6 +12,7 @@
  * metadata (see conversation-detail).
  */
 
+import type { TFunction } from 'i18next';
 import { cn } from '@/lib/utils';
 
 export interface TimelineMarkerProps {
@@ -102,40 +103,42 @@ function num(input: unknown, key: string): number | undefined {
  */
 export function toolCallSegments(
   call: ToolCallShape,
-  opts: { formatMoment: (iso: string) => string },
+  opts: { formatMoment: (iso: string) => string; t: TFunction<'dashboard'> },
 ): string[] | null {
   const name = call.name;
   if (!name) return null;
   const input = call.input;
+  const { t } = opts;
+  const fallbackService = t('timeline.serviceFallback');
 
   switch (name) {
     case 'book_appointment':
     case 'create_booking': {
-      const service = str(input, 'serviceName') ?? str(input, 'service') ?? 'appointment';
+      const service = str(input, 'serviceName') ?? str(input, 'service') ?? fallbackService;
       const customer = str(input, 'customerName') ?? str(input, 'customer');
       const startTime = str(input, 'startTime') ?? str(input, 'start');
-      const segs = [`AI booked ${service}`];
+      const segs = [t('timeline.booked', { service })];
       if (customer) segs.push(customer);
       if (startTime) segs.push(opts.formatMoment(startTime));
       return segs;
     }
     case 'cancel_booking': {
-      const service = str(input, 'serviceName') ?? str(input, 'service') ?? 'appointment';
+      const service = str(input, 'serviceName') ?? str(input, 'service') ?? fallbackService;
       const startTime = str(input, 'startTime') ?? str(input, 'start');
-      const segs = [`AI cancelled ${service}`];
+      const segs = [t('timeline.cancelled', { service })];
       if (startTime) segs.push(opts.formatMoment(startTime));
       return segs;
     }
     case 'reschedule_booking': {
-      const service = str(input, 'serviceName') ?? 'appointment';
+      const service = str(input, 'serviceName') ?? fallbackService;
       const newStart = str(input, 'newStartTime') ?? str(input, 'startTime');
-      const segs = [`AI rescheduled ${service}`];
+      const segs = [t('timeline.rescheduled', { service })];
       if (newStart) segs.push(opts.formatMoment(newStart));
       return segs;
     }
     case 'escalate_to_human': {
       const reason = str(input, 'reason') ?? str(input, 'summary');
-      const segs = ['AI escalated'];
+      const segs = [t('timeline.escalated')];
       if (reason) segs.push(reason);
       return segs;
     }
@@ -146,8 +149,8 @@ export function toolCallSegments(
         (Array.isArray((call.result as { slots?: unknown[] } | null)?.slots)
           ? (call.result as { slots: unknown[] }).slots.length
           : undefined);
-      const segs = ['AI checked availability'];
-      if (slotCount !== undefined) segs.push(`${slotCount} slots found`);
+      const segs = [t('timeline.checkedAvailability')];
+      if (slotCount !== undefined) segs.push(t('timeline.slotsFound', { count: slotCount }));
       return segs;
     }
     default:

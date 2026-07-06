@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Instagram, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { authApi } from '@/lib/api-client';
 import { friendlyAuthError } from '@/lib/auth-errors';
+import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { cn } from '@/lib/utils';
 
 /*
@@ -58,6 +60,7 @@ function toRoman(num: number): string {
 
 export default function LoginPage() {
   const { isAuthenticated, isLoading, loginWithEmail } = useAuth();
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -146,7 +149,7 @@ export default function LoginPage() {
         window.location.href = url;
       }, 400);
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError(t('genericError'));
       setIsSubmitting(false);
       setIsExiting(false);
     }
@@ -160,7 +163,7 @@ export default function LoginPage() {
       await loginWithEmail(email.trim(), password);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setFormError(friendlyAuthError(err, 'Invalid email or password.'));
+      setFormError(friendlyAuthError(err, t('login.invalidCredentials')));
     } finally {
       setSubmitting(false);
     }
@@ -259,7 +262,7 @@ export default function LoginPage() {
             className="mt-10 font-display text-xl font-light italic leading-snug text-muted-foreground sm:text-[26px]"
             style={fadeRiseStyle(PHASES.tagline)}
           >
-            An AI receptionist for the modern beauty salon.
+            {t('tagline')}
           </p>
 
           {/* CTA — Instagram (primary) */}
@@ -275,7 +278,7 @@ export default function LoginPage() {
               ) : (
                 <Instagram className="h-[18px] w-[18px]" strokeWidth={1.25} />
               )}
-              <span>Step inside</span>
+              <span>{t('instagram.cta')}</span>
               <span className="cta-line absolute inset-x-0 -bottom-2 mx-auto h-px w-3/4 bg-accent" />
             </button>
 
@@ -283,14 +286,14 @@ export default function LoginPage() {
               className="mt-6 text-[10px] uppercase tracking-[0.2em] text-muted-foreground"
               style={fadeStyle(PHASES.trustLine)}
             >
-              Continue with Instagram · Takes seconds
+              {t('instagram.trust')}
             </p>
 
             {/* Divider */}
             <div className="my-8 flex items-center gap-4">
               <div className="h-px flex-1 bg-border" />
               <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                or
+                {t('or')}
               </span>
               <div className="h-px flex-1 bg-border" />
             </div>
@@ -302,7 +305,7 @@ export default function LoginPage() {
                   htmlFor="email"
                   className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                 >
-                  Email
+                  {t('fields.email')}
                 </label>
                 <input
                   id="email"
@@ -319,7 +322,7 @@ export default function LoginPage() {
                   htmlFor="password"
                   className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                 >
-                  Password
+                  {t('fields.password')}
                 </label>
                 <input
                   id="password"
@@ -336,7 +339,7 @@ export default function LoginPage() {
                   to="/forgot-password"
                   className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Forgot password?
+                  {t('login.forgotPassword')}
                 </Link>
               </div>
 
@@ -352,14 +355,14 @@ export default function LoginPage() {
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-background text-[12px] font-medium uppercase tracking-[0.2em] text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Log in
+                {t('login.submit')}
               </button>
             </form>
 
             <p className="mt-6 text-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-              New here?{' '}
+              {t('login.newHere')}{' '}
               <Link to="/signup" className="text-foreground transition-colors hover:text-accent">
-                Create an account
+                {t('login.createAccount')}
               </Link>
             </p>
           </div>
@@ -379,16 +382,19 @@ export default function LoginPage() {
         className="relative z-10 flex items-center justify-between pb-4 pt-6 text-[10px] uppercase tracking-[0.25em] text-muted-foreground sm:pb-8"
         style={fadeStyle(PHASES.footer)}
       >
-        <span>© {toRoman(2026)} VibeReception</span>
+        <div className="flex items-center gap-6">
+          <span>© {toRoman(2026)} VibeReception</span>
+          <LanguageSwitcher />
+        </div>
         <div className="flex items-center gap-8">
           <Link to="/privacy" className="transition-colors hover:text-foreground">
-            Privacy
+            {t('footer.privacy')}
           </Link>
           <Link to="/terms" className="transition-colors hover:text-foreground">
-            Terms
+            {t('footer.terms')}
           </Link>
           <Link to="/data-deletion" className="transition-colors hover:text-foreground">
-            Data Deletion
+            {t('footer.dataDeletion')}
           </Link>
         </div>
       </footer>

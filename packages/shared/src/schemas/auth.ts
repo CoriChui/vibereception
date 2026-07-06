@@ -16,15 +16,26 @@ export const AuthUserSubscriptionSchema = z.object({
   trialEnd: z.string().nullable(),
 });
 
+export const SUPPORTED_LOCALES = ['en', 'ru', 'uz'] as const;
+export const LocaleSchema = z.enum(SUPPORTED_LOCALES);
+export type Locale = z.infer<typeof LocaleSchema>;
+
 export const AuthUserSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
   name: z.string().nullable(),
   avatarUrl: z.string().url().nullable(),
   role: z.string(),
+  locale: z.string(),
   activeSubscriptionCount: z.number().int().min(0),
   subscriptions: z.array(AuthUserSubscriptionSchema),
 });
+
+export const UpdateLocaleRequestSchema = z.object({
+  locale: LocaleSchema,
+});
+
+export type UpdateLocaleRequest = z.infer<typeof UpdateLocaleRequestSchema>;
 
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 

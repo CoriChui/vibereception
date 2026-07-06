@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Lead, LeadLostReason, LeadStatus } from '@receptionist/shared';
 import {
@@ -30,33 +31,52 @@ interface LeadCardProps {
   salonId: string;
 }
 
-const STATUS_OPTIONS: { value: LeadStatus; label: string }[] = [
-  { value: 'NEW', label: 'New' },
-  { value: 'ENGAGED', label: 'Engaged' },
-  { value: 'BOOKED', label: 'Booked' },
-  { value: 'LOST', label: 'Lost' },
-];
+const STATUS_OPTIONS = [
+  { value: 'NEW', labelKey: 'leads.card.statusOptions.new' },
+  { value: 'ENGAGED', labelKey: 'leads.card.statusOptions.engaged' },
+  { value: 'BOOKED', labelKey: 'leads.card.statusOptions.booked' },
+  { value: 'LOST', labelKey: 'leads.card.statusOptions.lost' },
+] as const satisfies ReadonlyArray<{ value: LeadStatus; labelKey: string }>;
 
-const LOST_REASON_OPTIONS: ReadonlyArray<{
-  value: LeadLostReason;
-  title: string;
-  blurb?: string;
-}> = [
-  { value: 'PRICE', title: 'Price', blurb: 'Too expensive for this lead.' },
-  { value: 'TIMING', title: 'Timing', blurb: "Couldn't find a slot that worked." },
+const LOST_REASON_KEYS = [
+  {
+    value: 'PRICE',
+    titleKey: 'leads.card.lostReasons.price.title',
+    blurbKey: 'leads.card.lostReasons.price.blurb',
+  },
+  {
+    value: 'TIMING',
+    titleKey: 'leads.card.lostReasons.timing.title',
+    blurbKey: 'leads.card.lostReasons.timing.blurb',
+  },
   {
     value: 'NO_RESPONSE',
-    title: 'No response',
-    blurb: 'Lead went cold after initial contact.',
+    titleKey: 'leads.card.lostReasons.noResponse.title',
+    blurbKey: 'leads.card.lostReasons.noResponse.blurb',
   },
-  { value: 'COMPETITOR', title: 'Competitor', blurb: 'Chose a different salon.' },
-  { value: 'OTHER', title: 'Other', blurb: 'Add a note to explain why.' },
-];
+  {
+    value: 'COMPETITOR',
+    titleKey: 'leads.card.lostReasons.competitor.title',
+    blurbKey: 'leads.card.lostReasons.competitor.blurb',
+  },
+  {
+    value: 'OTHER',
+    titleKey: 'leads.card.lostReasons.other.title',
+    blurbKey: 'leads.card.lostReasons.other.blurb',
+  },
+] as const satisfies ReadonlyArray<{ value: LeadLostReason; titleKey: string; blurbKey: string }>;
 
 export function LeadCard({ lead, salonId }: LeadCardProps) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const userName = lead.externalUserName ?? lead.externalUserId;
+
+  const lostReasonOptions = LOST_REASON_KEYS.map(({ value, titleKey, blurbKey }) => ({
+    value,
+    title: t(titleKey),
+    blurb: t(blurbKey),
+  }));
 
   const [lostSheetOpen, setLostSheetOpen] = useState(false);
   const [lostReason, setLostReason] = useState<LeadLostReason>('NO_RESPONSE');
@@ -74,7 +94,7 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
     },
     onError: () => {
       // Editorial toast — matches the dashboard's house notification pattern.
-      toast({ message: "Couldn't update lead status. Please try again." });
+      toast({ message: t('leads.card.updateError') });
     },
   });
 
@@ -143,7 +163,7 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
               className="font-display text-[12px] font-light italic text-muted-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
-              First contact {formatRelativeShort(lead.firstContactAt)}
+              {t('leads.card.firstContact', { time: formatRelativeShort(lead.firstContactAt) })}
             </span>
           </div>
         </div>
@@ -160,20 +180,20 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
           onMouseDown={(e) => e.stopPropagation()}
         >
           <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            Last: {formatRelativeShort(lead.lastContactAt)}
+            {t('leads.card.lastContact', { time: formatRelativeShort(lead.lastContactAt) })}
           </span>
           <Select value={lead.status} onValueChange={handleStatusChange} disabled={isPending}>
             <SelectTrigger className="h-9 sm:h-7 w-[110px] sm:w-[130px] rounded-none border-0 border-b border-border bg-transparent px-0 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground transition-colors focus:border-accent focus:outline-none focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-muted-foreground/40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {STATUS_OPTIONS.map(({ value, label }) => (
+              {STATUS_OPTIONS.map(({ value, labelKey }) => (
                 <SelectItem
                   key={value}
                   value={value}
                   className="text-[10px] uppercase tracking-[0.22em]"
                 >
-                  {label}
+                  {t(labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -183,30 +203,27 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
 
       {/* LOST-reason confirm sheet */}
       <EditorialSheet open={lostSheetOpen} onOpenChange={setLostSheetOpen}>
-        <EditorialSheetContent title="Mark as lost" subtitle={`Lead: ${userName}`}>
+        <EditorialSheetContent
+          title={t('leads.card.markLost')}
+          subtitle={t('leads.card.leadLabel', { name: userName })}
+        >
           <EditorialSheetBody>
-            <EditorialField
-              label="Reason"
-              hint="Why didn't this lead convert? Used for funnel reporting."
-            >
+            <EditorialField label={t('leads.card.reasonLabel')} hint={t('leads.card.reasonHint')}>
               <EditorialRadioList
                 name="lost-reason"
                 value={lostReason}
-                options={LOST_REASON_OPTIONS}
+                options={lostReasonOptions}
                 onChange={(v) => setLostReason(v)}
                 disabled={isPending}
               />
             </EditorialField>
 
-            <EditorialField
-              label="Note"
-              hint="Optional context — anything that helps you remember."
-            >
+            <EditorialField label={t('leads.card.noteLabel')} hint={t('leads.card.noteHint')}>
               <EditorialTextarea
                 value={lostNote}
                 onChange={(e) => setLostNote(e.target.value)}
                 rows={3}
-                placeholder="e.g. Asked for a discount we don't offer."
+                placeholder={t('leads.card.notePlaceholder')}
                 disabled={isPending}
               />
             </EditorialField>
@@ -217,10 +234,10 @@ export function LeadCard({ lead, salonId }: LeadCardProps) {
               onClick={() => setLostSheetOpen(false)}
               disabled={isPending}
             >
-              Cancel
+              {t('common:actions.cancel')}
             </EditorialCancelButton>
             <EditorialSubmitButton type="button" onClick={handleConfirmLost} disabled={isPending}>
-              Mark as lost
+              {t('leads.card.markLost')}
             </EditorialSubmitButton>
           </EditorialSheetFooter>
         </EditorialSheetContent>

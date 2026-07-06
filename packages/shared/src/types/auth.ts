@@ -21,6 +21,8 @@ export interface AuthUser {
   name: string | null;
   avatarUrl: string | null;
   role: string;
+  /** UI language preference (BCP-47 base code: en | ru | uz). */
+  locale: string;
   activeSubscriptionCount: number;
   subscriptions: AuthUserSubscription[];
 }

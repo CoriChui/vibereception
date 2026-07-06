@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 
 import { Loader2, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import {
   EditorialField,
@@ -13,38 +14,54 @@ import {
 // ── Constants ────────────────────────────────────────────────────────────────
 const MAX_CHARS = 500;
 
+// Tone presets — labels and instruction text are localized. Each id maps to a
+// pair of keys in the `salon` namespace.
+const TONE_PRESET_IDS = [
+  'professionalWarm',
+  'casualFriendly',
+  'luxuryElegant',
+  'funPlayful',
+] as const;
+
+type TonePresetId = (typeof TONE_PRESET_IDS)[number];
+
+const PRESET_LABEL_KEYS = {
+  professionalWarm: 'aiTone.presets.professionalWarm.label',
+  casualFriendly: 'aiTone.presets.casualFriendly.label',
+  luxuryElegant: 'aiTone.presets.luxuryElegant.label',
+  funPlayful: 'aiTone.presets.funPlayful.label',
+} as const;
+
+const PRESET_TEXT_KEYS = {
+  professionalWarm: 'aiTone.presets.professionalWarm.text',
+  casualFriendly: 'aiTone.presets.casualFriendly.text',
+  luxuryElegant: 'aiTone.presets.luxuryElegant.text',
+  funPlayful: 'aiTone.presets.funPlayful.text',
+} as const;
+
+const PREVIEW_RESPONSE_KEYS = {
+  empty: 'aiTone.previewResponses.empty',
+  luxury: 'aiTone.previewResponses.luxury',
+  fun: 'aiTone.previewResponses.fun',
+  casual: 'aiTone.previewResponses.casual',
+  fallback: 'aiTone.previewResponses.fallback',
+} as const;
+
+type PreviewResponseKey = keyof typeof PREVIEW_RESPONSE_KEYS;
+
 interface TonePreset {
+  id: TonePresetId;
   label: string;
   text: string;
 }
 
-const TONE_PRESETS: TonePreset[] = [
-  {
-    label: 'Professional & Warm',
-    text: 'Respond in a professional yet warm tone. Be helpful, clear, and courteous. Use complete sentences and proper grammar. Address clients respectfully and make them feel valued.',
-  },
-  {
-    label: 'Casual & Friendly',
-    text: "Keep it casual and friendly! Use everyday language, contractions, and a conversational style. Be approachable and make clients feel like they're chatting with a friend who happens to know everything about our salon.",
-  },
-  {
-    label: 'Luxury & Elegant',
-    text: 'Communicate with the sophistication and refinement our premium clientele deserves. Use elevated language, precise phrasing, and a tone that reflects our commitment to exceptional service and exclusivity.',
-  },
-  {
-    label: 'Fun & Playful',
-    text: 'Be upbeat, enthusiastic, and fun! Use emojis occasionally, exclamation points, and an energetic tone. Make clients smile and excited to visit us. Keep things light-hearted while still being helpful.',
-  },
-];
-
 // ── Preview helpers ───────────────────────────────────────────────────────────
-function generatePreviewResponse(tone: string, salonName: string): string {
-  const name = salonName || 'our salon';
+// Selects which preview response variant matches the current tone. Keyword
+// matching stays keyed off the English preset vocabulary the AI receives.
+function selectPreviewVariant(tone: string): PreviewResponseKey {
   const trimmed = tone.trim().toLowerCase();
 
-  if (!trimmed) {
-    return `Hi! Thanks for reaching out to ${name}. We'd love to help you book a haircut! We have availability Tuesday through Saturday. Would you prefer morning or afternoon?`;
-  }
+  if (!trimmed) return 'empty';
 
   if (
     trimmed.includes('luxury') ||
@@ -53,7 +70,7 @@ function generatePreviewResponse(tone: string, salonName: string): string {
     trimmed.includes('premium') ||
     trimmed.includes('exclusiv')
   ) {
-    return `Good day! We are delighted to assist you at ${name}. We have select appointments available for a haircut service throughout the week. May I enquire as to your preferred day and time?`;
+    return 'luxury';
   }
 
   if (
@@ -63,7 +80,7 @@ function generatePreviewResponse(tone: string, salonName: string): string {
     trimmed.includes('upbeat') ||
     trimmed.includes('enthusiastic')
   ) {
-    return `Hey there! 🎉 So excited you want to visit ${name}! We have tons of slots open for a haircut — we're here Tue–Sat! What day works best for you? ✂️`;
+    return 'fun';
   }
 
   if (
@@ -72,10 +89,10 @@ function generatePreviewResponse(tone: string, salonName: string): string {
     trimmed.includes('conversational') ||
     trimmed.includes('approachable')
   ) {
-    return `Hey! Thanks for reaching out to ${name}. We'd love to get you booked for a haircut! We're available Tuesday through Saturday — what day works for you?`;
+    return 'casual';
   }
 
-  return `Hi! Thanks for reaching out to ${name}. We'd be happy to help you book a haircut. We have availability Tuesday through Saturday. What day and time would work best for you?`;
+  return 'fallback';
 }
 
 // ── Component props ───────────────────────────────────────────────────────────
@@ -95,12 +112,19 @@ export function AiToneForm({
   salonName,
   onSubmit,
   isPending,
-  submitLabel = 'Save',
+  submitLabel,
   onBack,
 }: AiToneFormProps) {
+  const { t } = useTranslation(['salon', 'common']);
   const [tone, setTone] = useState(defaultTone ?? '');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isRegenerating, setIsRegenerating] = useState(false);
+
+  const presets: TonePreset[] = TONE_PRESET_IDS.map((id) => ({
+    id,
+    label: t(PRESET_LABEL_KEYS[id]),
+    text: t(PRESET_TEXT_KEYS[id]),
+  }));
 
   const handleRegenerate = useCallback(() => {
     if (isRegenerating) return;
@@ -136,7 +160,9 @@ export function AiToneForm({
     }
   }
 
-  const previewResponse = generatePreviewResponse(tone, salonName ?? '');
+  const previewVariant = selectPreviewVariant(tone);
+  const previewName = salonName || t('aiTone.preview.salonFallback');
+  const previewResponse = t(PREVIEW_RESPONSE_KEYS[previewVariant], { name: previewName });
 
   return (
     <div className="space-y-6 sm:space-y-8 md:space-y-12">
@@ -148,10 +174,10 @@ export function AiToneForm({
        * "QUICK PRESETS" label above so the hierarchy reads clearly without
        * doubling up on the same typographic treatment.
        */}
-      <EditorialField label="Quick presets">
+      <EditorialField label={t('aiTone.presets.label')}>
         <div className="grid grid-cols-2 gap-3 pt-3 sm:flex sm:flex-nowrap sm:items-center sm:gap-0 sm:overflow-x-auto">
-          {TONE_PRESETS.map((preset, index) => (
-            <div key={preset.label} className="flex shrink-0 items-center">
+          {presets.map((preset, index) => (
+            <div key={preset.id} className="flex shrink-0 items-center">
               {index > 0 && (
                 <span
                   aria-hidden="true"
@@ -181,7 +207,7 @@ export function AiToneForm({
             htmlFor="ai-tone"
             className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground"
           >
-            Tone instructions
+            {t('aiTone.instructions.label')}
           </label>
           <span
             className={
@@ -196,7 +222,7 @@ export function AiToneForm({
         <div className="mt-4">
           <EditorialTextarea
             id="ai-tone"
-            placeholder="e.g. Respond in a warm, professional tone. Be concise, helpful, and always end with a question to keep the conversation going…"
+            placeholder={t('aiTone.instructions.placeholder')}
             rows={5}
             value={tone}
             onChange={(e) => {
@@ -209,7 +235,7 @@ export function AiToneForm({
         {isOverLimit && (
           <div className="mt-3">
             <EditorialFormError>
-              Tone instructions cannot exceed {MAX_CHARS} characters.
+              {t('aiTone.instructions.overLimit', { max: MAX_CHARS })}
             </EditorialFormError>
           </div>
         )}
@@ -219,13 +245,13 @@ export function AiToneForm({
       <div className="editorial-field">
         <div className="flex items-center gap-2">
           <label className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            How it sounds
+            {t('aiTone.preview.label')}
           </label>
           <button
             type="button"
             onClick={handleRegenerate}
             disabled={isRegenerating}
-            aria-label="Regenerate preview"
+            aria-label={t('aiTone.preview.regenerateAria')}
             className="inline-flex items-center justify-center rounded-sm p-1 text-muted-foreground/60 transition-colors hover:text-foreground focus:outline-none disabled:pointer-events-none"
           >
             {isRegenerating ? (
@@ -246,10 +272,10 @@ export function AiToneForm({
                 <div className="space-y-4 sm:space-y-6 md:space-y-8">
                   <div className="space-y-1.5">
                     <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                      Client
+                      {t('aiTone.preview.clientLabel')}
                     </span>
                     <p className="text-[14px] sm:text-[15px] font-light leading-relaxed text-foreground/90">
-                      Hi! I&apos;d like to book a haircut. What times do you have available?
+                      {t('aiTone.preview.clientMessage')}
                     </p>
                   </div>
 
@@ -272,7 +298,7 @@ export function AiToneForm({
                   className="mt-4 sm:mt-6 md:mt-10 text-right font-display text-[11px] font-light italic text-muted-foreground/70"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  This is how VibeReception will respond on your behalf
+                  {t('aiTone.preview.footer')}
                 </p>
               </>
             )}
@@ -287,7 +313,7 @@ export function AiToneForm({
       <div className="fixed bottom-0 left-0 right-0 z-20 flex flex-col gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between lg:static lg:mt-6 lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
         {onBack ? (
           <EditorialCancelButton onClick={onBack} className="w-full lg:w-auto">
-            ← Back
+            ← {t('common:actions.back')}
           </EditorialCancelButton>
         ) : (
           <span className="hidden lg:block" />
@@ -299,7 +325,7 @@ export function AiToneForm({
           onClick={() => void handleSubmit()}
           className="w-full lg:w-auto"
         >
-          {submitLabel}
+          {submitLabel ?? t('common:actions.save')}
         </EditorialSubmitButton>
       </div>
     </div>

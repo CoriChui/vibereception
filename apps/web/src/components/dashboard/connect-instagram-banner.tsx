@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { apiClient, salonApi, instagramApi } from '@/lib/api-client';
@@ -10,6 +11,7 @@ import { apiClient, salonApi, instagramApi } from '@/lib/api-client';
  * is connected, so callers can drop it in unconditionally.
  */
 export function ConnectInstagramBanner() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [submitting, setSubmitting] = useState(false);
 
   const { data: salon } = useQuery({
@@ -52,10 +54,10 @@ export function ConnectInstagramBanner() {
     <div className="mb-6 flex items-center gap-4 border border-accent/30 bg-accent/[0.04] px-4 py-3 sm:px-6">
       <div className="min-w-0 flex-1">
         <p className="text-[12px] font-medium uppercase tracking-[0.15em] text-foreground">
-          Connect Instagram to go live
+          {t('connectInstagram.title')}
         </p>
         <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-          Your AI receptionist answers Instagram DMs — connect your account to start.
+          {t('connectInstagram.body')}
         </p>
       </div>
       <button
@@ -67,7 +69,7 @@ export function ConnectInstagramBanner() {
         {submitting ? (
           <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} />
         ) : (
-          'Connect Instagram'
+          t('connectInstagram.button')
         )}
       </button>
     </div>

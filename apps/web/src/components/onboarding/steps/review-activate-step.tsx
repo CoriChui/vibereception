@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 
 import { EditorialSubmitButton } from '@/components/ui/editorial-sheet';
@@ -24,12 +25,12 @@ import { useOnboarding } from '@/lib/hooks/use-onboarding';
  */
 const REQUIRED_STEPS = [0, 1, 2, 3] as const;
 
-const STEP_LABELS: Record<number, string> = {
-  0: 'Salon Profile',
-  1: 'Services',
-  2: 'Booking',
-  3: 'AI Tone',
-};
+const STEP_LABEL_KEYS = {
+  0: 'review.stepLabels.salonProfile',
+  1: 'review.stepLabels.services',
+  2: 'review.stepLabels.booking',
+  3: 'review.stepLabels.aiTone',
+} as const;
 
 const PROVIDER_LABELS: Record<string, string> = {
   CALENDLY: 'Calendly',
@@ -43,6 +44,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 
 export function ReviewActivateStep() {
   const navigate = useNavigate();
+  const { t } = useTranslation(['onboarding', 'common']);
   const { completedSteps, markAllCompleted } = useOnboarding();
 
   // ── Data queries ────────────────────────────────────────────────────────
@@ -98,14 +100,14 @@ export function ReviewActivateStep() {
           className="font-display text-[28px] font-light leading-[0.95] tracking-[-0.02em] text-foreground sm:text-[34px] md:text-[40px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Review &amp; activate
+          {t('review.title')}
         </h2>
         <div className="h-px w-12 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          One last look before VibeReception begins answering your DMs.
+          {t('review.subtitle')}
         </p>
       </header>
 
@@ -119,12 +121,12 @@ export function ReviewActivateStep() {
           {!canActivate && (
             <div className="border-l border-destructive pl-5">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-destructive">
-                Required steps incomplete
+                {t('review.incompleteTitle')}
               </p>
               <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                Please complete:{' '}
+                {t('review.incompletePrefix')}{' '}
                 <span className="text-foreground">
-                  {missingRequired.map((s) => STEP_LABELS[s]).join(', ')}
+                  {missingRequired.map((s) => t(STEP_LABEL_KEYS[s])).join(', ')}
                 </span>
               </p>
             </div>
@@ -133,7 +135,10 @@ export function ReviewActivateStep() {
           {/* ── Summary sections ─────────────────────────────────────── */}
           <ol className="divide-y divide-border/60 border-y border-border/60">
             {/* 1. Salon Profile */}
-            <SummarySection title="Salon Profile" completed={completedSteps.includes(0)}>
+            <SummarySection
+              title={t('review.stepLabels.salonProfile')}
+              completed={completedSteps.includes(0)}
+            >
               {salon ? (
                 <div className="space-y-2">
                   <p className="text-[15px] font-medium text-foreground">{salon.name}</p>
@@ -149,13 +154,16 @@ export function ReviewActivateStep() {
                   className="font-display text-[13px] italic text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  Not configured yet
+                  {t('review.salonNotConfigured')}
                 </p>
               )}
             </SummarySection>
 
             {/* 2. Services */}
-            <SummarySection title="Services" completed={completedSteps.includes(1)}>
+            <SummarySection
+              title={t('review.stepLabels.services')}
+              completed={completedSteps.includes(1)}
+            >
               {services.length > 0 ? (
                 <ul className="divide-y divide-border/40">
                   {services.map((service) => (
@@ -177,13 +185,16 @@ export function ReviewActivateStep() {
                   className="font-display text-[13px] italic text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  No services added
+                  {t('review.noServices')}
                 </p>
               )}
             </SummarySection>
 
             {/* 3. Booking */}
-            <SummarySection title="Booking" completed={completedSteps.includes(2)}>
+            <SummarySection
+              title={t('review.stepLabels.booking')}
+              completed={completedSteps.includes(2)}
+            >
               <div className="flex items-center gap-3">
                 <span
                   aria-hidden="true"
@@ -202,7 +213,10 @@ export function ReviewActivateStep() {
             </SummarySection>
 
             {/* 4. AI Tone */}
-            <SummarySection title="AI Tone" completed={completedSteps.includes(3)}>
+            <SummarySection
+              title={t('review.stepLabels.aiTone')}
+              completed={completedSteps.includes(3)}
+            >
               {salon?.tone ? (
                 <p
                   className="font-display text-[13px] italic leading-relaxed text-muted-foreground"
@@ -215,7 +229,7 @@ export function ReviewActivateStep() {
                   className="font-display text-[13px] italic text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  Using default tone
+                  {t('review.defaultTone')}
                 </p>
               )}
             </SummarySection>
@@ -224,7 +238,7 @@ export function ReviewActivateStep() {
           {/* ── Footer actions ───────────────────────────────────────── */}
           <div className="flex items-center justify-end border-t border-border pt-8">
             <EditorialSubmitButton type="button" onClick={handleActivate} disabled={!canActivate}>
-              Activate VibeReception
+              {t('review.activate')}
             </EditorialSubmitButton>
           </div>
         </>
@@ -243,6 +257,7 @@ interface SummarySectionProps {
 }
 
 function SummarySection({ title, completed, optional = false, children }: SummarySectionProps) {
+  const { t } = useTranslation(['onboarding', 'common']);
   return (
     <li className="py-6">
       <div className="flex items-center gap-3">
@@ -268,7 +283,7 @@ function SummarySection({ title, completed, optional = false, children }: Summar
             className="font-display text-[10px] italic text-muted-foreground/50"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            *optional*
+            {t('review.optional')}
           </span>
         )}
       </div>

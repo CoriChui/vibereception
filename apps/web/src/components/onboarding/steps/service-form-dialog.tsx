@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   EditorialSheet,
   EditorialSheetContent,
@@ -57,6 +58,7 @@ export function ServiceFormDialog({
   salonId,
   service,
 }: ServiceFormDialogProps) {
+  const { t } = useTranslation(['onboarding', 'common']);
   const isEditing = !!service;
   const isImported = !!service?.provider;
   const queryClient = useQueryClient();
@@ -164,79 +166,82 @@ export function ServiceFormDialog({
   return (
     <EditorialSheet open={open} onOpenChange={onOpenChange}>
       <EditorialSheetContent
-        title={isEditing ? 'Edit service' : 'Add a service'}
-        subtitle={
-          isEditing
-            ? 'Refine the details your clients will see.'
-            : 'Compose a service your receptionist can offer on your behalf.'
-        }
+        title={isEditing ? t('serviceDialog.editTitle') : t('serviceDialog.addTitle')}
+        subtitle={isEditing ? t('serviceDialog.editSubtitle') : t('serviceDialog.addSubtitle')}
       >
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-1 flex-col">
           <EditorialSheetBody>
             {catalogProviderLabel && (
               <div className="border-l-2 border-accent/40 bg-accent/[0.03] px-4 py-3">
                 <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-accent">
-                  Heads-up
+                  {t('serviceDialog.headsUp')}
                 </p>
                 <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-                  Services added manually here won&apos;t be bookable through {catalogProviderLabel}{' '}
-                  and will route to human handoff when a customer tries to book them. To make a
-                  service bookable, create it in {catalogProviderLabel} first, then use the{' '}
-                  <span className="text-foreground">Import from {catalogProviderLabel}</span> button
-                  on the Services tab. Manual entries are fine for services you only want the AI to
-                  mention (free consultations, walk-ins, etc.).
+                  {t('serviceDialog.catalogHint', { provider: catalogProviderLabel })}
                 </p>
               </div>
             )}
 
-            <EditorialField label="Name" htmlFor="service-name" error={errors.name?.message}>
+            <EditorialField
+              label={t('serviceDialog.nameLabel')}
+              htmlFor="service-name"
+              error={errors.name?.message}
+            >
               <EditorialInput
                 id="service-name"
-                placeholder="Haircut & blowdry"
+                placeholder={t('serviceDialog.namePlaceholder')}
                 autoFocus={!isImported}
                 disabled={isImported}
                 {...register('name')}
               />
               {isImported && (
                 <p className="mt-1 text-[10px] text-muted-foreground/60">
-                  Imported from {CATALOG_PROVIDER_LABELS[service!.provider!] ?? service!.provider} —
-                  rename it there and re-import.
+                  {t('serviceDialog.importedHint', {
+                    provider: CATALOG_PROVIDER_LABELS[service!.provider!] ?? service!.provider,
+                  })}
                 </p>
               )}
             </EditorialField>
 
             <EditorialField
-              label="Description"
+              label={t('serviceDialog.descriptionLabel')}
               optional
               htmlFor="service-description"
               error={errors.description?.message}
             >
               <EditorialTextarea
                 id="service-description"
-                placeholder="A precision cut followed by a glossy finish"
+                placeholder={t('serviceDialog.descriptionPlaceholder')}
                 rows={3}
                 {...register('description')}
               />
             </EditorialField>
 
-            <EditorialField label="Price" htmlFor="service-price" error={errors.price?.message}>
+            <EditorialField
+              label={t('serviceDialog.priceLabel')}
+              htmlFor="service-price"
+              error={errors.price?.message}
+            >
               <EditorialInput
                 id="service-price"
                 type="text"
                 inputMode="decimal"
-                placeholder="75"
+                placeholder={t('serviceDialog.pricePlaceholder')}
                 leftAdornment={currencySymbol}
                 {...register('price')}
               />
             </EditorialField>
 
-            <EditorialField label="Duration" error={errors.durationMinutes?.message}>
+            <EditorialField
+              label={t('serviceDialog.durationLabel')}
+              error={errors.durationMinutes?.message}
+            >
               {isImported ? (
                 <p
                   className="font-display text-[15px] font-light italic text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  {durationValue} minutes
+                  {t('serviceDialog.durationMinutes', { count: durationValue })}
                 </p>
               ) : (
                 <EditorialDurationPicker
@@ -255,16 +260,18 @@ export function ServiceFormDialog({
             {mutationError && (
               <div className="mb-3">
                 <EditorialFormError>
-                  {mutationError instanceof Error ? mutationError.message : 'Something went wrong'}
+                  {mutationError instanceof Error
+                    ? mutationError.message
+                    : t('common:states.error')}
                 </EditorialFormError>
               </div>
             )}
             <EditorialSubmitButton
               loading={isPending}
-              loadingText={isEditing ? 'Saving' : 'Adding'}
+              loadingText={isEditing ? t('serviceDialog.saving') : t('serviceDialog.adding')}
               className="w-full"
             >
-              {isEditing ? 'Save changes' : 'Add service'}
+              {isEditing ? t('serviceDialog.saveChanges') : t('serviceDialog.addService')}
             </EditorialSubmitButton>
           </div>
         </form>
