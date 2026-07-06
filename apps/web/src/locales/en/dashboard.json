@@ -1,0 +1,478 @@
+{
+  "nav": {
+    "overview": "Overview",
+    "playground": "Playground",
+    "conversations": "Conversations",
+    "leads": "Leads",
+    "bookings": "Bookings",
+    "customers": "Customers",
+    "staff": "Staff",
+    "settings": "Settings",
+    "salon": "Salon",
+    "navigation": "Navigation",
+    "signOut": "Sign out",
+    "openMenu": "Open menu"
+  },
+  "connectInstagram": {
+    "title": "Connect Instagram to go live",
+    "body": "Your AI receptionist answers Instagram DMs — connect your account to start.",
+    "button": "Connect Instagram"
+  },
+  "bookingStatus": {
+    "pending": "Pending",
+    "confirmed": "Confirmed",
+    "cancelled": "Cancelled",
+    "completed": "Completed",
+    "noShow": "No-show"
+  },
+  "statusBadge": {
+    "active": "Active",
+    "closed": "Closed",
+    "new": "New",
+    "engaged": "Engaged",
+    "booked": "Booked",
+    "lost": "Lost"
+  },
+  "messageBubble": {
+    "customer": "Customer",
+    "staff": "Staff",
+    "ai": "AI",
+    "flagged": "AI flagged this message for review"
+  },
+  "replyForm": {
+    "label": "Reply",
+    "placeholderDisabled": "Conversation is read-only",
+    "placeholderActive": "Type a reply… (⌘+Enter to send)",
+    "submit": "Send reply",
+    "sendError": "Couldn't send reply. Try again."
+  },
+  "timeline": {
+    "serviceFallback": "appointment",
+    "booked": "AI booked {{service}}",
+    "cancelled": "AI cancelled {{service}}",
+    "rescheduled": "AI rescheduled {{service}}",
+    "escalated": "AI escalated",
+    "checkedAvailability": "AI checked availability",
+    "slotsFound_one": "{{count}} slot found",
+    "slotsFound_other": "{{count}} slots found"
+  },
+  "upgrade": {
+    "proFeature": "Pro feature",
+    "compact": "<strong>{{feature}}</strong> is available on the Pro plan.",
+    "unlockBody": "Start your 14-day free trial to unlock {{feature}} and the full AI receptionist experience.",
+    "startTrialShort": "Start free trial",
+    "startTrial": "Start 14-day free trial",
+    "cardRequired": "Card required · Cancel anytime",
+    "features": {
+      "leadTracking": "Lead tracking",
+      "customerManagement": "Customer management",
+      "bookingManagement": "Booking management"
+    }
+  },
+  "home": {
+    "title": "Overview",
+    "greeting": "Hi, {{name}}",
+    "description": "Everything VibeReception is handling for you, at a glance.",
+    "upgradeFeature": "AI receptionist",
+    "sections": {
+      "today": "Today",
+      "thisWeek": "This week",
+      "thisMonth": "This month",
+      "needsReview": "Needs review",
+      "breakdown": "Breakdown"
+    },
+    "today": {
+      "newDms": "New DMs",
+      "newDmsDesc": "Received today",
+      "aiReplied": "AI replied",
+      "aiRepliedDesc": "Sent today",
+      "newBookings": "New bookings",
+      "newBookingsDesc": "Created today",
+      "needsAttention": "Needs attention",
+      "needsAttentionDesc": "Awaiting your reply"
+    },
+    "week": {
+      "conversations": "Conversations",
+      "conversationsDesc": "Last 7 days",
+      "bookings": "Bookings",
+      "conversion": "Conversion",
+      "conversionDesc": "DM → booking",
+      "takenOver": "Taken over",
+      "takenOverDesc": "Conversations you took over",
+      "noPriorWeek": "No prior week to compare"
+    },
+    "wow": {
+      "newActivity": "New activity this week",
+      "noBookings": "No bookings yet this week",
+      "delta": "{{sign}}{{pct}}% vs last week"
+    },
+    "month": {
+      "bookings": "Bookings",
+      "conversations": "Conversations",
+      "conversationsDesc": "Total",
+      "handoffRate": "Handoff rate",
+      "escalated_one": "{{count}} escalated",
+      "escalated_other": "{{count}} escalated",
+      "vsLastMonth": "{{text}} vs last month"
+    },
+    "needsReview": {
+      "empty": "You're all caught up — no flagged messages.",
+      "flaggedFallback": "AI flagged for review",
+      "review": "Review →",
+      "unknownUser": "unknown"
+    },
+    "breakdown": {
+      "bySource": "Bookings by source",
+      "busiestDays": "Busiest days",
+      "topServices": "Top services",
+      "noData": "No data yet"
+    },
+    "chartDays": {
+      "monday": "Mon",
+      "tuesday": "Tue",
+      "wednesday": "Wed",
+      "thursday": "Thu",
+      "friday": "Fri",
+      "saturday": "Sat",
+      "sunday": "Sun"
+    },
+    "createdVia": {
+      "manual": "Manual",
+      "synced": "Synced",
+      "imported": "Imported"
+    },
+    "bookingsCount_one": "{{count}} booking",
+    "bookingsCount_other": "{{count}} bookings",
+    "insights": {
+      "label": "Insights",
+      "empty": "Nothing notable right now. We'll surface trends and anomalies here as they appear."
+    }
+  },
+  "conversations": {
+    "title": "Conversations",
+    "countDescription_one": "{{count}} conversation handled by VibeReception.",
+    "countDescription_other": "{{count}} conversations handled by VibeReception.",
+    "emptyDescription": "Every message VibeReception handles on your behalf lives here.",
+    "autoReplyOff": "AI auto-reply is off. Messages are saved but the AI is not responding.",
+    "enable": "Enable",
+    "searchPlaceholder": "Search by name or message...",
+    "loadError": "Failed to load conversations.",
+    "emptyTitle": "No conversations yet",
+    "emptyAll": "Conversations will appear here once customers reach out.",
+    "emptyFiltered": "No {{status}} conversations at the moment.",
+    "aiPrefix": "AI: {{content}}",
+    "human": "Human",
+    "sandbox": "Sandbox",
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "closed": "Closed"
+    },
+    "statusWord": {
+      "active": "active",
+      "closed": "closed"
+    }
+  },
+  "conversationDetail": {
+    "loadError": "Failed to load conversation.",
+    "returnError": "Couldn't return to AI. Try again.",
+    "closeError": "Couldn't close conversation. Try again.",
+    "takeOverError": "Couldn't take over. Try again.",
+    "bookingsFromConversation": "Bookings from this conversation",
+    "noMessages": "No messages yet.",
+    "closed": "This conversation is closed.",
+    "takeOver": "Take over →",
+    "takingOver": "Taking over…",
+    "handBack": "Hand back to AI →",
+    "handingBack": "Handing back…",
+    "takeOverAction": "Take over",
+    "returnToAi": "Return to AI",
+    "closeConversation": "Close conversation",
+    "roleAi": "AI",
+    "roleStaff": "Staff",
+    "confirm": {
+      "closeTitle": "Close conversation?",
+      "returnTitle": "Return to AI?",
+      "closeSubtitle": "The customer cannot reach you through this thread after it closes.",
+      "returnSubtitle": "The AI will resume responding on your behalf from the next message.",
+      "closeBody": "Use this when the issue is resolved — closed conversations are read-only and surface in the Closed filter.",
+      "returnBody": "Use this when you want the AI to handle follow-ups again. Your reply history stays visible to the customer.",
+      "confirmClose": "Confirm close",
+      "confirmReturn": "Confirm return to AI",
+      "closing": "Closing",
+      "returning": "Returning"
+    }
+  },
+  "leads": {
+    "title": "Leads",
+    "countDescription_one": "{{count}} lead across every channel and stage.",
+    "countDescription_other": "{{count}} leads across every channel and stage.",
+    "emptyDescription": "Every lead VibeReception captures lands here, ready to nurture.",
+    "searchPlaceholder": "Search by name...",
+    "loadError": "Failed to load leads.",
+    "emptyTitle": "No leads yet",
+    "emptyAll": "Leads will appear here once customers reach out.",
+    "emptyFiltered": "No {{status}} leads at the moment.",
+    "tabs": {
+      "all": "All",
+      "new": "New",
+      "engaged": "Engaged",
+      "booked": "Booked",
+      "lost": "Lost"
+    },
+    "statusWord": {
+      "new": "new",
+      "engaged": "engaged",
+      "booked": "booked",
+      "lost": "lost"
+    },
+    "card": {
+      "firstContact": "First contact {{time}}",
+      "lastContact": "Last: {{time}}",
+      "updateError": "Couldn't update lead status. Please try again.",
+      "markLost": "Mark as lost",
+      "leadLabel": "Lead: {{name}}",
+      "reasonLabel": "Reason",
+      "reasonHint": "Why didn't this lead convert? Used for funnel reporting.",
+      "noteLabel": "Note",
+      "noteHint": "Optional context — anything that helps you remember.",
+      "notePlaceholder": "e.g. Asked for a discount we don't offer.",
+      "statusOptions": {
+        "new": "New",
+        "engaged": "Engaged",
+        "booked": "Booked",
+        "lost": "Lost"
+      },
+      "lostReasons": {
+        "price": {
+          "title": "Price",
+          "blurb": "Too expensive for this lead."
+        },
+        "timing": {
+          "title": "Timing",
+          "blurb": "Couldn't find a slot that worked."
+        },
+        "noResponse": {
+          "title": "No response",
+          "blurb": "Lead went cold after initial contact."
+        },
+        "competitor": {
+          "title": "Competitor",
+          "blurb": "Chose a different salon."
+        },
+        "other": {
+          "title": "Other",
+          "blurb": "Add a note to explain why."
+        }
+      }
+    }
+  },
+  "customers": {
+    "title": "Customers",
+    "countDescription_one": "{{count}} customer across every booking source.",
+    "countDescription_other": "{{count}} customers across every booking source.",
+    "emptyDescription": "Customers from every booking source — imports, AI bookings, and live DMs — appear here.",
+    "searchPlaceholder": "Name, phone, or email...",
+    "loadError": "Failed to load customers.",
+    "emptyNoMatch": "No matches",
+    "emptyNone": "No customers yet",
+    "emptyNoMatchDesc": "Nothing matches \"{{query}}\".",
+    "emptyNoneDesc": "Connect a booking provider or run Smart Import to seed your customer list.",
+    "anonymous": "Anonymous",
+    "sandbox": "Sandbox",
+    "playground": "Playground",
+    "bookingsCount_one": "{{count}} booking",
+    "bookingsCount_other": "{{count}} bookings",
+    "segment": {
+      "new": "New",
+      "regular": "Regular",
+      "vip": "VIP",
+      "dormant": "Dormant"
+    },
+    "source": {
+      "builtIn": "Built-in",
+      "aiBooking": "AI booking",
+      "walkIn": "Walk-in",
+      "imported": "Imported"
+    }
+  },
+  "customerDetail": {
+    "loadError": "Failed to load customer.",
+    "customer": "Customer",
+    "sandboxCustomer": "Sandbox customer",
+    "stats": {
+      "bookings": "Bookings",
+      "upcoming_one": "{{count}} upcoming",
+      "upcoming_other": "{{count}} upcoming",
+      "lifetimeAllSources": "Lifetime across all sources",
+      "lifetimeValue": "Lifetime value",
+      "lifetimeValueDesc": "Booked and realised revenue",
+      "firstSeen": "First seen",
+      "lastVisit": "Last visit"
+    },
+    "sections": {
+      "upcoming": "Upcoming",
+      "history": "History",
+      "conversations": "Conversations",
+      "notesTags": "Notes & tags"
+    },
+    "empty": {
+      "upcoming": "No upcoming appointments.",
+      "past": "No past appointments.",
+      "conversations": "No conversations linked to this customer."
+    },
+    "sheet": {
+      "duration": "Duration",
+      "status": "Status",
+      "price": "Price",
+      "staff": "Staff",
+      "playground": "Playground"
+    },
+    "minutes": "{{count}} min",
+    "conversationStatus": {
+      "handoff": "Handoff",
+      "active": "Active",
+      "closed": "Closed"
+    },
+    "sandbox": "Sandbox",
+    "unassigned": "Unassigned",
+    "notes": {
+      "label": "Private notes",
+      "placeholder": "Allergies, preferences, anything worth remembering.",
+      "tags": "Tags",
+      "addTag": "Add a tag",
+      "add": "Add",
+      "removeTag": "Remove tag {{tag}}",
+      "saving": "Saving…",
+      "saved": "Saved"
+    },
+    "segment": {
+      "vip": "VIP",
+      "regular": "Regular",
+      "new": "New",
+      "dormant": "Dormant"
+    },
+    "relative": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "yesterday": "yesterday",
+      "inDays": "in {{count}}d",
+      "daysAgo": "{{count}}d ago",
+      "inWeeks": "in {{count}}w",
+      "weeksAgo": "{{count}}w ago",
+      "inMonths": "in {{count}}mo",
+      "monthsAgo": "{{count}}mo ago",
+      "yearsAgo": "{{count}}y ago"
+    }
+  },
+  "staff": {
+    "title": "Staff",
+    "descriptionCount_one": "{{count}} team member. AI books appointments directly to the right person.",
+    "descriptionCount_other": "{{count}} team members. AI books appointments directly to the right person.",
+    "description": "Team members the AI can recommend, mention, and book appointments to.",
+    "showInactive": "Show inactive",
+    "addMember": "Add team member",
+    "noMatching": "No matching staff.",
+    "saved": "Saved.",
+    "saving": "Saving",
+    "noServicesAssigned": "No services assigned",
+    "empty": {
+      "kicker": "Team",
+      "title": "No team yet",
+      "body": "Add a team member when you're ready. VibeReception can recommend them by name, book appointments to the right person, and keep schedules from overlapping.",
+      "addFirst": "Add your first team member"
+    },
+    "policy": {
+      "kicker": "AI assignment policy",
+      "question": "How should the AI pick a staff member?",
+      "save": "Save policy",
+      "updated": "Policy updated.",
+      "options": {
+        "askCustomer": {
+          "title": "Ask the customer",
+          "blurb": "AI asks which staff member the customer prefers before booking."
+        },
+        "leaveUnassigned": {
+          "title": "Leave unassigned",
+          "blurb": "AI never assigns staff. You distribute bookings manually."
+        },
+        "autoLeastBooked": {
+          "title": "Auto-pick least booked",
+          "blurb": "AI assigns whoever has the fewest appointments in the next 7 days."
+        }
+      }
+    },
+    "form": {
+      "editTitle": "Edit team member",
+      "addTitle": "Add team member",
+      "addSubtitle": "Assign services the AI can offer through them.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Maria Smith",
+      "roleLabel": "Role",
+      "rolePlaceholder": "Senior stylist",
+      "descLabel": "Description",
+      "descPlaceholder": "Specializes in balayage and color corrections. 8 years experience with curly hair.",
+      "igLabel": "Instagram handle",
+      "igPlaceholder": "maria_styles",
+      "noActiveServices": "No active services yet. Add them in Settings → Services first.",
+      "assignAria": "Assign {{name}}",
+      "assigned": "— assigned",
+      "assign": "assign",
+      "statusLabel": "Status",
+      "active": "Active",
+      "errors": {
+        "duplicate": "A staff member with that name already exists.",
+        "generic": "Could not save. Try again.",
+        "nameRequired": "Name is required."
+      }
+    },
+    "tabs": {
+      "services": "Services",
+      "schedule": "Schedule"
+    },
+    "hours": {
+      "to": "to",
+      "dayOff": "Day off",
+      "working": "working",
+      "off": "off",
+      "dayAria": "{{day}} — {{state}}"
+    },
+    "timeOff": {
+      "removeAria": "Remove time off",
+      "start": "Start",
+      "end": "End",
+      "reasonPlaceholder": "Reason (optional)",
+      "add": "Add time off"
+    },
+    "weekdays": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    }
+  },
+  "playground": {
+    "title": "Playground",
+    "description": "Try your AI with realistic customer messages. Nothing here affects your real metrics, bookings, or customers — it's a safe space to preview how VibeReception will reply when a customer DMs your Instagram.",
+    "suggestedPrompts": "Suggested prompts",
+    "prompt1": "Hi, do you have availability for a haircut tomorrow at 3pm?",
+    "prompt2": "What are your prices?",
+    "prompt3": "Are you open on Sunday?",
+    "prompt4": "I need to cancel my 3pm appointment, can you help?",
+    "handoffTitle": "Handoff triggered",
+    "handoffBody": "The AI decided this conversation needs a human — in production, a holding message would go out to the customer and you'd get a notification email. In Playground these side effects are suppressed.",
+    "ai": "AI",
+    "you": "You",
+    "thinking": "thinking…",
+    "inputPlaceholder": "Type a message as a customer…",
+    "inputAria": "Playground message input",
+    "send": "Send",
+    "sending": "Sending",
+    "hint": "Press Enter to send · Shift + Enter for a new line",
+    "clearing": "Clearing…",
+    "clear": "Clear conversation"
+  }
+}

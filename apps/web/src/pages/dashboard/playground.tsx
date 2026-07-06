@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Sparkles } from 'lucide-react';
 
@@ -27,14 +28,15 @@ import { cn } from '@/lib/utils';
  * renders inline.
  */
 
-const SUGGESTED_PROMPTS = [
-  'Hi, do you have availability for a haircut tomorrow at 3pm?',
-  'What are your prices?',
-  'Are you open on Sunday?',
-  'I need to cancel my 3pm appointment, can you help?',
+const SUGGESTED_PROMPT_KEYS = [
+  'playground.prompt1',
+  'playground.prompt2',
+  'playground.prompt3',
+  'playground.prompt4',
 ] as const;
 
 export default function PlaygroundPage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const queryClient = useQueryClient();
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<PlaygroundMessage[]>([]);
@@ -220,10 +222,7 @@ export default function PlaygroundPage() {
   return (
     <div className="flex flex-col h-full max-w-4xl">
       <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-4 sm:pb-6">
-        <PageHeader
-          title="Playground"
-          description="Try your AI with realistic customer messages. Nothing here affects your real metrics, bookings, or customers — it's a safe space to preview how VibeReception will reply when a customer DMs your Instagram."
-        />
+        <PageHeader title={t('playground.title')} description={t('playground.description')} />
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-10 pt-4 sm:pt-6 space-y-6 sm:space-y-8 md:space-y-10">
@@ -257,29 +256,32 @@ export default function PlaygroundPage() {
         {!isLoadingHistory && !hasConversation && (
           <div className="space-y-4">
             <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-              Suggested prompts
+              {t('playground.suggestedPrompts')}
             </p>
             <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
-              {SUGGESTED_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => handleSuggestedPrompt(prompt)}
-                  disabled={isSending}
-                  className={cn(
-                    'group flex items-start gap-3 bg-background p-5 text-left transition-colors',
-                    'hover:bg-accent/[0.04] disabled:cursor-not-allowed disabled:opacity-50',
-                  )}
-                >
-                  <Sparkles
-                    className="mt-[3px] h-3 w-3 shrink-0 text-accent/60 transition-colors group-hover:text-accent"
-                    strokeWidth={1.5}
-                  />
-                  <span className="text-[13px] leading-snug text-muted-foreground group-hover:text-foreground">
-                    {prompt}
-                  </span>
-                </button>
-              ))}
+              {SUGGESTED_PROMPT_KEYS.map((promptKey) => {
+                const prompt = t(promptKey);
+                return (
+                  <button
+                    key={promptKey}
+                    type="button"
+                    onClick={() => handleSuggestedPrompt(prompt)}
+                    disabled={isSending}
+                    className={cn(
+                      'group flex items-start gap-3 bg-background p-5 text-left transition-colors',
+                      'hover:bg-accent/[0.04] disabled:cursor-not-allowed disabled:opacity-50',
+                    )}
+                  >
+                    <Sparkles
+                      className="mt-[3px] h-3 w-3 shrink-0 text-accent/60 transition-colors group-hover:text-accent"
+                      strokeWidth={1.5}
+                    />
+                    <span className="text-[13px] leading-snug text-muted-foreground group-hover:text-foreground">
+                      {prompt}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -300,12 +302,10 @@ export default function PlaygroundPage() {
               <div className="flex items-start gap-4 pl-[34px]">
                 <div className="flex flex-col gap-1 border-l-2 border-accent/40 pl-4">
                   <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-accent">
-                    Handoff triggered
+                    {t('playground.handoffTitle')}
                   </p>
                   <p className="text-[12px] leading-relaxed text-muted-foreground">
-                    The AI decided this conversation needs a human — in production, a holding
-                    message would go out to the customer and you'd get a notification email. In
-                    Playground these side effects are suppressed.
+                    {t('playground.handoffBody')}
                   </p>
                 </div>
               </div>
@@ -313,7 +313,7 @@ export default function PlaygroundPage() {
             {pendingBubbles.map((text, i) => (
               <div key={`pb-${i}`} className="flex items-start gap-4">
                 <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.25em] text-accent">
-                  AI
+                  {t('playground.ai')}
                 </span>
                 <div className="max-w-[80%] whitespace-pre-wrap break-words border px-5 py-4 text-[14px] leading-relaxed border-accent/20 bg-accent/[0.04] text-foreground">
                   {renderMessageContent(text)}
@@ -323,7 +323,7 @@ export default function PlaygroundPage() {
             {streamingText !== null && (
               <div className="flex items-start gap-4 animate-in fade-in duration-300">
                 <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.25em] text-accent">
-                  AI
+                  {t('playground.ai')}
                 </span>
                 <div
                   className={cn(
@@ -342,7 +342,9 @@ export default function PlaygroundPage() {
                         className="h-4 w-4 animate-spin text-muted-foreground"
                         strokeWidth={1.5}
                       />
-                      <span className="text-[13px] italic text-muted-foreground">thinking…</span>
+                      <span className="text-[13px] italic text-muted-foreground">
+                        {t('playground.thinking')}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -361,33 +363,31 @@ export default function PlaygroundPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type a message as a customer…"
+              placeholder={t('playground.inputPlaceholder')}
               rows={2}
               disabled={isSending}
-              aria-label="Playground message input"
+              aria-label={t('playground.inputAria')}
             />
           </div>
           <EditorialSubmitButton
             type="button"
             onClick={handleSend}
             loading={isSending}
-            loadingText="Sending"
+            loadingText={t('playground.sending')}
             disabled={!input.trim()}
           >
-            Send
+            {t('playground.send')}
           </EditorialSubmitButton>
         </div>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] italic text-muted-foreground/60">
-            Press Enter to send · Shift + Enter for a new line
-          </p>
+          <p className="text-[10px] italic text-muted-foreground/60">{t('playground.hint')}</p>
           {hasConversation && (
             <EditorialCancelButton
               type="button"
               onClick={() => resetMutation.mutate()}
               disabled={isResetting || isSending}
             >
-              {isResetting ? 'Clearing…' : 'Clear conversation'}
+              {isResetting ? t('playground.clearing') : t('playground.clear')}
             </EditorialCancelButton>
           )}
         </div>
@@ -399,6 +399,7 @@ export default function PlaygroundPage() {
 // ── Message bubble ─────────────────────────────────────────────────
 
 function MessageBubble({ message }: { message: PlaygroundMessage }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const isUser = message.role === 'USER';
   return (
     <div className={cn('flex items-start gap-4', isUser ? 'flex-row-reverse' : 'flex-row')}>
@@ -408,7 +409,7 @@ function MessageBubble({ message }: { message: PlaygroundMessage }) {
           isUser ? 'text-muted-foreground' : 'text-accent',
         )}
       >
-        {isUser ? 'You' : 'AI'}
+        {isUser ? t('playground.you') : t('playground.ai')}
       </span>
       <div
         className={cn(

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { OnboardingLayout } from '@/components/onboarding/onboarding-layout';
 import { ONBOARDING_STEPS } from '@/components/onboarding/onboarding-stepper';
@@ -31,6 +32,7 @@ export default function OnboardingPage() {
   // (or the current) step jumps to it via goToStep. New steps still come
   // from advance() which marks completed + bumps to next.
   const { currentStep, completedSteps, advance, goToStep } = useOnboarding();
+  const { t } = useTranslation(['onboarding', 'common']);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -100,7 +102,8 @@ export default function OnboardingPage() {
     );
   }, [searchParams, setSearchParams, queryClient]);
 
-  const stepLabel = ONBOARDING_STEPS[currentStep]?.label ?? 'Unknown';
+  const stepLabelKey = ONBOARDING_STEPS[currentStep]?.labelKey;
+  const stepLabel = stepLabelKey ? t(stepLabelKey) : t('page.unknownStep');
   const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
 
   function renderStep() {
@@ -121,9 +124,7 @@ export default function OnboardingPage() {
         }
         return (
           <EditorialFormError>
-            {isSalonMissing404
-              ? 'Salon not found. Please complete the Profile step first.'
-              : 'Could not load your salon — reload the page or try again in a moment.'}
+            {isSalonMissing404 ? t('page.salonNotFound') : t('page.salonLoadError')}
           </EditorialFormError>
         );
 
@@ -140,9 +141,7 @@ export default function OnboardingPage() {
         }
         return (
           <EditorialFormError>
-            {isSalonMissing404
-              ? 'Salon not found. Please complete the Profile step first.'
-              : 'Could not load your salon — reload the page or try again in a moment.'}
+            {isSalonMissing404 ? t('page.salonNotFound') : t('page.salonLoadError')}
           </EditorialFormError>
         );
 
@@ -167,13 +166,13 @@ export default function OnboardingPage() {
                 className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
               >
-                Configure your {stepLabel.toLowerCase()} settings below.
+                {t('page.configureFallback', { label: stepLabel.toLowerCase() })}
               </p>
             </header>
 
             <div className="flex items-center justify-end border-t border-border pt-8">
               <EditorialSubmitButton type="button" onClick={advance}>
-                {isLastStep ? 'Finish' : 'Continue'}
+                {isLastStep ? t('page.finish') : t('common:actions.continue')}
               </EditorialSubmitButton>
             </div>
           </div>

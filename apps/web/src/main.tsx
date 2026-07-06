@@ -6,6 +6,8 @@ import { AuthProvider } from '@/lib/auth-context';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ToastProvider } from '@/components/ui/editorial-toast';
 import { AppRoutes } from '@/routes';
+// Initialize i18next (detects ?lang= / localStorage / navigator) before render.
+import '@/lib/i18n';
 import { captureFbclid } from '@/lib/meta-cookies';
 import { captureUtmParams } from '@/lib/utm';
 import { trackPageView, trackCheckoutReturn } from '@/lib/tracking';

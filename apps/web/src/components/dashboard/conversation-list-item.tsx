@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { Conversation, Message } from '@receptionist/shared';
 import { cn } from '@/lib/utils';
 import { formatRelativeShort } from '@/lib/date-utils';
@@ -11,7 +13,7 @@ interface ConversationListItemProps {
   tz?: string;
 }
 
-function getLastMessagePreview(conversation: Conversation): string {
+function getLastMessagePreview(conversation: Conversation, t: TFunction<'dashboard'>): string {
   if (!conversation.messages || conversation.messages.length === 0) return '';
   const sorted = [...conversation.messages].sort((a: Message, b: Message) => {
     const ta = DateTime.fromISO(b.createdAt).toMillis();
@@ -20,14 +22,16 @@ function getLastMessagePreview(conversation: Conversation): string {
   });
   const last = sorted[0];
   if (!last) return '';
-  const prefix = last.role === 'ASSISTANT' ? 'AI: ' : last.role === 'USER' ? '' : '';
-  return prefix + last.content;
+  return last.role === 'ASSISTANT'
+    ? t('conversations.aiPrefix', { content: last.content })
+    : last.content;
 }
 
 export function ConversationListItem({ conversation, tz }: ConversationListItemProps) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const isHumanAssigned = conversation.assignedTo === 'HUMAN' && conversation.status !== 'CLOSED';
   const userName = conversation.externalUserName ?? conversation.externalUserId;
-  const lastPreview = getLastMessagePreview(conversation);
+  const lastPreview = getLastMessagePreview(conversation, t);
 
   return (
     <Link
@@ -73,7 +77,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
                 aria-hidden="true"
                 className="block h-[6px] w-[6px] rounded-full border border-destructive"
               />
-              Human
+              {t('conversations.human')}
             </span>
           )}
           {conversation.isSandbox && (
@@ -82,7 +86,7 @@ export function ConversationListItem({ conversation, tz }: ConversationListItemP
                 aria-hidden="true"
                 className="block h-[6px] w-[6px] rounded-full bg-accent/40"
               />
-              Sandbox
+              {t('conversations.sandbox')}
             </span>
           )}
         </div>

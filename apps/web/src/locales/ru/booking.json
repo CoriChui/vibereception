@@ -1,0 +1,205 @@
+{
+  "header": {
+    "title": "Записи"
+  },
+  "tabs": {
+    "calendar": "Календарь",
+    "history": "История"
+  },
+  "status": {
+    "pending": "Ожидает",
+    "confirmed": "Подтверждено",
+    "cancelled": "Отменено",
+    "completed": "Завершено",
+    "noShow": "Неявка"
+  },
+  "createdVia": {
+    "aiBot": "Записано AI",
+    "manual": "Введено вручную",
+    "providerSync": "Синхронизировано из сервиса",
+    "imported": "Исторический импорт"
+  },
+  "unassigned": "Не назначен",
+  "calendar": {
+    "monthDescription_one": "{{count}} активная запись в {{month}}.",
+    "monthDescription_few": "{{count}} активные записи в {{month}}.",
+    "monthDescription_many": "{{count}} активных записей в {{month}}.",
+    "monthDescription_other": "{{count}} активных записей в {{month}}.",
+    "staffDescription_one": "{{count}} активная запись в ближайшие {{days}} дней.",
+    "staffDescription_few": "{{count}} активные записи в ближайшие {{days}} дней.",
+    "staffDescription_many": "{{count}} активных записей в ближайшие {{days}} дней.",
+    "staffDescription_other": "{{count}} активных записей в ближайшие {{days}} дней.",
+    "viewMonth": "Месяц",
+    "viewStaff": "По сотрудникам",
+    "prevMonth": "Предыдущий месяц",
+    "nextMonth": "Следующий месяц",
+    "today": "Сегодня",
+    "newBooking": "Новая запись",
+    "loadError": "Не удалось загрузить записи.",
+    "moreBookings_one": "ещё {{count}} запись",
+    "moreBookings_few": "ещё {{count}} записи",
+    "moreBookings_many": "ещё {{count}} записей",
+    "moreBookings_other": "ещё {{count}} записей",
+    "empty": {
+      "title": "В этом месяце записей нет.",
+      "body": "Новые записи будут появляться здесь автоматически, когда клиенты записываются через AI или синхронизируются из подключённого календаря."
+    }
+  },
+  "staffView": {
+    "nextDays": "Ближайшие {{days}} дней",
+    "rangeDays_one": "{{count}} день",
+    "rangeDays_few": "{{count}} дня",
+    "rangeDays_many": "{{count}} дней",
+    "rangeDays_other": "{{count}} дней"
+  },
+  "detail": {
+    "reschedule": "Перенести",
+    "noShowAction": "Неявка",
+    "cancelling": "Отмена…",
+    "minutes_one": "{{count}} мин",
+    "minutes_few": "{{count}} мин",
+    "minutes_many": "{{count}} мин",
+    "minutes_other": "{{count}} мин",
+    "rescheduleOnCalendly": "Перенести в Calendly",
+    "externalNotice": "Управляйте этой записью в {{provider}} — изменения синхронизируются автоматически.",
+    "sandbox": {
+      "title": "Тестовая запись",
+      "body": "Создано в Playground — не учитывается в реальных метриках, статистике календаря и записях клиентов."
+    },
+    "fields": {
+      "duration": "Длительность",
+      "status": "Статус",
+      "source": "Источник",
+      "provider": "Сервис",
+      "customer": "Клиент",
+      "phone": "Телефон",
+      "email": "Email",
+      "staff": "Сотрудник",
+      "notes": "Заметки"
+    },
+    "toast": {
+      "cancelled": "{{service}} отменено.",
+      "rescheduled": "{{service}} перенесено.",
+      "completed": "{{service}} отмечено как завершённое.",
+      "noShow": "{{service}} отмечено как неявка."
+    }
+  },
+  "dayList": {
+    "subtitle_one": "{{count}} запись в этот день. Нажмите на строку для подробностей.",
+    "subtitle_few": "{{count}} записи в этот день. Нажмите на строку для подробностей.",
+    "subtitle_many": "{{count}} записей в этот день. Нажмите на строку для подробностей.",
+    "subtitle_other": "{{count}} записей в этот день. Нажмите на строку для подробностей."
+  },
+  "newBooking": {
+    "title": "Новая запись",
+    "subtitle": "Создайте запись вручную.",
+    "creating": "Создание",
+    "submit": "Записать",
+    "submitWithDate": "Записать на {{date}} в {{time}}",
+    "dateLabel": "Дата",
+    "pickDate": "Выберите дату",
+    "timeLabel": "Время",
+    "pickTime": "Выберите время",
+    "fields": {
+      "service": "Услуга",
+      "servicePlaceholder": "Выберите услугу",
+      "serviceInputPlaceholder": "напр. Балаяж, Гель-маникюр",
+      "duration": "Длительность (минуты)",
+      "customerName": "Имя клиента",
+      "customerNamePlaceholder": "Иван Иванов",
+      "staff": "Сотрудник",
+      "notes": "Заметки",
+      "notesPlaceholder": "Дополнительные детали..."
+    },
+    "toast": {
+      "created": "Запись создана.",
+      "createError": "Не удалось создать запись"
+    }
+  },
+  "reschedule": {
+    "saving": "Сохранение",
+    "moveTo": "Перенести на {{date}} в {{time}}"
+  },
+  "history": {
+    "searchPlaceholder": "Поиск по клиенту или услуге...",
+    "loadError": "Не удалось загрузить историю записей.",
+    "empty": "Истории записей пока нет.",
+    "emptySearch": "Нет записей по вашему запросу.",
+    "export": "Экспорт",
+    "exporting": "Экспорт...",
+    "allStaff": "Все сотрудники",
+    "filterByStaff": "Фильтр по сотруднику",
+    "playground": "Playground ({{count}})",
+    "loadMore_one": "Показать ещё (осталось {{count}})",
+    "loadMore_few": "Показать ещё (осталось {{count}})",
+    "loadMore_many": "Показать ещё (осталось {{count}})",
+    "loadMore_other": "Показать ещё (осталось {{count}})",
+    "bookingCount_one": "{{count}} запись",
+    "bookingCount_few": "{{count}} записи",
+    "bookingCount_many": "{{count}} записей",
+    "bookingCount_other": "{{count}} записей",
+    "resultsFor_one": "{{count}} результат по ‘{{query}}’",
+    "resultsFor_few": "{{count}} результата по ‘{{query}}’",
+    "resultsFor_many": "{{count}} результатов по ‘{{query}}’",
+    "resultsFor_other": "{{count}} результатов по ‘{{query}}’",
+    "filters": {
+      "all": "Все",
+      "dateAll": "Всё время"
+    },
+    "sort": {
+      "newest": "Сначала новые",
+      "oldest": "Сначала старые"
+    }
+  },
+  "providers": {
+    "builtIn": "Встроенный планировщик"
+  },
+  "providerPanel": {
+    "calendarKicker": "Календарь",
+    "connectedLabel": "Подключено",
+    "reimportHistory": "Переимпортировать историю",
+    "changeProvider": "Сменить сервис",
+    "startImport": "Начать импорт",
+    "importing": "Импорт",
+    "disconnecting": "Отключение",
+    "disconnectingInline": "Отключение…",
+    "lastDays_one": "Последний {{count}} день",
+    "lastDays_few": "Последние {{count}} дня",
+    "lastDays_many": "Последние {{count}} дней",
+    "lastDays_other": "Последние {{count}} дней",
+    "allHistory": "Вся история",
+    "connectProvider": "Подключить {{provider}}",
+    "reconnectWith": "Переподключить {{provider}}",
+    "disconnectTitle": "Отключить {{provider}}?",
+    "synced_one": "Синхронизирована {{count}} запись.",
+    "synced_few": "Синхронизировано {{count}} записи.",
+    "synced_many": "Синхронизировано {{count}} записей.",
+    "synced_other": "Синхронизировано {{count}} записей.",
+    "upToDate": "Уже актуально.",
+    "unavailableToast": "Этот календарь сейчас недоступен.",
+    "importError": "Не удалось начать импорт — попробуйте снова.",
+    "disconnected": "Календарь отключён.",
+    "notConnected": {
+      "title": "Не подключено",
+      "blurb": "Подключите календарь, чтобы AI мог проверять доступность и создавать записи."
+    },
+    "legacy": {
+      "title": "Сейчас недоступно",
+      "blurb": "Подключение {{provider}} больше не поддерживается. Отключите его, чтобы перейти на активный календарь."
+    },
+    "reconnect": {
+      "title": "Требуется переподключение",
+      "blurb": "{{provider}} отозвал доступ или срок токена истёк. Записи через AI приостановлены до переподключения."
+    },
+    "connected": {
+      "title": "Подключено",
+      "blurb": "AI может проверять доступность и создавать записи в вашем календаре."
+    },
+    "reimport": {
+      "blurb": "Выберите, насколько глубоко сканировать. Дубликаты пропускаются автоматически."
+    },
+    "disconnect": {
+      "blurb": "AI перестанет создавать записи до переподключения. История записей сохранится."
+    }
+  }
+}

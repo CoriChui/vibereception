@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { authApi } from '@/lib/api-client';
 import { friendlyAuthError } from '@/lib/auth-errors';
 
 export default function ResetPasswordPage() {
+  const { t } = useTranslation('auth');
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
 
@@ -26,12 +28,12 @@ export default function ResetPasswordPage() {
         </header>
         <section className="relative z-10 flex flex-1 items-center justify-center">
           <div className="w-full max-w-[340px] space-y-6">
-            <p className="text-sm text-destructive">This reset link is invalid or has expired.</p>
+            <p className="text-sm text-destructive">{t('reset.invalidLink')}</p>
             <Link
               to="/forgot-password"
               className="block text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
             >
-              Request a new link
+              {t('reset.requestNewLink')}
             </Link>
           </div>
         </section>
@@ -46,7 +48,7 @@ export default function ResetPasswordPage() {
     setApiError(null);
 
     if (password.length < 8) {
-      setValidationError('Password must be at least 8 characters.');
+      setValidationError(t('signup.passwordTooShort'));
       return;
     }
 
@@ -55,7 +57,7 @@ export default function ResetPasswordPage() {
       await authApi.resetPassword(token, password);
       setSuccess(true);
     } catch (err) {
-      setApiError(friendlyAuthError(err, 'This reset link is invalid or has expired.'));
+      setApiError(friendlyAuthError(err, t('reset.invalidLink')));
     } finally {
       setSubmitting(false);
     }
@@ -79,24 +81,22 @@ export default function ResetPasswordPage() {
           {success ? (
             <div className="space-y-6">
               <h1 className="font-display text-2xl font-light tracking-tight text-foreground">
-                Password updated
+                {t('reset.successTitle')}
               </h1>
-              <p className="text-sm text-muted-foreground">
-                Your password has been reset successfully.
-              </p>
+              <p className="text-sm text-muted-foreground">{t('reset.successBody')}</p>
               <Link
                 to="/login"
                 className="block text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
               >
-                Back to log in
+                {t('reset.backToLogin')}
               </Link>
             </div>
           ) : (
             <>
               <h1 className="mb-2 font-display text-2xl font-light tracking-tight text-foreground">
-                Set a new password
+                {t('reset.title')}
               </h1>
-              <p className="mb-8 text-sm text-muted-foreground">Choose a strong password.</p>
+              <p className="mb-8 text-sm text-muted-foreground">{t('reset.subtitle')}</p>
 
               {apiError ? (
                 <div className="space-y-6">
@@ -107,7 +107,7 @@ export default function ResetPasswordPage() {
                     to="/forgot-password"
                     className="block text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    Request a new link
+                    {t('reset.requestNewLink')}
                   </Link>
                 </div>
               ) : (
@@ -117,7 +117,7 @@ export default function ResetPasswordPage() {
                       htmlFor="new-password"
                       className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                     >
-                      New password
+                      {t('reset.newPassword')}
                     </label>
                     <input
                       id="new-password"
@@ -141,7 +141,7 @@ export default function ResetPasswordPage() {
                     className="flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-background text-[12px] font-medium uppercase tracking-[0.2em] text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                    Reset password
+                    {t('reset.submit')}
                   </button>
                 </form>
               )}
@@ -158,10 +158,10 @@ export default function ResetPasswordPage() {
         <span>© MMXXVI VibeReception</span>
         <div className="flex items-center gap-8">
           <Link to="/privacy" className="transition-colors hover:text-foreground">
-            Privacy
+            {t('footer.privacy')}
           </Link>
           <Link to="/terms" className="transition-colors hover:text-foreground">
-            Terms
+            {t('footer.terms')}
           </Link>
         </div>
       </footer>

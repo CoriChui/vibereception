@@ -1,0 +1,169 @@
+{
+  "units": {
+    "minutesShort": "{{count}} min"
+  },
+  "aiTone": {
+    "presets": {
+      "label": "Quick presets",
+      "professionalWarm": {
+        "label": "Professional & Warm",
+        "text": "Respond in a professional yet warm tone. Be helpful, clear, and courteous. Use complete sentences and proper grammar. Address clients respectfully and make them feel valued."
+      },
+      "casualFriendly": {
+        "label": "Casual & Friendly",
+        "text": "Keep it casual and friendly! Use everyday language, contractions, and a conversational style. Be approachable and make clients feel like they're chatting with a friend who happens to know everything about our salon."
+      },
+      "luxuryElegant": {
+        "label": "Luxury & Elegant",
+        "text": "Communicate with the sophistication and refinement our premium clientele deserves. Use elevated language, precise phrasing, and a tone that reflects our commitment to exceptional service and exclusivity."
+      },
+      "funPlayful": {
+        "label": "Fun & Playful",
+        "text": "Be upbeat, enthusiastic, and fun! Use emojis occasionally, exclamation points, and an energetic tone. Make clients smile and excited to visit us. Keep things light-hearted while still being helpful."
+      }
+    },
+    "instructions": {
+      "label": "Tone instructions",
+      "placeholder": "e.g. Respond in a warm, professional tone. Be concise, helpful, and always end with a question to keep the conversation going…",
+      "overLimit": "Tone instructions cannot exceed {{max}} characters."
+    },
+    "preview": {
+      "label": "How it sounds",
+      "regenerateAria": "Regenerate preview",
+      "clientLabel": "Client",
+      "clientMessage": "Hi! I'd like to book a haircut. What times do you have available?",
+      "salonFallback": "our salon",
+      "footer": "This is how VibeReception will respond on your behalf"
+    },
+    "previewResponses": {
+      "empty": "Hi! Thanks for reaching out to {{name}}. We'd love to help you book a haircut! We have availability Tuesday through Saturday. Would you prefer morning or afternoon?",
+      "luxury": "Good day! We are delighted to assist you at {{name}}. We have select appointments available for a haircut service throughout the week. May I enquire as to your preferred day and time?",
+      "fun": "Hey there! 🎉 So excited you want to visit {{name}}! We have tons of slots open for a haircut — we're here Tue–Sat! What day works best for you? ✂️",
+      "casual": "Hey! Thanks for reaching out to {{name}}. We'd love to get you booked for a haircut! We're available Tuesday through Saturday — what day works for you?",
+      "fallback": "Hi! Thanks for reaching out to {{name}}. We'd be happy to help you book a haircut. We have availability Tuesday through Saturday. What day and time would work best for you?"
+    }
+  },
+  "salonProfile": {
+    "instagram": {
+      "extracting": "Extracting profile data...",
+      "autoFill": "Auto-fill from Instagram",
+      "extractingHint": "Reading your bio and recent posts",
+      "autoFillHint": "Import your salon name, description, and contact info",
+      "extractedFrom": "Extracted from @{{username}}"
+    },
+    "fields": {
+      "name": {
+        "label": "Salon name",
+        "placeholder": "Glow Beauty Studio"
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "A short note about your salon — tone, speciality, atmosphere."
+      },
+      "phone": {
+        "label": "Phone number",
+        "placeholder": "(555) 123-4567"
+      },
+      "address": {
+        "label": "Address",
+        "placeholder": "123 Main St, New York, NY 10001"
+      },
+      "timezone": {
+        "label": "Timezone",
+        "placeholder": "Select timezone"
+      },
+      "currency": {
+        "label": "Currency",
+        "placeholder": "Select currency"
+      }
+    },
+    "errors": {
+      "nameRequired": "Salon name is required",
+      "timezoneRequired": "Timezone is required",
+      "currencyLength": "Currency code must be 3 letters"
+    }
+  },
+  "servicesCatalog": {
+    "empty": {
+      "title": "No services yet.",
+      "importHint": "Import them from {{provider}} in one click, or add them manually.",
+      "importHintFallback": "your provider",
+      "manualHint": "Add at least one to continue.",
+      "importButton": "Import from {{provider}}",
+      "addManually": "Or add manually",
+      "addFirst": "Add your first service"
+    },
+    "importButton": "Import from {{provider}}",
+    "addService": "Add a service",
+    "editAria": "Edit {{name}}",
+    "deleteAria": "Delete {{name}}",
+    "deleteDialog": {
+      "title": "Delete service?",
+      "description": "Are you sure you want to delete <strong>{{name}}</strong>? This action cannot be undone.",
+      "deleting": "Deleting..."
+    }
+  },
+  "importServices": {
+    "providers": {
+      "builtIn": "Built-in scheduler"
+    },
+    "title": "Import from {{provider}}",
+    "titleFallback": "provider",
+    "subtitle": {
+      "calendly": "Names and durations come from Calendly and stay in sync. Add a price to each — Calendly doesn’t store those, so that part is on you.",
+      "square": "Names, durations, and prices come from your Square catalog and stay in sync. You can tweak the description or override a price before importing.",
+      "default": "Review the catalog from your booking provider and confirm."
+    },
+    "loadError": "Could not load services from {{provider}}.",
+    "noCatalog": {
+      "title": "{{provider}} has no importable catalog.",
+      "body": "Providers like Google Calendar, Apple Calendar, and the built-in scheduler don't maintain a separate service catalog. Add your services manually in the Services tab instead."
+    },
+    "empty": {
+      "title": "No services found in {{provider}}.",
+      "body": "Create at least one event type / catalog item in {{provider}} first, then come back and hit retry."
+    },
+    "selectedCount": "{{included}} of {{total}} selected",
+    "rowMeta": "{{count}} min · from {{provider}}",
+    "descriptionPlaceholder": "Optional — how the AI describes this service",
+    "includeAria": "Include {{name}}",
+    "priceAria": "Price for {{name}}",
+    "importFailed": "Import failed — {{message}}",
+    "tryAgain": "please try again",
+    "importing": "Importing",
+    "importCount": "Import {{count}}"
+  },
+  "smartImport": {
+    "uploadFile": {
+      "label": "Upload file",
+      "prompt": "Click or drop a file here",
+      "formats": "CSV, Excel, PDF, or image (JPG, PNG, WebP, GIF)",
+      "sentAsFile": "{{size}} — sent as file",
+      "parsedAsText": "{{size}} — parsed as text"
+    },
+    "paste": {
+      "label": "Or paste appointments",
+      "placeholder": "Sarah Smith, haircut, Thursday 2pm, sarah@example.com\n..."
+    },
+    "unsupportedImage": "Unsupported image type: {{type}}",
+    "uploadFailed": "Upload failed — please try again.",
+    "upload": "Upload",
+    "uploadNamed": "Upload \"{{name}}\"",
+    "uploading": "Uploading",
+    "statusLabel": "Status:",
+    "statuses": {
+      "pending": "pending",
+      "running": "running",
+      "awaitingPreview": "awaiting preview",
+      "completed": "completed",
+      "failed": "failed"
+    },
+    "extracting": "Extracting bookings…",
+    "found_one": "Found {{count}} booking. Review and confirm below.",
+    "found_other": "Found {{count}} bookings. Review and confirm below.",
+    "consent": "By committing you consent to importing these records into your Customer + Booking tables.",
+    "discard": "Discard",
+    "importCount": "Import {{count}}",
+    "importFailed": "Import failed"
+  }
+}

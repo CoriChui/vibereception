@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation, Trans } from 'react-i18next';
 
 import {
   EditorialField,
@@ -43,6 +44,14 @@ type ProviderId = 'CALENDLY' | 'GOOGLE_CALENDAR' | 'SQUARE' | 'APPLE_CALENDAR' |
 
 const OAUTH_PROVIDERS: ReadonlySet<ProviderId> = new Set(['CALENDLY', 'GOOGLE_CALENDAR', 'SQUARE']);
 
+const PROVIDER_BLURB_KEYS = {
+  CALENDLY: 'booking.providerBlurbs.calendly',
+  GOOGLE_CALENDAR: 'booking.providerBlurbs.google',
+  SQUARE: 'booking.providerBlurbs.square',
+  APPLE_CALENDAR: 'booking.providerBlurbs.apple',
+  BUILT_IN: 'booking.providerBlurbs.builtIn',
+} as const;
+
 interface BookingProviderStepProps {
   onCompleted: () => void;
   /**
@@ -56,6 +65,7 @@ interface BookingProviderStepProps {
 export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStepProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t } = useTranslation(['onboarding', 'common']);
   const [pickedTile, setPickedTile] = useState<ProviderId | null>(null);
   const [showWhyGoogle, setShowWhyGoogle] = useState(false);
 
@@ -105,12 +115,12 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
         enabled.find((p) => p.slug === result.activeProvider)?.displayName ?? result.activeProvider;
       if (result.reactivatedCount > 0) {
         toast({
-          message: `Your ${result.reactivatedCount} ${label} service${result.reactivatedCount === 1 ? '' : 's'} are active again.`,
+          message: t('booking.reactivatedToast', { count: result.reactivatedCount, label }),
         });
       } else if (result.needsImport) {
         toast({
-          message: `Connected to ${label}. Import your services to start booking.`,
-          action: { label: 'Import services', onClick: () => {} },
+          message: t('booking.connectedToast', { label }),
+          action: { label: t('booking.importServices'), onClick: () => {} },
         });
       }
       onCompleted();
@@ -147,19 +157,16 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
   if (singleProvider && singleProvider.slug === 'GOOGLE_CALENDAR') {
     return (
       <div className="space-y-10">
-        <StepHeader
-          title="Connect your calendar"
-          blurb="VibeReception books appointments directly into your Google Calendar. No new tool to learn."
-        />
+        <StepHeader title={t('booking.connectTitle')} blurb={t('booking.googleBlurb')} />
 
         {oauthMutation.isError && (
-          <EditorialFormError>Couldn't start the connection — try again.</EditorialFormError>
+          <EditorialFormError>{t('booking.connectError')}</EditorialFormError>
         )}
 
         <ConnectCard
           title={singleProvider.displayName}
-          blurb="We'll redirect you to Google. After you approve, we come back here."
-          ctaLabel="Continue with Google"
+          blurb={t('booking.googleCardBlurb')}
+          ctaLabel={t('booking.continueWithGoogle')}
           disabled={isLoading}
           onClick={() => oauthMutation.mutate('GOOGLE_CALENDAR')}
         />
@@ -169,7 +176,7 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
           onClick={() => setShowWhyGoogle(true)}
           className="text-[12px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
-          Why Google?
+          {t('booking.whyGoogle')}
         </button>
 
         {showWhyGoogle && <WhyGoogleSheet onClose={() => setShowWhyGoogle(false)} />}
@@ -177,7 +184,7 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
         {onBack && (
           <div className="flex items-center justify-start border-t border-border pt-8">
             <EditorialCancelButton type="button" onClick={onBack}>
-              ← Back
+              {t('booking.back')}
             </EditorialCancelButton>
           </div>
         )}
@@ -190,15 +197,10 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
   //    returned — disabled providers never show up here. ───────────
   return (
     <div className="space-y-10">
-      <StepHeader
-        title="Connect your calendar"
-        blurb="Pick the calendar you already use. You can switch later from settings."
-      />
+      <StepHeader title={t('booking.connectTitle')} blurb={t('booking.pickerBlurb')} />
 
       {oauthMutation.isError && (
-        <EditorialFormError>
-          Couldn't start the connection — try again or pick a different calendar.
-        </EditorialFormError>
+        <EditorialFormError>{t('booking.connectErrorPicker')}</EditorialFormError>
       )}
 
       <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
@@ -220,7 +222,7 @@ export function BookingProviderStep({ onCompleted, onBack }: BookingProviderStep
               )}
             </div>
             <p className="text-[12px] leading-relaxed text-muted-foreground">
-              {providerBlurb(p.slug)}
+              {t(PROVIDER_BLURB_KEYS[p.slug])}
             </p>
           </button>
         ))}
@@ -297,29 +299,14 @@ function ConnectCard({
   );
 }
 
-function providerBlurb(slug: ProviderId): string {
-  switch (slug) {
-    case 'CALENDLY':
-      return 'Send self-serve booking links from every conversation.';
-    case 'GOOGLE_CALENDAR':
-      return 'Direct API booking with full availability sync.';
-    case 'SQUARE':
-      return 'Two-way sync with Square Bookings + Customers.';
-    case 'APPLE_CALENDAR':
-      return 'iCloud sync via app-specific password.';
-    case 'BUILT_IN':
-      return 'Use VibeReception as your only calendar.';
-  }
-}
-
 // ── Post-connect history window picker ───────────────────────────
 
-const WINDOW_OPTIONS: { value: HistoryWindow; label: string }[] = [
-  { value: 30, label: 'Last 30 days' },
-  { value: 90, label: 'Last 90 days' },
-  { value: 180, label: 'Last 180 days' },
-  { value: 'all', label: 'All history' },
-];
+const WINDOW_OPTIONS = [
+  { value: 30, labelKey: 'booking.window.last30' },
+  { value: 90, labelKey: 'booking.window.last90' },
+  { value: 180, labelKey: 'booking.window.last180' },
+  { value: 'all', labelKey: 'booking.window.all' },
+] as const satisfies readonly { value: HistoryWindow; labelKey: string }[];
 
 function PostConnectWindow({
   provider,
@@ -332,12 +319,13 @@ function PostConnectWindow({
 }) {
   const [window, setWindow] = useState<HistoryWindow>(90);
   const { toast } = useToast();
+  const { t } = useTranslation(['onboarding', 'common']);
   const queryClient = useQueryClient();
 
   const importMutation = useMutation({
     mutationFn: () => bookingApi.refreshBookings(window),
     onSuccess: (result) => {
-      toast({ message: `Importing ${result.imported} bookings from your calendar.` });
+      toast({ message: t('booking.importingToast', { count: result.imported }) });
       void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
       onCompleted();
     },
@@ -346,21 +334,21 @@ function PostConnectWindow({
   return (
     <div className="space-y-10">
       <StepHeader
-        title="Calendar connected"
+        title={t('booking.postConnect.title')}
         blurb={
           accountEmail
-            ? `Connected as ${accountEmail}. Choose how much history to bring in.`
-            : 'Choose how much history to bring in.'
+            ? t('booking.postConnect.blurbWithEmail', { email: accountEmail })
+            : t('booking.postConnect.blurb')
         }
       />
 
       <div className="border border-border bg-background p-5 sm:p-8">
         <div className="space-y-2">
           <h3 className="text-[16px] font-medium text-foreground">
-            Import history from {provider.displayName}
+            {t('booking.postConnect.importTitle', { provider: provider.displayName })}
           </h3>
           <p className="text-[12px] leading-relaxed text-muted-foreground">
-            Past appointments become customer records your AI can use. You can re-run this anytime.
+            {t('booking.postConnect.importBlurb')}
           </p>
         </div>
 
@@ -383,28 +371,28 @@ function PostConnectWindow({
                 onChange={() => setWindow(opt.value)}
                 className="sr-only"
               />
-              <span className="text-[13px] font-medium">{opt.label}</span>
+              <span className="text-[13px] font-medium">{t(opt.labelKey)}</span>
             </label>
           ))}
         </fieldset>
 
         {importMutation.isError && (
           <div className="mt-6">
-            <EditorialFormError>Couldn't start the import — try again.</EditorialFormError>
+            <EditorialFormError>{t('booking.postConnect.importError')}</EditorialFormError>
           </div>
         )}
 
         <div className="mt-6 flex items-center justify-end gap-6">
           <EditorialCancelButton type="button" onClick={onCompleted}>
-            Skip for now
+            {t('booking.postConnect.skipForNow')}
           </EditorialCancelButton>
           <EditorialSubmitButton
             type="button"
             onClick={() => importMutation.mutate()}
             loading={importMutation.isPending}
-            loadingText="Starting"
+            loadingText={t('booking.postConnect.starting')}
           >
-            Start import
+            {t('booking.postConnect.startImport')}
           </EditorialSubmitButton>
         </div>
       </div>
@@ -415,6 +403,7 @@ function PostConnectWindow({
 // ── "Why Google?" bottom sheet ───────────────────────────────────
 
 function WhyGoogleSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation(['onboarding', 'common']);
   return (
     <div
       role="dialog"
@@ -426,21 +415,21 @@ function WhyGoogleSheet({ onClose }: { onClose: () => void }) {
         className="w-full max-w-md border border-border bg-background p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-[16px] font-medium text-foreground">Why Google Calendar?</h3>
+        <h3 className="text-[16px] font-medium text-foreground">
+          {t('booking.whyGoogleSheet.title')}
+        </h3>
         <div className="mt-4 space-y-3 text-[13px] leading-relaxed text-muted-foreground">
-          <p>Your calendar doesn't need to be Google-native. Most other tools sync to it:</p>
+          <p>{t('booking.whyGoogleSheet.intro')}</p>
           <ul className="ml-4 list-disc space-y-1">
-            <li>Fresha → enable "Sync to Google" in Fresha settings</li>
-            <li>Apple Calendar → add your Google account in Settings</li>
-            <li>Outlook → Microsoft provides a two-way Google sync</li>
+            <li>{t('booking.whyGoogleSheet.fresha')}</li>
+            <li>{t('booking.whyGoogleSheet.apple')}</li>
+            <li>{t('booking.whyGoogleSheet.outlook')}</li>
           </ul>
-          <p>
-            We write appointments to Google once; everything else follows. One calendar, everywhere.
-          </p>
+          <p>{t('booking.whyGoogleSheet.outro')}</p>
         </div>
         <div className="mt-6 flex justify-end">
           <EditorialCancelButton type="button" onClick={onClose}>
-            Got it
+            {t('booking.whyGoogleSheet.gotIt')}
           </EditorialCancelButton>
         </div>
       </div>
@@ -467,6 +456,7 @@ export function BuiltInConnectForm({
   onSuccess: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(['onboarding', 'common']);
   const [hours, setHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
 
   const { data: salon } = useQuery({
@@ -483,12 +473,12 @@ export function BuiltInConnectForm({
   const { toast } = useToast();
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!salon?.id) throw new Error('Salon not loaded');
+      if (!salon?.id) throw new Error(t('booking.builtIn.salonNotLoaded'));
       await salonApi.updateSalon(salon.id, { businessHours: hours });
       return bookingApi.switchProvider('BUILT_IN');
     },
     onSuccess: () => {
-      toast({ message: 'Switched to built-in scheduler.' });
+      toast({ message: t('booking.switchedToast') });
       onSuccess();
     },
   });
@@ -510,15 +500,14 @@ export function BuiltInConnectForm({
           className="font-display text-[22px] font-light italic leading-tight text-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
         >
-          Set your working hours
+          {t('booking.builtIn.title')}
         </h3>
         <p className="text-[12px] leading-relaxed text-muted-foreground">
-          VibeReception's built-in scheduler will offer appointments only inside these hours. You
-          can change them later from Settings → Booking.
+          {t('booking.builtIn.blurb')}
         </p>
       </div>
 
-      <EditorialField label="Weekly hours">
+      <EditorialField label={t('booking.builtIn.weeklyHours')}>
         <BusinessHoursEditor value={hours} onChange={setHours} />
       </EditorialField>
 
@@ -526,10 +515,14 @@ export function BuiltInConnectForm({
 
       <div className="flex items-center justify-end gap-6 pt-2">
         <EditorialCancelButton type="button" onClick={onCancel}>
-          Cancel
+          {t('common:actions.cancel')}
         </EditorialCancelButton>
-        <EditorialSubmitButton type="submit" loading={mutation.isPending} loadingText="Saving">
-          Use Built-in scheduler
+        <EditorialSubmitButton
+          type="submit"
+          loading={mutation.isPending}
+          loadingText={t('booking.builtIn.saving')}
+        >
+          {t('booking.builtIn.use')}
         </EditorialSubmitButton>
       </div>
     </form>
@@ -545,6 +538,7 @@ function AppleConnectForm({
   onSuccess: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(['onboarding', 'common']);
   const [appleId, setAppleId] = useState('');
   const [asp, setAsp] = useState('');
 
@@ -568,56 +562,58 @@ function AppleConnectForm({
           className="font-display text-[22px] font-light italic leading-tight text-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
         >
-          Connect Apple Calendar
+          {t('booking.apple.title')}
         </h3>
         <p className="text-[12px] leading-relaxed text-muted-foreground">
-          Apple Calendar uses an app-specific password instead of OAuth. Generate one at{' '}
-          <a
-            href="https://appleid.apple.com/account/manage"
-            target="_blank"
-            rel="noreferrer"
-            className="text-accent underline underline-offset-2"
-          >
-            appleid.apple.com
-          </a>{' '}
-          → Sign-In and Security → App-Specific Passwords. Label it "VibeReception".
+          <Trans i18nKey="booking.apple.blurb" t={t}>
+            Apple Calendar uses an app-specific password instead of OAuth. Generate one at{' '}
+            <a
+              href="https://appleid.apple.com/account/manage"
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent underline underline-offset-2"
+            >
+              appleid.apple.com
+            </a>{' '}
+            → Sign-In and Security → App-Specific Passwords. Label it &quot;VibeReception&quot;.
+          </Trans>
         </p>
       </div>
 
-      <EditorialField label="Apple ID" htmlFor="apple-id">
+      <EditorialField label={t('booking.apple.appleIdLabel')} htmlFor="apple-id">
         <EditorialInput
           id="apple-id"
           type="email"
           value={appleId}
           onChange={(e) => setAppleId(e.target.value)}
-          placeholder="you@icloud.com"
+          placeholder={t('booking.apple.appleIdPlaceholder')}
           required
         />
       </EditorialField>
 
-      <EditorialField label="App-specific password" htmlFor="apple-asp">
+      <EditorialField label={t('booking.apple.aspLabel')} htmlFor="apple-asp">
         <EditorialInput
           id="apple-asp"
           type="password"
           value={asp}
           onChange={(e) => setAsp(e.target.value)}
-          placeholder="xxxx-xxxx-xxxx-xxxx"
+          placeholder={t('booking.apple.aspPlaceholder')}
           required
         />
       </EditorialField>
 
-      {mutation.isError && (
-        <EditorialFormError>
-          Apple did not accept those credentials. Double-check the password.
-        </EditorialFormError>
-      )}
+      {mutation.isError && <EditorialFormError>{t('booking.apple.error')}</EditorialFormError>}
 
       <div className="flex items-center justify-end gap-6 pt-2">
         <EditorialCancelButton type="button" onClick={onCancel}>
-          Cancel
+          {t('common:actions.cancel')}
         </EditorialCancelButton>
-        <EditorialSubmitButton type="submit" loading={mutation.isPending} loadingText="Connecting">
-          Connect Apple
+        <EditorialSubmitButton
+          type="submit"
+          loading={mutation.isPending}
+          loadingText={t('booking.apple.connecting')}
+        >
+          {t('booking.apple.connect')}
         </EditorialSubmitButton>
       </div>
     </form>

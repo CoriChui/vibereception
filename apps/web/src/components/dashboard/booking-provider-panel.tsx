@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 
@@ -28,15 +29,10 @@ import { cn } from '@/lib/utils';
  * with disconnect as the only forward action.
  */
 
-type WindowOption = { value: HistoryWindow; label: string };
-const WINDOW_OPTIONS: WindowOption[] = [
-  { value: 30, label: 'Last 30 days' },
-  { value: 90, label: 'Last 90 days' },
-  { value: 180, label: 'Last 180 days' },
-  { value: 'all', label: 'All history' },
-];
+const WINDOW_OPTIONS: HistoryWindow[] = [30, 90, 180, 'all'];
 
 export function BookingProviderPanel({ tz }: { tz?: string }) {
+  const { t } = useTranslation(['booking', 'common']);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showReimport, setShowReimport] = useState(false);
@@ -62,8 +58,8 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
       toast({
         message:
           result.imported > 0
-            ? `Synced ${result.imported} booking${result.imported !== 1 ? 's' : ''}.`
-            : 'Already up to date.',
+            ? t('providerPanel.synced', { count: result.imported })
+            : t('providerPanel.upToDate'),
       });
       setShowReimport(false);
     },
@@ -72,9 +68,9 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
         err instanceof ApiClientError &&
         err.apiError.errors?.[0]?.code === 'BOOKING.PROVIDER_DISABLED'
       ) {
-        toast({ message: 'This calendar is currently unavailable.' });
+        toast({ message: t('providerPanel.unavailableToast') });
       } else {
-        toast({ message: 'Couldn’t start the import — try again.' });
+        toast({ message: t('providerPanel.importError') });
       }
     },
   });
@@ -83,7 +79,7 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
     mutationFn: () => bookingApi.disconnect(),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['booking-status'] });
-      toast({ message: 'Calendar disconnected.' });
+      toast({ message: t('providerPanel.disconnected') });
       setShowDisconnect(false);
     },
   });
@@ -131,14 +127,14 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
     return (
       <PanelCard>
         <CardHeader
-          kicker="Calendar"
-          title="Not connected"
-          blurb="Connect a calendar so the AI can check availability and book appointments."
+          kicker={t('providerPanel.calendarKicker')}
+          title={t('providerPanel.notConnected.title')}
+          blurb={t('providerPanel.notConnected.blurb')}
         />
         {primaryProvider && (
           <div className="pt-2">
             <EditorialSubmitButton type="button" onClick={() => setShowConnect(true)}>
-              Connect {primaryProvider.displayName}
+              {t('providerPanel.connectProvider', { provider: primaryProvider.displayName })}
             </EditorialSubmitButton>
           </div>
         )}
@@ -151,9 +147,9 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
     return (
       <PanelCard>
         <CardHeader
-          kicker="Calendar"
-          title="Currently unavailable"
-          blurb={`Your ${activeProvider} connection is no longer supported. Disconnect to switch to a live calendar.`}
+          kicker={t('providerPanel.calendarKicker')}
+          title={t('providerPanel.legacy.title')}
+          blurb={t('providerPanel.legacy.blurb', { provider: activeProvider })}
         />
         <div className="flex items-center gap-4 sm:gap-6 pt-2">
           <EditorialCancelButton
@@ -161,7 +157,9 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
             onClick={() => disconnectMutation.mutate()}
             disabled={disconnectMutation.isPending}
           >
-            {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
+            {disconnectMutation.isPending
+              ? t('providerPanel.disconnectingInline')
+              : t('common:actions.disconnect')}
           </EditorialCancelButton>
         </div>
       </PanelCard>
@@ -176,19 +174,21 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
       <PanelCard accent="warning">
         <CardHeader
           kicker={providerLabel}
-          title="Reconnect needed"
-          blurb={`${providerLabel} revoked access or the token expired. AI bookings are paused until you reconnect.`}
+          title={t('providerPanel.reconnect.title')}
+          blurb={t('providerPanel.reconnect.blurb', { provider: providerLabel })}
         />
         <div className="flex items-center gap-4 sm:gap-6 pt-2">
           <EditorialSubmitButton type="button" onClick={() => setShowConnect(true)}>
-            Reconnect with {providerLabel}
+            {t('providerPanel.reconnectWith', { provider: providerLabel })}
           </EditorialSubmitButton>
           <EditorialCancelButton
             type="button"
             onClick={() => disconnectMutation.mutate()}
             disabled={disconnectMutation.isPending}
           >
-            {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
+            {disconnectMutation.isPending
+              ? t('providerPanel.disconnectingInline')
+              : t('common:actions.disconnect')}
           </EditorialCancelButton>
         </div>
       </PanelCard>
@@ -201,13 +201,13 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
       <PanelCard>
         <CardHeader
           kicker={providerLabel}
-          title={connection?.externalDisplayName ?? 'Connected'}
-          blurb="AI can check availability and create bookings in your calendar."
+          title={connection?.externalDisplayName ?? t('providerPanel.connected.title')}
+          blurb={t('providerPanel.connected.blurb')}
         />
 
         {connection?.createdAt && (
           <div className="grid grid-cols-2 gap-x-6 gap-y-5">
-            <DetailCell label="Connected">
+            <DetailCell label={t('providerPanel.connectedLabel')}>
               {new Date(connection.createdAt).toLocaleDateString(undefined, {
                 year: 'numeric',
                 month: 'long',
@@ -220,32 +220,32 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
 
         <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-2">
           <EditorialSubmitButton type="button" onClick={() => setShowReimport(true)}>
-            Re-import history
+            {t('providerPanel.reimportHistory')}
           </EditorialSubmitButton>
           {enabled.length > 1 && (
             <EditorialCancelButton type="button" onClick={() => setShowConnect(true)}>
-              Change provider
+              {t('providerPanel.changeProvider')}
             </EditorialCancelButton>
           )}
           <EditorialCancelButton type="button" onClick={() => setShowDisconnect(true)}>
-            Disconnect
+            {t('common:actions.disconnect')}
           </EditorialCancelButton>
         </div>
       </PanelCard>
 
       {showReimport && (
         <ConfirmSheet
-          title="Re-import history"
-          blurb="Choose how far back to scan. Duplicates are skipped automatically."
+          title={t('providerPanel.reimportHistory')}
+          blurb={t('providerPanel.reimport.blurb')}
           onClose={() => setShowReimport(false)}
         >
           <fieldset className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
-            {WINDOW_OPTIONS.map((opt) => (
+            {WINDOW_OPTIONS.map((value) => (
               <label
-                key={String(opt.value)}
+                key={String(value)}
                 className={cn(
                   'cursor-pointer bg-background p-4 text-center transition-colors',
-                  window === opt.value
+                  window === value
                     ? 'bg-accent/[0.08] text-foreground'
                     : 'text-muted-foreground hover:bg-accent/[0.04]',
                 )}
@@ -253,27 +253,31 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
                 <input
                   type="radio"
                   name="reimport-window"
-                  value={String(opt.value)}
-                  checked={window === opt.value}
-                  onChange={() => setWindow(opt.value)}
+                  value={String(value)}
+                  checked={window === value}
+                  onChange={() => setWindow(value)}
                   className="sr-only"
                 />
-                <span className="text-[13px] font-medium">{opt.label}</span>
+                <span className="text-[13px] font-medium">
+                  {typeof value === 'number'
+                    ? t('providerPanel.lastDays', { count: value })
+                    : t('providerPanel.allHistory')}
+                </span>
               </label>
             ))}
           </fieldset>
 
           <div className="flex items-center justify-end gap-6 pt-6">
             <EditorialCancelButton type="button" onClick={() => setShowReimport(false)}>
-              Cancel
+              {t('common:actions.cancel')}
             </EditorialCancelButton>
             <EditorialSubmitButton
               type="button"
               onClick={() => refreshMutation.mutate(window)}
               loading={refreshMutation.isPending}
-              loadingText="Importing"
+              loadingText={t('providerPanel.importing')}
             >
-              Start import
+              {t('providerPanel.startImport')}
             </EditorialSubmitButton>
           </div>
         </ConfirmSheet>
@@ -281,21 +285,21 @@ export function BookingProviderPanel({ tz }: { tz?: string }) {
 
       {showDisconnect && (
         <ConfirmSheet
-          title={`Disconnect ${providerLabel}?`}
-          blurb="AI stops booking until you reconnect. Your booking history stays."
+          title={t('providerPanel.disconnectTitle', { provider: providerLabel })}
+          blurb={t('providerPanel.disconnect.blurb')}
           onClose={() => setShowDisconnect(false)}
         >
           <div className="flex items-center justify-end gap-6 pt-4">
             <EditorialCancelButton type="button" onClick={() => setShowDisconnect(false)}>
-              Cancel
+              {t('common:actions.cancel')}
             </EditorialCancelButton>
             <EditorialSubmitButton
               type="button"
               onClick={() => disconnectMutation.mutate()}
               loading={disconnectMutation.isPending}
-              loadingText="Disconnecting"
+              loadingText={t('providerPanel.disconnecting')}
             >
-              Disconnect
+              {t('common:actions.disconnect')}
             </EditorialSubmitButton>
           </div>
         </ConfirmSheet>

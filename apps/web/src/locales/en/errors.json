@@ -1,0 +1,10 @@
+{
+  "generic": "Something went wrong. Please try again.",
+  "auth": {
+    "invalidCredentials": "Invalid email or password.",
+    "emailAlreadyExists": "An account with this email already exists — log in instead.",
+    "resetTokenExpired": "This reset link has expired. Request a new one.",
+    "resetTokenInvalid": "This reset link is invalid. Request a new one.",
+    "googleAuthFailed": "Google sign-in failed. Please try again."
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "header": {
+    "title": "Bookings"
+  },
+  "tabs": {
+    "calendar": "Calendar",
+    "history": "History"
+  },
+  "status": {
+    "pending": "Pending",
+    "confirmed": "Confirmed",
+    "cancelled": "Cancelled",
+    "completed": "Completed",
+    "noShow": "No show"
+  },
+  "createdVia": {
+    "aiBot": "Booked by AI",
+    "manual": "Entered manually",
+    "providerSync": "Synced from provider",
+    "imported": "Historical import"
+  },
+  "unassigned": "Unassigned",
+  "calendar": {
+    "monthDescription_one": "{{count}} active booking in {{month}}.",
+    "monthDescription_other": "{{count}} active bookings in {{month}}.",
+    "staffDescription_one": "{{count}} active booking in the next {{days}} days.",
+    "staffDescription_other": "{{count}} active bookings in the next {{days}} days.",
+    "viewMonth": "Month",
+    "viewStaff": "By staff",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "newBooking": "New booking",
+    "loadError": "Failed to load bookings.",
+    "moreBookings_one": "{{count}} more booking",
+    "moreBookings_other": "{{count}} more bookings",
+    "empty": {
+      "title": "No bookings this month.",
+      "body": "New bookings will appear here automatically as customers book through the AI or sync in from your connected calendar."
+    }
+  },
+  "staffView": {
+    "nextDays": "Next {{days}} days",
+    "rangeDays_one": "{{count}} day",
+    "rangeDays_other": "{{count}} days"
+  },
+  "detail": {
+    "reschedule": "Reschedule",
+    "noShowAction": "No-show",
+    "cancelling": "Cancelling…",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "rescheduleOnCalendly": "Reschedule on Calendly",
+    "externalNotice": "Manage this booking in {{provider}} — changes sync back automatically.",
+    "sandbox": {
+      "title": "Sandbox booking",
+      "body": "Created via the Playground — excluded from real metrics, calendar stats, and customer records."
+    },
+    "fields": {
+      "duration": "Duration",
+      "status": "Status",
+      "source": "Source",
+      "provider": "Provider",
+      "customer": "Customer",
+      "phone": "Phone",
+      "email": "Email",
+      "staff": "Staff",
+      "notes": "Notes"
+    },
+    "toast": {
+      "cancelled": "{{service}} cancelled.",
+      "rescheduled": "{{service}} rescheduled.",
+      "completed": "{{service}} marked as completed.",
+      "noShow": "{{service}} marked as no-show."
+    }
+  },
+  "dayList": {
+    "subtitle_one": "{{count}} booking on this day. Tap any row for the full details.",
+    "subtitle_other": "{{count}} bookings on this day. Tap any row for the full details."
+  },
+  "newBooking": {
+    "title": "New booking",
+    "subtitle": "Create a manual booking entry.",
+    "creating": "Creating",
+    "submit": "Book appointment",
+    "submitWithDate": "Book {{date}} at {{time}}",
+    "dateLabel": "Date",
+    "pickDate": "Pick a date",
+    "timeLabel": "Time",
+    "pickTime": "Pick a time",
+    "fields": {
+      "service": "Service",
+      "servicePlaceholder": "Select a service",
+      "serviceInputPlaceholder": "e.g. Balayage, Gel manicure",
+      "duration": "Duration (minutes)",
+      "customerName": "Customer name",
+      "customerNamePlaceholder": "Jane Doe",
+      "staff": "Staff",
+      "notes": "Notes",
+      "notesPlaceholder": "Any additional details..."
+    },
+    "toast": {
+      "created": "Booking created.",
+      "createError": "Could not create booking"
+    }
+  },
+  "reschedule": {
+    "saving": "Saving",
+    "moveTo": "Move to {{date}} at {{time}}"
+  },
+  "history": {
+    "searchPlaceholder": "Search by customer or service...",
+    "loadError": "Failed to load booking history.",
+    "empty": "No booking history yet.",
+    "emptySearch": "No bookings match your search.",
+    "export": "Export",
+    "exporting": "Exporting...",
+    "allStaff": "All staff",
+    "filterByStaff": "Filter by staff",
+    "playground": "Playground ({{count}})",
+    "loadMore_one": "Load more ({{count}} remaining)",
+    "loadMore_other": "Load more ({{count}} remaining)",
+    "bookingCount_one": "{{count}} booking",
+    "bookingCount_other": "{{count}} bookings",
+    "resultsFor_one": "{{count}} result for ‘{{query}}’",
+    "resultsFor_other": "{{count}} results for ‘{{query}}’",
+    "filters": {
+      "all": "All",
+      "dateAll": "All"
+    },
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest"
+    }
+  },
+  "providers": {
+    "builtIn": "Built-in scheduler"
+  },
+  "providerPanel": {
+    "calendarKicker": "Calendar",
+    "connectedLabel": "Connected",
+    "reimportHistory": "Re-import history",
+    "changeProvider": "Change provider",
+    "startImport": "Start import",
+    "importing": "Importing",
+    "disconnecting": "Disconnecting",
+    "disconnectingInline": "Disconnecting…",
+    "lastDays": "Last {{count}} days",
+    "allHistory": "All history",
+    "connectProvider": "Connect {{provider}}",
+    "reconnectWith": "Reconnect with {{provider}}",
+    "disconnectTitle": "Disconnect {{provider}}?",
+    "synced_one": "Synced {{count}} booking.",
+    "synced_other": "Synced {{count}} bookings.",
+    "upToDate": "Already up to date.",
+    "unavailableToast": "This calendar is currently unavailable.",
+    "importError": "Couldn’t start the import — try again.",
+    "disconnected": "Calendar disconnected.",
+    "notConnected": {
+      "title": "Not connected",
+      "blurb": "Connect a calendar so the AI can check availability and book appointments."
+    },
+    "legacy": {
+      "title": "Currently unavailable",
+      "blurb": "Your {{provider}} connection is no longer supported. Disconnect to switch to a live calendar."
+    },
+    "reconnect": {
+      "title": "Reconnect needed",
+      "blurb": "{{provider}} revoked access or the token expired. AI bookings are paused until you reconnect."
+    },
+    "connected": {
+      "title": "Connected",
+      "blurb": "AI can check availability and create bookings in your calendar."
+    },
+    "reimport": {
+      "blurb": "Choose how far back to scan. Duplicates are skipped automatically."
+    },
+    "disconnect": {
+      "blurb": "AI stops booking until you reconnect. Your booking history stays."
+    }
+  }
+}

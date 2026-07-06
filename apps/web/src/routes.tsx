@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import LoginPage from '@/pages/login';
@@ -112,6 +113,7 @@ function FadeOnNavigate({ children }: { children: React.ReactNode }) {
 }
 
 export function AppRoutes() {
+  const { t } = useTranslation('dashboard');
   return (
     <FadeOnNavigate>
       <Routes>
@@ -187,7 +189,7 @@ export function AppRoutes() {
           <Route
             path="leads"
             element={
-              <UpgradeGate feature="Lead tracking">
+              <UpgradeGate feature={t('upgrade.features.leadTracking')}>
                 <Suspense>
                   <LeadsPage />
                 </Suspense>
@@ -197,7 +199,7 @@ export function AppRoutes() {
           <Route
             path="customers"
             element={
-              <UpgradeGate feature="Customer management">
+              <UpgradeGate feature={t('upgrade.features.customerManagement')}>
                 <Suspense>
                   <CustomersPage />
                 </Suspense>
@@ -207,7 +209,7 @@ export function AppRoutes() {
           <Route
             path="customers/:id"
             element={
-              <UpgradeGate feature="Customer management">
+              <UpgradeGate feature={t('upgrade.features.customerManagement')}>
                 <Suspense>
                   <CustomerDetailPage />
                 </Suspense>
@@ -217,7 +219,7 @@ export function AppRoutes() {
           <Route
             path="bookings"
             element={
-              <UpgradeGate feature="Booking management">
+              <UpgradeGate feature={t('upgrade.features.bookingManagement')}>
                 <Suspense>
                   <BookingsPage />
                 </Suspense>

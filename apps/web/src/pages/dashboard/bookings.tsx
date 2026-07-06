@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -63,13 +64,15 @@ import { DateTime } from 'luxon';
  * on a dense day opens a day list variant of the same sheet.
  */
 
-const STATUS_LABELS: Record<BookingStatus, string> = {
-  PENDING: 'Pending',
-  CONFIRMED: 'Confirmed',
-  CANCELLED: 'Cancelled',
-  COMPLETED: 'Completed',
-  NO_SHOW: 'No show',
-};
+// Status → translation-key map. Typed t() rejects template-string keys, so we
+// look the label up by enum value at render time.
+const STATUS_LABEL_KEYS = {
+  PENDING: 'booking:status.pending',
+  CONFIRMED: 'booking:status.confirmed',
+  CANCELLED: 'booking:status.cancelled',
+  COMPLETED: 'booking:status.completed',
+  NO_SHOW: 'booking:status.noShow',
+} as const satisfies Record<BookingStatus, string>;
 
 // Dot color per booking status — matches the editorial system used on
 // the BookingProviderPanel and InstagramConnection cards. Confirmed gets
@@ -92,12 +95,12 @@ function displayStatus(booking: BookingRecord): BookingStatus {
   return booking.status;
 }
 
-const CREATED_VIA_LABELS: Record<BookingCreatedVia, string> = {
-  AI_BOT: 'Booked by AI',
-  MANUAL: 'Entered manually',
-  PROVIDER_SYNC: 'Synced from provider',
-  IMPORTED: 'Historical import',
-};
+const CREATED_VIA_KEYS = {
+  AI_BOT: 'booking:createdVia.aiBot',
+  MANUAL: 'booking:createdVia.manual',
+  PROVIDER_SYNC: 'booking:createdVia.providerSync',
+  IMPORTED: 'booking:createdVia.imported',
+} as const satisfies Record<BookingCreatedVia, string>;
 
 // Discriminated-union state for the slide-out sheet — single booking or
 // a day-level list (when a dense day is clicked on "+ X more"). null
@@ -109,13 +112,10 @@ type DetailView =
 
 type CalendarView = 'month' | 'staff';
 type StaffRange = 7 | 14 | 30;
-const STAFF_RANGE_OPTIONS: ReadonlyArray<{ value: StaffRange; label: string }> = [
-  { value: 7, label: '7 days' },
-  { value: 14, label: '14 days' },
-  { value: 30, label: '30 days' },
-];
+const STAFF_RANGE_OPTIONS: readonly StaffRange[] = [7, 14, 30];
 
 export default function BookingsPage() {
+  const { t } = useTranslation(['booking', 'common']);
   const [[curYear, curMonth], setCursor] = useState(() =>
     currentMonth(Intl.DateTimeFormat().resolvedOptions().timeZone),
   );
@@ -207,18 +207,24 @@ export default function BookingsPage() {
   }, [activeBookings, tz]);
 
   const monthLabel = formatMonth(curYear, curMonth);
-  const monthDescription = `${activeBookings.length.toLocaleString()} active booking${activeBookings.length !== 1 ? 's' : ''} in ${monthLabel}.`;
-  const staffDescription = `${activeWeekBookings.length.toLocaleString()} active booking${activeWeekBookings.length !== 1 ? 's' : ''} in the next ${staffRange} days.`;
+  const monthDescription = t('calendar.monthDescription', {
+    count: activeBookings.length,
+    month: monthLabel,
+  });
+  const staffDescription = t('calendar.staffDescription', {
+    count: activeWeekBookings.length,
+    days: staffRange,
+  });
   const hasBookings = bookings.length > 0;
 
   return (
     <div className="flex h-full flex-col max-w-5xl">
       <Tabs defaultValue="calendar" className="flex h-full flex-col">
         <div className="shrink-0 px-4 pt-2 sm:px-6 sm:pt-6 md:px-10 md:pt-10 pb-0 space-y-2 sm:space-y-4">
-          <PageHeader title="Bookings" />
+          <PageHeader title={t('header.title')} />
           <TabsList>
-            <TabsTrigger value="calendar">Calendar</TabsTrigger>
-            <TabsTrigger value="history">History</TabsTrigger>
+            <TabsTrigger value="calendar">{t('tabs.calendar')}</TabsTrigger>
+            <TabsTrigger value="history">{t('tabs.history')}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -240,7 +246,7 @@ export default function BookingsPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Month
+                  {t('calendar.viewMonth')}
                 </button>
                 <button
                   type="button"
@@ -252,7 +258,7 @@ export default function BookingsPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  By staff
+                  {t('calendar.viewStaff')}
                 </button>
               </div>
             )}
@@ -265,7 +271,7 @@ export default function BookingsPage() {
                       type="button"
                       onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
                       className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-                      aria-label="Previous month"
+                      aria-label={t('calendar.prevMonth')}
                     >
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
                     </button>
@@ -279,7 +285,7 @@ export default function BookingsPage() {
                       type="button"
                       onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
                       className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-                      aria-label="Next month"
+                      aria-label={t('calendar.nextMonth')}
                     >
                       <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
                     </button>
@@ -290,7 +296,7 @@ export default function BookingsPage() {
                       onClick={() => setCursor(currentMonth(tz))}
                       className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      Today
+                      {t('calendar.today')}
                     </button>
                     {canCreateBooking && (
                       <button
@@ -300,7 +306,7 @@ export default function BookingsPage() {
                           setNewBookingOpen(true);
                         }}
                         className="flex h-9 w-9 items-center justify-center text-accent transition-colors hover:text-accent/80"
-                        aria-label="New booking"
+                        aria-label={t('calendar.newBooking')}
                       >
                         <Plus className="h-4 w-4" strokeWidth={1.5} />
                       </button>
@@ -317,7 +323,7 @@ export default function BookingsPage() {
                     type="button"
                     onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, -1))}
                     className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-                    aria-label="Previous month"
+                    aria-label={t('calendar.prevMonth')}
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
                   </button>
@@ -325,7 +331,7 @@ export default function BookingsPage() {
                     type="button"
                     onClick={() => setCursor(([y, m]) => addMonthsUtil(y, m, 1))}
                     className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-                    aria-label="Next month"
+                    aria-label={t('calendar.nextMonth')}
                   >
                     <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
                   </button>
@@ -342,7 +348,7 @@ export default function BookingsPage() {
                     onClick={() => setCursor(currentMonth(tz))}
                     className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    Today
+                    {t('calendar.today')}
                   </button>
                   {canCreateBooking && (
                     <button
@@ -354,7 +360,7 @@ export default function BookingsPage() {
                       className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
                     >
                       <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      New booking
+                      {t('calendar.newBooking')}
                     </button>
                   )}
                 </div>
@@ -367,11 +373,11 @@ export default function BookingsPage() {
                   className="font-display text-[18px] sm:text-[24px] font-light italic tracking-tight text-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
                 >
-                  Next {staffRange} days
+                  {t('staffView.nextDays', { days: staffRange })}
                 </p>
                 <div className="flex items-center gap-2 sm:gap-4">
                   <div className="flex items-center gap-1">
-                    {STAFF_RANGE_OPTIONS.map(({ value, label }) => (
+                    {STAFF_RANGE_OPTIONS.map((value) => (
                       <button
                         key={value}
                         type="button"
@@ -383,7 +389,7 @@ export default function BookingsPage() {
                             : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
-                        {label}
+                        {t('staffView.rangeDays', { count: value })}
                       </button>
                     ))}
                   </div>
@@ -397,7 +403,7 @@ export default function BookingsPage() {
                       className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-accent transition-colors hover:text-accent/80"
                     >
                       <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      New booking
+                      {t('calendar.newBooking')}
                     </button>
                   )}
                 </div>
@@ -413,7 +419,7 @@ export default function BookingsPage() {
 
             {effectiveView === 'month' && isError && (
               <div className="flex items-center justify-center py-16 text-sm text-destructive">
-                Failed to load bookings.
+                {t('calendar.loadError')}
               </div>
             )}
 
@@ -428,12 +434,11 @@ export default function BookingsPage() {
                   className="font-display text-[28px] font-light italic leading-snug text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  No bookings this month.
+                  {t('calendar.empty.title')}
                 </p>
                 <div className="mt-6 h-px w-12 bg-accent/40" />
                 <p className="mt-6 max-w-[340px] text-[12px] leading-relaxed text-muted-foreground/70">
-                  New bookings will appear here automatically as customers book through the AI or
-                  sync in from your connected calendar.
+                  {t('calendar.empty.body')}
                 </p>
               </div>
             )}
@@ -526,7 +531,7 @@ export default function BookingsPage() {
                                 setDetail({ kind: 'day', dateStr: dayStr, bookings: list });
                               }}
                               className="mt-1 flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                              aria-label={`${hiddenCount} more bookings`}
+                              aria-label={t('calendar.moreBookings', { count: hiddenCount })}
                             >
                               <span aria-hidden className="flex items-end gap-[1px] h-2">
                                 {Array.from({ length: Math.min(hiddenCount, 4) }).map((_, i) => (
@@ -753,12 +758,13 @@ function StaffInitialChip({
   staffName: string | null;
   staffId: string | null;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   if (!staffName) {
     // Unassigned — hairline circle with "—"
     return (
       <span
-        aria-label="Unassigned"
-        title="Unassigned"
+        aria-label={t('unassigned')}
+        title={t('unassigned')}
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border text-[8px] text-muted-foreground/60"
       >
         —
@@ -831,6 +837,7 @@ function SingleBookingSheet({
   onSelectRelated: (b: BookingRecord) => void;
   onCancelled?: () => void;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showReschedule, setShowReschedule] = useState(false);
@@ -843,13 +850,15 @@ function SingleBookingSheet({
 
   const cancelMutation = useMutation({
     mutationFn: () => bookingApi.cancelBooking(booking.id),
-    onSuccess: () => invalidateAndClose(`${booking.serviceName} cancelled.`),
+    onSuccess: () =>
+      invalidateAndClose(t('detail.toast.cancelled', { service: booking.serviceName })),
   });
 
   const rescheduleMutation = useMutation({
     mutationFn: (args: { startTime: string; staffMemberId: string | null }) =>
       bookingApi.rescheduleBooking(booking.id, args.startTime, args.staffMemberId),
-    onSuccess: () => invalidateAndClose(`${booking.serviceName} rescheduled.`),
+    onSuccess: () =>
+      invalidateAndClose(t('detail.toast.rescheduled', { service: booking.serviceName })),
   });
 
   // Active staff for the reschedule dropdown — fetched lazily so the
@@ -868,8 +877,8 @@ function SingleBookingSheet({
     onSuccess: (_, status) =>
       invalidateAndClose(
         status === 'COMPLETED'
-          ? `${booking.serviceName} marked as completed.`
-          : `${booking.serviceName} marked as no-show.`,
+          ? t('detail.toast.completed', { service: booking.serviceName })
+          : t('detail.toast.noShow', { service: booking.serviceName }),
       ),
   });
 
@@ -899,11 +908,10 @@ function SingleBookingSheet({
           <div className="border-l-2 border-accent/40 bg-accent/[0.03] px-4 py-3">
             <p className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em] text-accent">
               <Sparkles className="h-3 w-3" strokeWidth={1.5} />
-              Sandbox booking
+              {t('detail.sandbox.title')}
             </p>
             <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-              Created via the Playground — excluded from real metrics, calendar stats, and customer
-              records.
+              {t('detail.sandbox.body')}
             </p>
           </div>
         )}
@@ -916,7 +924,7 @@ function SingleBookingSheet({
                 onClick={() => setShowReschedule(true)}
                 className="flex-1 sm:flex-none min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground border border-border transition-colors hover:border-accent hover:text-accent"
               >
-                Reschedule
+                {t('detail.reschedule')}
               </button>
             )}
             {hasCalendlyRescheduleUrl && (
@@ -926,7 +934,7 @@ function SingleBookingSheet({
                 rel="noopener noreferrer"
                 className="flex flex-1 sm:flex-none items-center justify-center gap-2 min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-foreground border border-border transition-colors hover:border-accent hover:text-accent"
               >
-                Reschedule
+                {t('detail.reschedule')}
                 <ExternalLink className="h-3 w-3 opacity-50" strokeWidth={1.5} />
               </a>
             )}
@@ -936,7 +944,7 @@ function SingleBookingSheet({
               disabled={cancelMutation.isPending}
               className="flex-1 sm:flex-none min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground border border-border transition-colors hover:border-destructive hover:text-destructive disabled:opacity-50"
             >
-              {cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
+              {cancelMutation.isPending ? t('detail.cancelling') : t('common:actions.cancel')}
             </button>
             {new Date(booking.startTime) < new Date() && (
               <button
@@ -945,7 +953,7 @@ function SingleBookingSheet({
                 disabled={statusMutation.isPending}
                 className="flex-1 sm:flex-none min-h-[44px] px-4 text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground border border-border transition-colors hover:border-foreground hover:text-foreground disabled:opacity-50"
               >
-                No-show
+                {t('detail.noShowAction')}
               </button>
             )}
           </div>
@@ -967,10 +975,13 @@ function SingleBookingSheet({
         )}
 
         <div className="space-y-6">
-          <DetailRow label="Duration" value={`${booking.durationMinutes} min`} />
+          <DetailRow
+            label={t('detail.fields.duration')}
+            value={t('detail.minutes', { count: booking.durationMinutes })}
+          />
 
           <DetailRow
-            label="Status"
+            label={t('detail.fields.status')}
             value={
               <span className="flex items-center gap-2.5">
                 <span
@@ -979,22 +990,38 @@ function SingleBookingSheet({
                     STATUS_DOT_CLASSES[displayStatus(booking)],
                   )}
                 />
-                {STATUS_LABELS[displayStatus(booking)]}
+                {t(STATUS_LABEL_KEYS[displayStatus(booking)])}
               </span>
             }
           />
 
-          <DetailRow label="Source" value={CREATED_VIA_LABELS[booking.createdVia]} />
+          <DetailRow
+            label={t('detail.fields.source')}
+            value={t(CREATED_VIA_KEYS[booking.createdVia])}
+          />
 
           {booking.provider && (
-            <DetailRow label="Provider" value={formatProvider(booking.provider)} />
+            <DetailRow
+              label={t('detail.fields.provider')}
+              value={formatProvider(booking.provider, t('providers.builtIn'))}
+            />
           )}
 
-          {booking.customerName && <DetailRow label="Customer" value={booking.customerName} />}
-          {booking.customerPhone && <DetailRow label="Phone" value={booking.customerPhone} />}
-          {booking.customerEmail && <DetailRow label="Email" value={booking.customerEmail} />}
-          {booking.staffMemberName && <DetailRow label="Staff" value={booking.staffMemberName} />}
-          {booking.notes && <DetailRow label="Notes" value={booking.notes} multiline />}
+          {booking.customerName && (
+            <DetailRow label={t('detail.fields.customer')} value={booking.customerName} />
+          )}
+          {booking.customerPhone && (
+            <DetailRow label={t('detail.fields.phone')} value={booking.customerPhone} />
+          )}
+          {booking.customerEmail && (
+            <DetailRow label={t('detail.fields.email')} value={booking.customerEmail} />
+          )}
+          {booking.staffMemberName && (
+            <DetailRow label={t('detail.fields.staff')} value={booking.staffMemberName} />
+          )}
+          {booking.notes && (
+            <DetailRow label={t('detail.fields.notes')} value={booking.notes} multiline />
+          )}
         </div>
 
         {/* External provider: Calendly action links */}
@@ -1007,7 +1034,7 @@ function SingleBookingSheet({
               className="flex items-center gap-2 text-[11px] text-accent hover:underline"
             >
               <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
-              Reschedule on Calendly
+              {t('detail.rescheduleOnCalendly')}
             </a>
           </div>
         )}
@@ -1016,8 +1043,9 @@ function SingleBookingSheet({
         {!canCancel && isActive && booking.provider && booking.provider !== 'CALENDLY' && (
           <div className="border-t border-border pt-6">
             <p className="text-[11px] italic text-muted-foreground/60">
-              Manage this booking in {formatProvider(booking.provider)} — changes sync back
-              automatically.
+              {t('detail.externalNotice', {
+                provider: formatProvider(booking.provider, t('providers.builtIn')),
+              })}
             </p>
           </div>
         )}
@@ -1039,10 +1067,11 @@ function DayListSheet({
   tz: string;
   onSelectBooking: (b: BookingRecord) => void;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   return (
     <EditorialSheetContent
       title={formatDateShort(dateStr)}
-      subtitle={`${bookings.length} booking${bookings.length !== 1 ? 's' : ''} on this day. Tap any row for the full details.`}
+      subtitle={t('dayList.subtitle', { count: bookings.length })}
     >
       <EditorialSheetBody>
         <ul className="divide-y divide-border/60 border-y border-border/60">
@@ -1066,7 +1095,7 @@ function DayListSheet({
                         <span
                           aria-hidden="true"
                           className="h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
-                          title="Booked by AI"
+                          title={t('createdVia.aiBot')}
                         />
                       )}
                       <p
@@ -1094,7 +1123,7 @@ function DayListSheet({
                             STATUS_DOT_CLASSES[displayStatus(b)],
                           )}
                         />
-                        {STATUS_LABELS[displayStatus(b)]}
+                        {t(STATUS_LABEL_KEYS[displayStatus(b)])}
                       </span>
                     </div>
                   </div>
@@ -1123,6 +1152,7 @@ function NewBookingSheet({
   tz: string;
   onCreated: () => void;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -1183,11 +1213,11 @@ function NewBookingSheet({
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      toast({ message: 'Booking created.' });
+      toast({ message: t('newBooking.toast.created') });
       onCreated();
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'Could not create booking';
+      const msg = err instanceof Error ? err.message : t('newBooking.toast.createError');
       toast({ message: msg });
     },
   });
@@ -1195,10 +1225,10 @@ function NewBookingSheet({
   const canSubmit = serviceName.trim() !== '' && selectedDate !== '' && selectedTime !== '';
 
   return (
-    <EditorialSheetContent title="New booking" subtitle="Create a manual booking entry.">
+    <EditorialSheetContent title={t('newBooking.title')} subtitle={t('newBooking.subtitle')}>
       <EditorialSheetBody>
         <div className="space-y-4 sm:space-y-6 md:space-y-8">
-          <EditorialField label="Service">
+          <EditorialField label={t('newBooking.fields.service')}>
             {salonServices.length > 0 ? (
               <EditorialSelect
                 value={serviceName}
@@ -1210,13 +1240,13 @@ function NewBookingSheet({
                 options={salonServices.map((s) => ({
                   value: s.name,
                   label: s.name,
-                  sublabel: `$${s.price} · ${s.durationMinutes} min`,
+                  sublabel: `$${s.price} · ${t('detail.minutes', { count: s.durationMinutes })}`,
                 }))}
-                placeholder="Select a service"
+                placeholder={t('newBooking.fields.servicePlaceholder')}
               />
             ) : (
               <EditorialInput
-                placeholder="e.g. Balayage, Gel manicure"
+                placeholder={t('newBooking.fields.serviceInputPlaceholder')}
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
               />
@@ -1227,7 +1257,7 @@ function NewBookingSheet({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                {selectedDate ? 'Date' : 'Pick a date'}
+                {selectedDate ? t('newBooking.dateLabel') : t('newBooking.pickDate')}
               </p>
               <div className="flex items-center gap-1">
                 <button
@@ -1288,7 +1318,7 @@ function NewBookingSheet({
           {selectedDate && (
             <div className="space-y-3">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                {selectedTime ? 'Time' : 'Pick a time'}
+                {selectedTime ? t('newBooking.timeLabel') : t('newBooking.pickTime')}
               </p>
               <div className="grid grid-cols-4 gap-px bg-border">
                 {timeSlots.map((slot) => {
@@ -1313,7 +1343,7 @@ function NewBookingSheet({
             </div>
           )}
 
-          <EditorialField label="Duration (minutes)">
+          <EditorialField label={t('newBooking.fields.duration')}>
             <EditorialInput
               type="number"
               min={5}
@@ -1323,22 +1353,22 @@ function NewBookingSheet({
             />
           </EditorialField>
 
-          <EditorialField label="Customer name" optional>
+          <EditorialField label={t('newBooking.fields.customerName')} optional>
             <EditorialInput
-              placeholder="Jane Doe"
+              placeholder={t('newBooking.fields.customerNamePlaceholder')}
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
             />
           </EditorialField>
 
           {activeStaff.length > 0 && (
-            <EditorialField label="Staff" optional>
+            <EditorialField label={t('newBooking.fields.staff')} optional>
               <EditorialSelect
                 value={staffMemberId}
                 onChange={setStaffMemberId}
-                placeholder="Unassigned"
+                placeholder={t('unassigned')}
                 options={[
-                  { value: '', label: 'Unassigned' },
+                  { value: '', label: t('unassigned') },
                   ...qualifiedStaff.map((s) => ({
                     value: s.id,
                     label: s.name,
@@ -1349,9 +1379,9 @@ function NewBookingSheet({
             </EditorialField>
           )}
 
-          <EditorialField label="Notes" optional>
+          <EditorialField label={t('newBooking.fields.notes')} optional>
             <EditorialTextarea
-              placeholder="Any additional details..."
+              placeholder={t('newBooking.fields.notesPlaceholder')}
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -1365,13 +1395,16 @@ function NewBookingSheet({
           type="button"
           onClick={() => createMutation.mutate()}
           loading={createMutation.isPending}
-          loadingText="Creating"
+          loadingText={t('newBooking.creating')}
           disabled={!canSubmit}
           className="w-full lg:w-auto lg:ml-auto lg:block"
         >
           {canSubmit
-            ? `Book ${formatDateShort(selectedDate)} at ${timeSlots.find((s) => s.value === selectedTime)?.label}`
-            : 'Book appointment'}
+            ? t('newBooking.submitWithDate', {
+                date: formatDateShort(selectedDate),
+                time: timeSlots.find((s) => s.value === selectedTime)?.label,
+              })
+            : t('newBooking.submit')}
         </EditorialSubmitButton>
       </div>
     </EditorialSheetContent>
@@ -1405,12 +1438,7 @@ function DetailRow({
 
 type DatePreset = '7d' | '30d' | '90d' | 'all';
 
-const STATUS_FILTER_OPTIONS: { label: string; value: BookingStatus }[] = [
-  { label: 'Confirmed', value: 'CONFIRMED' },
-  { label: 'Completed', value: 'COMPLETED' },
-  { label: 'Cancelled', value: 'CANCELLED' },
-  { label: 'No-show', value: 'NO_SHOW' },
-];
+const STATUS_FILTER_VALUES: BookingStatus[] = ['CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
 
 const DATE_PRESET_LABELS: Record<DatePreset, string> = {
   '7d': '7d',
@@ -1442,6 +1470,7 @@ function HistoryList({
   tz: string;
   onSelectBooking: (b: BookingRecord) => void;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Active staff for the filter dropdown
@@ -1592,8 +1621,8 @@ function HistoryList({
 
   // Results count label
   const countLabel = deferredSearch
-    ? `${total} result${total !== 1 ? 's' : ''} for \u2018${deferredSearch}\u2019`
-    : `${total} booking${total !== 1 ? 's' : ''}`;
+    ? t('history.resultsFor', { count: total, query: deferredSearch })
+    : t('history.bookingCount', { count: total });
 
   return (
     <div className="space-y-3 sm:space-y-6">
@@ -1604,7 +1633,7 @@ function HistoryList({
           type="text"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search by customer or service..."
+          placeholder={t('history.searchPlaceholder')}
           className="w-full border-0 bg-transparent py-3 text-[14px] text-foreground outline-none placeholder:text-muted-foreground/40"
         />
       </div>
@@ -1622,21 +1651,21 @@ function HistoryList({
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            All
+            {t('history.filters.all')}
           </button>
-          {STATUS_FILTER_OPTIONS.map((opt) => (
+          {STATUS_FILTER_VALUES.map((value) => (
             <button
-              key={opt.value}
+              key={value}
               type="button"
-              onClick={() => toggleStatus(opt.value)}
+              onClick={() => toggleStatus(value)}
               className={cn(
                 'shrink-0 px-2 sm:px-3 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] transition-colors',
-                statusFilter.includes(opt.value)
+                statusFilter.includes(value)
                   ? 'text-accent'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {opt.label}
+              {t(STATUS_LABEL_KEYS[value])}
             </button>
           ))}
         </div>
@@ -1654,7 +1683,7 @@ function HistoryList({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {DATE_PRESET_LABELS[preset]}
+              {preset === 'all' ? t('history.filters.dateAll') : DATE_PRESET_LABELS[preset]}
             </button>
           ))}
 
@@ -1664,7 +1693,7 @@ function HistoryList({
             className="flex shrink-0 items-center gap-1 px-2 py-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowUpDown className="h-3 w-3" strokeWidth={1.5} />
-            {sort === 'desc' ? 'Newest' : 'Oldest'}
+            {sort === 'desc' ? t('history.sort.newest') : t('history.sort.oldest')}
           </button>
         </div>
 
@@ -1673,10 +1702,10 @@ function HistoryList({
             <EditorialSelect
               value={staffFilter}
               onChange={(v) => setParam('staff', v || null)}
-              aria-label="Filter by staff"
-              placeholder="All staff"
+              aria-label={t('history.filterByStaff')}
+              placeholder={t('history.allStaff')}
               options={[
-                { value: '', label: 'All staff' },
+                { value: '', label: t('history.allStaff') },
                 ...activeStaff.map((s) => ({
                   value: s.id,
                   label: s.name,
@@ -1693,7 +1722,7 @@ function HistoryList({
             className="flex shrink-0 items-center gap-1 px-2 py-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
           >
             <Download className="h-3 w-3" strokeWidth={1.5} />
-            {isExporting ? 'Exporting...' : 'Export'}
+            {isExporting ? t('history.exporting') : t('history.export')}
           </button>
         </div>
       </div>
@@ -1706,7 +1735,7 @@ function HistoryList({
             onClick={() => setParam('provider', null)}
             className="shrink-0 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-accent"
           >
-            {formatProvider(providerFilter)} &times;
+            {formatProvider(providerFilter, t('providers.builtIn'))} &times;
           </button>
         </div>
       )}
@@ -1728,7 +1757,7 @@ function HistoryList({
       {/* Error state */}
       {isError && (
         <div className="flex items-center justify-center py-16 text-sm text-destructive">
-          Failed to load booking history.
+          {t('history.loadError')}
         </div>
       )}
 
@@ -1739,7 +1768,7 @@ function HistoryList({
             className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            {deferredSearch ? 'No bookings match your search.' : 'No booking history yet.'}
+            {deferredSearch ? t('history.emptySearch') : t('history.empty')}
           </p>
         </div>
       )}
@@ -1753,7 +1782,7 @@ function HistoryList({
       {sandboxBookings.length > 0 && (
         <div>
           <p className="pb-3 text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground/50">
-            Playground ({sandboxBookings.length})
+            {t('history.playground', { count: sandboxBookings.length })}
           </p>
           <HistoryRows bookings={sandboxBookings} tz={tz} onSelect={onSelectBooking} sandbox />
         </div>
@@ -1771,7 +1800,7 @@ function HistoryList({
             {isLoadingMore ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
             ) : null}
-            Load more ({remaining} remaining)
+            {t('history.loadMore', { count: remaining })}
           </button>
         </div>
       )}
@@ -1792,10 +1821,15 @@ function HistoryRows({
   onSelect: (b: BookingRecord) => void;
   sandbox?: boolean;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   return (
     <ul className={cn('divide-y', sandbox ? 'divide-border/20' : 'divide-border/40')}>
       {bookings.map((b) => {
-        const meta = [b.provider ? formatProvider(b.provider) : null, b.customerName, b.notes]
+        const meta = [
+          b.provider ? formatProvider(b.provider, t('providers.builtIn')) : null,
+          b.customerName,
+          b.notes,
+        ]
           .filter(Boolean)
           .join(' · ');
 
@@ -1831,7 +1865,7 @@ function HistoryRows({
                     STATUS_DOT_CLASSES[displayStatus(b)],
                   )}
                 />
-                {STATUS_LABELS[displayStatus(b)]}
+                {t(STATUS_LABEL_KEYS[displayStatus(b)])}
               </span>
               <ChevronRight
                 className="h-4 w-4 shrink-0 text-muted-foreground/30"
@@ -1864,6 +1898,7 @@ function RescheduleForm({
   currentStaffMemberId: string;
   activeStaff: StaffMemberRow[];
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedTime, setSelectedTime] = useState('');
   const [[calYear, calMonth], setCalCursor] = useState(() => currentMonth(tz));
@@ -1900,10 +1935,10 @@ function RescheduleForm({
           className="font-display text-[18px] font-light italic leading-tight text-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
         >
-          Reschedule
+          {t('detail.reschedule')}
         </p>
         <EditorialCancelButton type="button" onClick={onCancel} disabled={isPending}>
-          Back
+          {t('common:actions.back')}
         </EditorialCancelButton>
       </div>
 
@@ -1911,7 +1946,7 @@ function RescheduleForm({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            {selectedDate ? 'Date' : 'Pick a date'}
+            {selectedDate ? t('newBooking.dateLabel') : t('newBooking.pickDate')}
           </p>
           <div className="flex items-center gap-1">
             <button
@@ -1972,7 +2007,7 @@ function RescheduleForm({
       {selectedDate && (
         <div className="space-y-3">
           <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-            {selectedTime ? 'Time' : 'Pick a time'}
+            {selectedTime ? t('newBooking.timeLabel') : t('newBooking.pickTime')}
           </p>
           <div className="grid grid-cols-4 gap-px bg-border">
             {timeSlots.map((slot) => {
@@ -1999,13 +2034,13 @@ function RescheduleForm({
 
       {/* Staff — only shown when the salon has at least one active staff member */}
       {activeStaff.length > 0 && (
-        <EditorialField label="Staff" optional>
+        <EditorialField label={t('newBooking.fields.staff')} optional>
           <EditorialSelect
             value={staffMemberId}
             onChange={setStaffMemberId}
-            placeholder="Unassigned"
+            placeholder={t('unassigned')}
             options={[
-              { value: '', label: 'Unassigned' },
+              { value: '', label: t('unassigned') },
               ...qualifiedStaff.map((s) => ({
                 value: s.id,
                 label: s.name,
@@ -2022,10 +2057,12 @@ function RescheduleForm({
           type="button"
           onClick={() => onConfirm(toUTCISO(selectedDate, selectedTime, tz), staffMemberId || null)}
           loading={isPending}
-          loadingText="Saving"
+          loadingText={t('reschedule.saving')}
         >
-          Move to {formatDateShort(selectedDate)} at{' '}
-          {timeSlots.find((s) => s.value === selectedTime)?.label}
+          {t('reschedule.moveTo', {
+            date: formatDateShort(selectedDate),
+            time: timeSlots.find((s) => s.value === selectedTime)?.label,
+          })}
         </EditorialSubmitButton>
       )}
     </div>
@@ -2051,6 +2088,7 @@ function StaffWeekView({
   tz: string;
   onSelectBooking: (b: BookingRecord) => void;
 }) {
+  const { t } = useTranslation(['booking', 'common']);
   // Bucket bookings by staff id (null bucket for unassigned), keeping
   // each list sorted chronologically. Bookings outside the week window
   // were already filtered upstream via the query range.
@@ -2072,7 +2110,7 @@ function StaffWeekView({
 
   const columns: Array<{ key: string; name: string; role?: string | null }> = [
     ...staff.map((s) => ({ key: s.id, name: s.name, role: s.role })),
-    { key: '__unassigned__', name: 'Unassigned', role: null },
+    { key: '__unassigned__', name: t('unassigned'), role: null },
   ];
 
   const weekRangeLabel = `${formatDateShort(weekDays[0])} – ${formatDateShort(weekDays[weekDays.length - 1])}`;
@@ -2176,13 +2214,13 @@ function StaffWeekCell({
 
 // ── Helpers ────────────────────────────────────────────────────────
 
-function formatProvider(provider: string): string {
+function formatProvider(provider: string, builtInLabel: string): string {
   const map: Record<string, string> = {
     CALENDLY: 'Calendly',
     GOOGLE_CALENDAR: 'Google Calendar',
     SQUARE: 'Square',
     APPLE_CALENDAR: 'Apple Calendar',
-    BUILT_IN: 'Built-in scheduler',
+    BUILT_IN: builtInLabel,
   };
   return map[provider] ?? provider;
 }

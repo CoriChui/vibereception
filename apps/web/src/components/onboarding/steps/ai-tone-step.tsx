@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 
 import { salonApi, ApiClientError } from '@/lib/api-client';
@@ -12,6 +13,7 @@ interface AiToneStepProps {
 // ── Component ─────────────────────────────────────────────────────────────────
 export function AiToneStep({ onNext }: AiToneStepProps) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation(['onboarding', 'common']);
 
   // ── Fetch existing salon to prepopulate ─────────────────────────────────
   const { data: salon, isLoading: isSalonLoading } = useQuery({
@@ -49,14 +51,14 @@ export function AiToneStep({ onNext }: AiToneStepProps) {
           className="font-display text-[28px] font-light leading-[0.95] tracking-[-0.02em] text-foreground sm:text-[34px] md:text-[40px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Set your voice
+          {t('voiceStep.title')}
         </h2>
         <div className="h-px w-12 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          Shape how VibeReception sounds when speaking on your behalf.
+          {t('voiceStep.subtitle')}
         </p>
       </header>
 
@@ -70,7 +72,7 @@ export function AiToneStep({ onNext }: AiToneStepProps) {
           salonName={salon?.name}
           onSubmit={handleSubmit}
           isPending={updateMutation.isPending}
-          submitLabel="Continue"
+          submitLabel={t('common:actions.continue')}
         />
       )}
     </div>

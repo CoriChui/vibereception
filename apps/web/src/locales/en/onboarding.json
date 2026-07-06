@@ -1,0 +1,178 @@
+{
+  "steps": {
+    "profile": "Profile",
+    "booking": "Booking",
+    "setup": "Setup",
+    "voice": "Voice",
+    "review": "Review"
+  },
+  "stepper": {
+    "progressLabel": "Onboarding progress",
+    "ariaLabel": "{{label}}, step {{current}} of {{total}}"
+  },
+  "layout": {
+    "signOut": "Sign Out"
+  },
+  "page": {
+    "salonNotFound": "Salon not found. Please complete the Profile step first.",
+    "salonLoadError": "Could not load your salon — reload the page or try again in a moment.",
+    "unknownStep": "Unknown",
+    "configureFallback": "Configure your {{label}} settings below.",
+    "finish": "Finish"
+  },
+  "profileStep": {
+    "title": "Tell us about your salon",
+    "subtitle": "This information helps us personalise your AI receptionist."
+  },
+  "voiceStep": {
+    "title": "Set your voice",
+    "subtitle": "Shape how VibeReception sounds when speaking on your behalf."
+  },
+  "hoursEditor": {
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "dayAria": "{{day}} — {{state}}",
+    "open": "open",
+    "closed": "closed",
+    "closedLabel": "Closed",
+    "to": "to"
+  },
+  "oauthCard": {
+    "connect": "Connect {{platform}}",
+    "connectedAs": "Connected as @{{username}}",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "skip": "Skip",
+    "connecting": "Connecting"
+  },
+  "setup": {
+    "hours": {
+      "title": "Set your working hours",
+      "subtitle": "Your receptionist will only offer appointments inside these hours.",
+      "weeklyHours": "Weekly hours",
+      "warning": "Set at least one open day before continuing.",
+      "saving": "Saving"
+    },
+    "services": {
+      "title": "Add your services",
+      "subtitle": "The services your receptionist will offer on your behalf.",
+      "warning": "Please add at least one service before continuing."
+    }
+  },
+  "serviceDialog": {
+    "editTitle": "Edit service",
+    "addTitle": "Add a service",
+    "editSubtitle": "Refine the details your clients will see.",
+    "addSubtitle": "Compose a service your receptionist can offer on your behalf.",
+    "headsUp": "Heads-up",
+    "catalogHint": "Services added manually here won't be bookable through {{provider}} and will route to human handoff when a customer tries to book them. To make a service bookable, create it in {{provider}} first, then use the Import from {{provider}} button on the Services tab. Manual entries are fine for services you only want the AI to mention (free consultations, walk-ins, etc.).",
+    "nameLabel": "Name",
+    "namePlaceholder": "Haircut & blowdry",
+    "importedHint": "Imported from {{provider}} — rename it there and re-import.",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "A precision cut followed by a glossy finish",
+    "priceLabel": "Price",
+    "pricePlaceholder": "75",
+    "durationLabel": "Duration",
+    "durationMinutes_one": "{{count}} minute",
+    "durationMinutes_other": "{{count}} minutes",
+    "saving": "Saving",
+    "adding": "Adding",
+    "saveChanges": "Save changes",
+    "addService": "Add service"
+  },
+  "booking": {
+    "connectTitle": "Connect your calendar",
+    "googleBlurb": "VibeReception books appointments directly into your Google Calendar. No new tool to learn.",
+    "pickerBlurb": "Pick the calendar you already use. You can switch later from settings.",
+    "connectError": "Couldn't start the connection — try again.",
+    "connectErrorPicker": "Couldn't start the connection — try again or pick a different calendar.",
+    "googleCardBlurb": "We'll redirect you to Google. After you approve, we come back here.",
+    "continueWithGoogle": "Continue with Google",
+    "whyGoogle": "Why Google?",
+    "back": "← Back",
+    "providerBlurbs": {
+      "calendly": "Send self-serve booking links from every conversation.",
+      "google": "Direct API booking with full availability sync.",
+      "square": "Two-way sync with Square Bookings + Customers.",
+      "apple": "iCloud sync via app-specific password.",
+      "builtIn": "Use VibeReception as your only calendar."
+    },
+    "reactivatedToast_one": "Your {{count}} {{label}} service is active again.",
+    "reactivatedToast_other": "Your {{count}} {{label}} services are active again.",
+    "connectedToast": "Connected to {{label}}. Import your services to start booking.",
+    "importServices": "Import services",
+    "importingToast_one": "Importing {{count}} booking from your calendar.",
+    "importingToast_other": "Importing {{count}} bookings from your calendar.",
+    "switchedToast": "Switched to built-in scheduler.",
+    "window": {
+      "last30": "Last 30 days",
+      "last90": "Last 90 days",
+      "last180": "Last 180 days",
+      "all": "All history"
+    },
+    "postConnect": {
+      "title": "Calendar connected",
+      "blurbWithEmail": "Connected as {{email}}. Choose how much history to bring in.",
+      "blurb": "Choose how much history to bring in.",
+      "importTitle": "Import history from {{provider}}",
+      "importBlurb": "Past appointments become customer records your AI can use. You can re-run this anytime.",
+      "importError": "Couldn't start the import — try again.",
+      "skipForNow": "Skip for now",
+      "starting": "Starting",
+      "startImport": "Start import"
+    },
+    "whyGoogleSheet": {
+      "title": "Why Google Calendar?",
+      "intro": "Your calendar doesn't need to be Google-native. Most other tools sync to it:",
+      "fresha": "Fresha → enable \"Sync to Google\" in Fresha settings",
+      "apple": "Apple Calendar → add your Google account in Settings",
+      "outlook": "Outlook → Microsoft provides a two-way Google sync",
+      "outro": "We write appointments to Google once; everything else follows. One calendar, everywhere.",
+      "gotIt": "Got it"
+    },
+    "builtIn": {
+      "title": "Set your working hours",
+      "blurb": "VibeReception's built-in scheduler will offer appointments only inside these hours. You can change them later from Settings → Booking.",
+      "weeklyHours": "Weekly hours",
+      "saving": "Saving",
+      "use": "Use Built-in scheduler",
+      "salonNotLoaded": "Salon not loaded"
+    },
+    "apple": {
+      "title": "Connect Apple Calendar",
+      "blurb": "Apple Calendar uses an app-specific password instead of OAuth. Generate one at <1>appleid.apple.com</1> → Sign-In and Security → App-Specific Passwords. Label it \"VibeReception\".",
+      "appleIdLabel": "Apple ID",
+      "appleIdPlaceholder": "you@icloud.com",
+      "aspLabel": "App-specific password",
+      "aspPlaceholder": "xxxx-xxxx-xxxx-xxxx",
+      "error": "Apple did not accept those credentials. Double-check the password.",
+      "connecting": "Connecting",
+      "connect": "Connect Apple"
+    }
+  },
+  "review": {
+    "title": "Review & activate",
+    "subtitle": "One last look before VibeReception begins answering your DMs.",
+    "incompleteTitle": "Required steps incomplete",
+    "incompletePrefix": "Please complete:",
+    "stepLabels": {
+      "salonProfile": "Salon Profile",
+      "services": "Services",
+      "booking": "Booking",
+      "aiTone": "AI Tone"
+    },
+    "optional": "*optional*",
+    "salonNotConfigured": "Not configured yet",
+    "noServices": "No services added",
+    "defaultTone": "Using default tone",
+    "activate": "Activate VibeReception"
+  }
+}

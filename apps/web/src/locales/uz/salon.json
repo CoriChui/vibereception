@@ -1,0 +1,169 @@
+{
+  "units": {
+    "minutesShort": "{{count}} daq"
+  },
+  "aiTone": {
+    "presets": {
+      "label": "Tez sozlamalar",
+      "professionalWarm": {
+        "label": "Professional va samimiy",
+        "text": "Professional, ammo samimiy ohangda javob bering. Foydali, aniq va xushmuomala boʻling. Toʻliq gaplar va toʻgʻri grammatikadan foydalaning. Mijozlarga hurmat bilan murojaat qiling va ular qadrlanayotganini his qildiring."
+      },
+      "casualFriendly": {
+        "label": "Erkin va doʻstona",
+        "text": "Erkin va doʻstona muloqot qiling! Kundalik til, qisqartmalar va suhbat uslubidan foydalaning. Ochiq boʻling va mijozlarda salonimiz haqida hamma narsani biladigan doʻst bilan gaplashayotgandek taassurot uygʻoting."
+      },
+      "luxuryElegant": {
+        "label": "Hashamatli va nafis",
+        "text": "Premium mijozlarimiz munosib boʻlgan nafislik va salobat bilan muloqot qiling. Yuksak til, aniq iboralar va bizning ajoyib xizmat hamda eksklyuzivlikka sodiqligimizni aks ettiruvchi ohangdan foydalaning."
+      },
+      "funPlayful": {
+        "label": "Quvnoq va oʻynoqi",
+        "text": "Kayfiyatli, ilhomli va quvnoq boʻling! Vaqti-vaqti bilan emoji, undov belgilari va energiyaga toʻla ohangdan foydalaning. Mijozlarni tabassum qildiring va tashrifni intiqlik bilan kutishlariga erishing. Foydali boʻlgan holda yengil kayfiyatni saqlang."
+      }
+    },
+    "instructions": {
+      "label": "Ohang koʻrsatmalari",
+      "placeholder": "masalan: Samimiy, professional ohangda javob bering. Qisqa, foydali boʻling va suhbatni davom ettirish uchun har doim savol bilan yakunlang…",
+      "overLimit": "Ohang koʻrsatmalari {{max}} belgidan oshmasligi kerak."
+    },
+    "preview": {
+      "label": "Bu qanday eshitiladi",
+      "regenerateAria": "Koʻrinishni qayta yaratish",
+      "clientLabel": "Mijoz",
+      "clientMessage": "Salom! Soch olishga yozilmoqchi edim. Qaysi vaqtlar boʻsh?",
+      "salonFallback": "bizning salonimiz",
+      "footer": "VibeReception sizning nomingizdan mana shunday javob beradi"
+    },
+    "previewResponses": {
+      "empty": "Salom! {{name}} bilan bogʻlanganingiz uchun rahmat. Soch olishga yozilishingizga yordam berishdan xursandmiz! Seshanbadan shanbagacha boʻsh vaqtimiz bor. Ertalabmi yoki tushdan keyinmi qulayroq?",
+      "luxury": "Xayrli kun! {{name}}da sizga xizmat koʻrsatishdan mamnunmiz. Hafta davomida soch olish xizmatiga tanlangan vaqtlar mavjud. Qaysi kun va vaqtni afzal koʻrishingizni bilsam boʻladimi?",
+      "fun": "Salom! 🎉 {{name}}ga tashrif buyurmoqchi ekaningizdan juda xursandmiz! Soch olish uchun koʻplab boʻsh vaqtlarimiz bor — sesh–shan ishlaymiz! Sizga qaysi kun eng qulay? ✂️",
+      "casual": "Salom! {{name}} bilan bogʻlanganingiz uchun rahmat. Sizni soch olishga yozib qoʻyishdan xursand boʻlamiz! Seshanbadan shanbagacha ishlaymiz — sizga qaysi kun qulay?",
+      "fallback": "Salom! {{name}} bilan bogʻlanganingiz uchun rahmat. Soch olishga yozilishingizga yordam berishdan mamnunmiz. Seshanbadan shanbagacha boʻsh vaqtimiz bor. Sizga qaysi kun va vaqt eng qulay boʻladi?"
+    }
+  },
+  "salonProfile": {
+    "instagram": {
+      "extracting": "Profil maʼlumotlari olinmoqda...",
+      "autoFill": "Instagramdan avtomatik toʻldirish",
+      "extractingHint": "Bio va soʻnggi postlaringizni oʻqiyapmiz",
+      "autoFillHint": "Salon nomi, tavsifi va aloqa maʼlumotlarini import qiling",
+      "extractedFrom": "@{{username}} dan olindi"
+    },
+    "fields": {
+      "name": {
+        "label": "Salon nomi",
+        "placeholder": "Glow Beauty Studio"
+      },
+      "description": {
+        "label": "Tavsif",
+        "placeholder": "Saloningiz haqida qisqacha — ohang, mutaxassislik, muhit."
+      },
+      "phone": {
+        "label": "Telefon raqami",
+        "placeholder": "(555) 123-4567"
+      },
+      "address": {
+        "label": "Manzil",
+        "placeholder": "123 Main St, New York, NY 10001"
+      },
+      "timezone": {
+        "label": "Vaqt mintaqasi",
+        "placeholder": "Vaqt mintaqasini tanlang"
+      },
+      "currency": {
+        "label": "Valyuta",
+        "placeholder": "Valyutani tanlang"
+      }
+    },
+    "errors": {
+      "nameRequired": "Salon nomi majburiy",
+      "timezoneRequired": "Vaqt mintaqasi majburiy",
+      "currencyLength": "Valyuta kodi 3 harfdan iborat boʻlishi kerak"
+    }
+  },
+  "servicesCatalog": {
+    "empty": {
+      "title": "Hozircha xizmatlar yoʻq.",
+      "importHint": "Ularni {{provider}}dan bir marta bosish bilan import qiling yoki qoʻlda qoʻshing.",
+      "importHintFallback": "provayderingiz",
+      "manualHint": "Davom etish uchun kamida bittasini qoʻshing.",
+      "importButton": "{{provider}}dan import qilish",
+      "addManually": "Yoki qoʻlda qoʻshish",
+      "addFirst": "Birinchi xizmatingizni qoʻshing"
+    },
+    "importButton": "{{provider}}dan import qilish",
+    "addService": "Xizmat qoʻshish",
+    "editAria": "{{name}} ni tahrirlash",
+    "deleteAria": "{{name}} ni oʻchirish",
+    "deleteDialog": {
+      "title": "Xizmat oʻchirilsinmi?",
+      "description": "Haqiqatan ham <strong>{{name}}</strong> ni oʻchirmoqchimisiz? Bu amalni qaytarib boʻlmaydi.",
+      "deleting": "Oʻchirilmoqda..."
+    }
+  },
+  "importServices": {
+    "providers": {
+      "builtIn": "Ichki rejalashtiruvchi"
+    },
+    "title": "{{provider}}dan import qilish",
+    "titleFallback": "provayder",
+    "subtitle": {
+      "calendly": "Nomlar va davomiyliklar Calendlydan olinadi va sinxron holda qoladi. Har biriga narx qoʻshing — Calendly ularni saqlamaydi, shuning uchun bu qism sizning zimmangizda.",
+      "square": "Nomlar, davomiyliklar va narxlar Square katalogingizdan olinadi va sinxron holda qoladi. Import qilishdan oldin tavsifni oʻzgartirishingiz yoki narxni almashtirishingiz mumkin.",
+      "default": "Bron provayderingizdan katalogni koʻrib chiqing va tasdiqlang."
+    },
+    "loadError": "{{provider}}dan xizmatlarni yuklab boʻlmadi.",
+    "noCatalog": {
+      "title": "{{provider}}da import qilinadigan katalog yoʻq.",
+      "body": "Google Calendar, Apple Calendar va ichki rejalashtiruvchi kabi provayderlar alohida xizmatlar katalogini yuritmaydi. Buning oʻrniga xizmatlaringizni «Xizmatlar» boʻlimida qoʻlda qoʻshing."
+    },
+    "empty": {
+      "title": "{{provider}}da xizmatlar topilmadi.",
+      "body": "Avval {{provider}}da kamida bitta tadbir turi / katalog elementini yarating, soʻng qaytib kelib qayta urinib koʻring."
+    },
+    "selectedCount": "{{total}} tadan {{included}} tasi tanlandi",
+    "rowMeta": "{{count}} daq · {{provider}}dan",
+    "descriptionPlaceholder": "Ixtiyoriy — AI bu xizmatni qanday tavsiflaydi",
+    "includeAria": "{{name}} ni qoʻshish",
+    "priceAria": "{{name}} uchun narx",
+    "importFailed": "Import amalga oshmadi — {{message}}",
+    "tryAgain": "iltimos, qayta urinib koʻring",
+    "importing": "Import qilinmoqda",
+    "importCount": "{{count}} tasini import qilish"
+  },
+  "smartImport": {
+    "uploadFile": {
+      "label": "Fayl yuklash",
+      "prompt": "Bu yerga faylni bosing yoki tashlang",
+      "formats": "CSV, Excel, PDF yoki rasm (JPG, PNG, WebP, GIF)",
+      "sentAsFile": "{{size}} — fayl sifatida yuborildi",
+      "parsedAsText": "{{size}} — matn sifatida oʻqildi"
+    },
+    "paste": {
+      "label": "Yoki uchrashuvlarni joylashtiring",
+      "placeholder": "Sarah Smith, soch olish, payshanba 14:00, sarah@example.com\n..."
+    },
+    "unsupportedImage": "Qoʻllab-quvvatlanmaydigan rasm turi: {{type}}",
+    "uploadFailed": "Yuklash amalga oshmadi — iltimos, qayta urinib koʻring.",
+    "upload": "Yuklash",
+    "uploadNamed": "«{{name}}» ni yuklash",
+    "uploading": "Yuklanmoqda",
+    "statusLabel": "Holat:",
+    "statuses": {
+      "pending": "navbatda",
+      "running": "bajarilmoqda",
+      "awaitingPreview": "koʻrib chiqish kutilmoqda",
+      "completed": "yakunlandi",
+      "failed": "amalga oshmadi"
+    },
+    "extracting": "Bronlar ajratib olinmoqda…",
+    "found_one": "{{count}} ta bron topildi. Quyida koʻrib chiqing va tasdiqlang.",
+    "found_other": "{{count}} ta bron topildi. Quyida koʻrib chiqing va tasdiqlang.",
+    "consent": "Tasdiqlash orqali siz ushbu yozuvlarni «Mijozlar» va «Bronlar» jadvallaringizga import qilishga rozilik bildirasiz.",
+    "discard": "Bekor qilish",
+    "importCount": "{{count}} tasini import qilish",
+    "importFailed": "Import amalga oshmadi"
+  }
+}

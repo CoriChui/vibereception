@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   Select,
   SelectContent,
@@ -16,13 +17,13 @@ export interface DayHours {
 export type BusinessHours = Record<string, DayHours>;
 
 const DAYS = [
-  { key: 'monday', label: 'Monday' },
-  { key: 'tuesday', label: 'Tuesday' },
-  { key: 'wednesday', label: 'Wednesday' },
-  { key: 'thursday', label: 'Thursday' },
-  { key: 'friday', label: 'Friday' },
-  { key: 'saturday', label: 'Saturday' },
-  { key: 'sunday', label: 'Sunday' },
+  { key: 'monday', labelKey: 'hoursEditor.days.monday' },
+  { key: 'tuesday', labelKey: 'hoursEditor.days.tuesday' },
+  { key: 'wednesday', labelKey: 'hoursEditor.days.wednesday' },
+  { key: 'thursday', labelKey: 'hoursEditor.days.thursday' },
+  { key: 'friday', labelKey: 'hoursEditor.days.friday' },
+  { key: 'saturday', labelKey: 'hoursEditor.days.saturday' },
+  { key: 'sunday', labelKey: 'hoursEditor.days.sunday' },
 ] as const;
 
 type DayKey = (typeof DAYS)[number]['key'];
@@ -56,6 +57,7 @@ interface BusinessHoursEditorProps {
 }
 
 export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProps) {
+  const { t } = useTranslation(['onboarding', 'common']);
   // Default to standard business hours if no value is provided (e.g. salon was created
   // via Instagram OAuth which doesn't set businessHours).
   const hours = value ?? DEFAULT_BUSINESS_HOURS;
@@ -74,9 +76,10 @@ export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProp
 
   return (
     <div className="divide-y divide-border/60">
-      {DAYS.map(({ key, label }) => {
+      {DAYS.map(({ key, labelKey }) => {
         const dayHours = hours[key] ?? DEFAULT_BUSINESS_HOURS[key];
         const isOpen = dayHours.open;
+        const label = t(labelKey);
         return (
           <div key={key} className="flex items-center gap-3 py-4 sm:gap-6 sm:py-5">
             {/* Circle indicator + day name (click to toggle) */}
@@ -84,7 +87,10 @@ export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProp
               type="button"
               onClick={() => handleToggle(key, !isOpen)}
               aria-pressed={isOpen}
-              aria-label={`${label} — ${isOpen ? 'open' : 'closed'}`}
+              aria-label={t('hoursEditor.dayAria', {
+                day: label,
+                state: isOpen ? t('hoursEditor.open') : t('hoursEditor.closed'),
+              })}
               className="group flex items-center gap-3 focus:outline-none sm:gap-5"
             >
               <span
@@ -123,7 +129,7 @@ export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProp
                   </SelectContent>
                 </Select>
                 <span className="text-[9px] uppercase tracking-[0.28em] text-muted-foreground/60">
-                  to
+                  {t('hoursEditor.to')}
                 </span>
                 <Select value={dayHours.end} onValueChange={(v) => handleEndChange(key, v)}>
                   <SelectTrigger className="h-9 w-[72px] rounded-none border-0 border-b border-border bg-transparent px-0 font-display text-[14px] font-light text-foreground focus:border-accent focus:ring-0 focus:ring-offset-0 sm:w-[88px] sm:text-[16px]">
@@ -140,7 +146,7 @@ export function BusinessHoursEditor({ value, onChange }: BusinessHoursEditorProp
               </div>
             ) : (
               <span className="flex-1 font-display text-[15px] italic text-muted-foreground/50">
-                Closed
+                {t('hoursEditor.closedLabel')}
               </span>
             )}
           </div>

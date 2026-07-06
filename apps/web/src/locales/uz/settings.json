@@ -1,0 +1,123 @@
+{
+  "header": {
+    "title": "Sozlamalar"
+  },
+  "tabs": {
+    "profile": "Profil",
+    "services": "Xizmatlar",
+    "booking": "Yozuvlar",
+    "voice": "Ovoz",
+    "billing": "Toʻlov"
+  },
+  "saveChanges": "Oʻzgarishlarni saqlash",
+  "saved": "Saqlandi.",
+  "oauth": {
+    "reactivated_one": "{{provider}} boʻyicha {{count}} ta xizmatingiz yana faol.",
+    "reactivated_other": "{{provider}} boʻyicha {{count}} ta xizmatingiz yana faol.",
+    "connectedNeedsImport": "{{provider}}ga ulandi. Yozuvni boshlash uchun xizmatlaringizni import qiling.",
+    "importServices": "Xizmatlarni import qilish",
+    "connected": "{{provider}}ga ulandi."
+  },
+  "instagram": {
+    "imported": "Salon maʼlumotlari @{{handle}} dan import qilindi.",
+    "connectedAs": "<u>@{{handle}}</u> sifatida ulangan",
+    "notConnected": "Instagram hisobi ulanmagan.",
+    "disconnected": "Instagram uzildi."
+  },
+  "profile": {
+    "description": "Salon maʼlumotlari, ish vaqti va aloqa maʼlumotlarini yangilang."
+  },
+  "services": {
+    "description": "Saloningiz taklif qiladigan xizmatlarni boshqaring. VibeReception ulardan yozuv savollariga javob berish uchun foydalanadi."
+  },
+  "booking": {
+    "description": "Kalendaringizni ulang va yozuvlar tarixini qayta import qiling.",
+    "importTitle": "Tarixiy maʼlumotlarni import qilish",
+    "importBody": "Yozuvlar va mijozlarni CSV eksport yoki joylashtirilgan matndan import qiling. Har qanday yozuv tizimi bilan ishlaydi.",
+    "importCta": "Import →",
+    "importSuccess": "Maʼlumotlar muvaffaqiyatli import qilindi."
+  },
+  "voice": {
+    "description": "VibeReception sizning nomingizdan qanday gapirishini sozlang."
+  },
+  "notifications": {
+    "aiHeading": "AI",
+    "heading": "Bildirishnomalar",
+    "autoReply": {
+      "label": "AI avtomatik javob",
+      "hint": "Yoqilganda AI Instagram xabarlariga avtomatik javob beradi. Xabarlarni qoʻlda boshqarish uchun oʻchiring."
+    },
+    "reengage": {
+      "label": "AI qayta ulanish vaqti (daqiqa)",
+      "hint": "Suhbatni oʻz qoʻlingizga olganingizdan soʻng, shu daqiqalar ichida javob bermasangiz, AI avtomatik qayta ulanadi. Oʻchirish uchun 0 ni kiriting."
+    },
+    "handoff": {
+      "label": "Uzatishda email",
+      "hint": "AI suhbatni sizga uzatganda xabar oling."
+    },
+    "booking": {
+      "label": "Yangi yozuv boʻyicha email",
+      "hint": "AI sizning nomingizdan yozuv yaratganda xabar oling."
+    }
+  },
+  "danger": {
+    "title": "Xavfli hudud",
+    "deleteAllData": "Barcha maʼlumotlarni oʻchirish",
+    "deleteAllBody": "Saloningiz, barcha suhbatlar, yozuvlar, mijozlar, xodimlar va ulangan integratsiyalarni butunlay oʻchirib tashlaydi. Buni ortga qaytarib boʻlmaydi.",
+    "deleteEverything": "Hammasini oʻchirish",
+    "deleting": "Oʻchirilmoqda...",
+    "confirmTitle": "Hammasi oʻchirilsinmi?",
+    "confirmBody": "Bu saloningiz va unga bogʻliq barcha maʼlumotlarni butunlay oʻchiradi. Tasdiqlash uchun salon nomini kiriting.",
+    "salonNameLabel": "Salon nomi"
+  },
+  "billing": {
+    "description": "Tarif va toʻlov maʼlumotlaringizni boshqaring.",
+    "currentPlan": "Joriy tarif",
+    "planPro": "VibeReception Pro",
+    "planFreeTrial": "Bepul sinov",
+    "planNotSubscribed": "Obuna yoʻq",
+    "trialEnds_one": "Bepul sinovingiz <b>{{count}} kun</b>dan soʻng tugaydi.",
+    "trialEnds_other": "Bepul sinovingiz <b>{{count}} kun</b>dan soʻng tugaydi.",
+    "trialEndsWithDate_one": "Bepul sinovingiz <b>{{count}} kun</b>dan soʻng — <b>{{date}}</b> kuni tugaydi.",
+    "trialEndsWithDate_other": "Bepul sinovingiz <b>{{count}} kun</b>dan soʻng — <b>{{date}}</b> kuni tugaydi.",
+    "activePlan": "Faol — <b>$399/oy</b>.",
+    "activePlanRenews": "Faol — <b>$399/oy</b>, <b>{{date}}</b> kuni yangilanadi.",
+    "cancelNotice": "Obunangiz joriy hisob davri oxirida bekor qilinadi.",
+    "noSubscription": "Sizda faol obuna yoʻq. AI administratorni ochish uchun quyida obuna boʻling.",
+    "manageBilling": "Toʻlovni boshqarish",
+    "startTrial": "14 kunlik bepul sinovni boshlash",
+    "trialNote": "Karta talab qilinadi · Sinov davomida istalgan vaqtda bekor qilish",
+    "whatYouGet": "Nima olasiz",
+    "headline": "Hech qachon uxlamaydigan administrator.",
+    "subheadline": "VibeReception Pro har bir Instagram xabarini kalendaringizdagi tasdiqlangan yozuvga aylantiradi — siz hech narsa qilmasangiz ham.",
+    "perMonth": " / oy",
+    "trialTagline": "14 kunlik bepul sinov · Istalgan vaqtda bekor qilish",
+    "startFreeTrial": "Bepul sinovni boshlash",
+    "benefits": {
+      "answer": {
+        "title": "Har bir xabarga darhol javob bering",
+        "description": "Mijozlar soniyalar ichida javob oladi — tunda soat 2 da, dam olish kuningizda, mijoz bilan bandligingizda. Endi pochtangiz tubida qolib ketgan xabarlar yoʻq."
+      },
+      "convert": {
+        "title": "Suhbatlarni yozuvlarga aylantiring",
+        "description": "AI mijoz niyatini tushunadi, kalendaringizdagi bandlikni tekshiradi va yozuvni avtomatik yaratadi. Siz uni shunchaki boshqaruv panelida koʻrasiz."
+      },
+      "tone": {
+        "title": "Saloningizdek jaranglaydi",
+        "description": "AI ni oʻz muloqot uslubingizga bir daqiqadan kamroq vaqtda oʻrgating. Har bir javob siz gapiradigandek jaranglaydi — erkin, iliq, professional — oʻzingiz tanlaysiz."
+      },
+      "calendar": {
+        "title": "Mavjud kalendaringiz bilan ishlaydi",
+        "description": "Calendly, Google Calendar, Square Appointments, Apple Calendar yoki ichki rejalashtiruvchimiz — birini tanlang, qolganini AI bajaradi. Vositalarni almashtirish shart emas."
+      },
+      "afterHours": {
+        "title": "Ish vaqtidan tashqari talabni qoʻlga kiriting",
+        "description": "Salon yozuvlarining 40% ish vaqtidan tashqari sodir boʻladi. Instagramingiz doim ochiq — endi administratoringiz ham."
+      },
+      "handoff": {
+        "title": "Kerak boʻlganda insonga uzatish",
+        "description": "Murakkab soʻrovlar, shikoyatlar va maxsus iltimoslar toʻliq suhbat konteksti bilan sizga uzatiladi. Muhim narsa eʼtibordan chetda qolmaydi."
+      }
+    }
+  }
+}

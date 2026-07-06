@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Instagram, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { authApi } from '@/lib/api-client';
 import { friendlyAuthError } from '@/lib/auth-errors';
+import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { cn } from '@/lib/utils';
 
 const WORDMARK = 'VibeReception';
@@ -50,6 +52,7 @@ function toRoman(num: number): string {
 
 export default function SignupPage() {
   const { isAuthenticated, isLoading, register } = useAuth();
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -124,7 +127,7 @@ export default function SignupPage() {
     e.preventDefault();
     setFormError(null);
     if (password.length < 8) {
-      setFormError('Password must be at least 8 characters.');
+      setFormError(t('signup.passwordTooShort'));
       return;
     }
     setSubmitting(true);
@@ -132,7 +135,7 @@ export default function SignupPage() {
       await register(email.trim(), password, name.trim() || undefined);
       navigate('/onboarding', { replace: true });
     } catch (err) {
-      setFormError(friendlyAuthError(err, 'Could not create account.'));
+      setFormError(friendlyAuthError(err, t('signup.createFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -148,7 +151,7 @@ export default function SignupPage() {
         window.location.href = url;
       }, 400);
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError(t('genericError'));
       setIsSubmitting(false);
       setIsExiting(false);
     }
@@ -231,7 +234,7 @@ export default function SignupPage() {
             className="mt-10 font-display text-xl font-light italic leading-snug text-muted-foreground sm:text-[26px]"
             style={fadeRiseStyle(PHASES.tagline)}
           >
-            Begin the experience your clients deserve.
+            {t('signup.tagline')}
           </p>
 
           <div className="mx-auto mt-16 max-w-[340px]" style={fadeRiseStyle(PHASES.cta)}>
@@ -246,7 +249,7 @@ export default function SignupPage() {
               ) : (
                 <Instagram className="h-[18px] w-[18px]" strokeWidth={1.25} />
               )}
-              <span>Bring me your salon</span>
+              <span>{t('signup.instagramCta')}</span>
               <span className="cta-line absolute inset-x-0 -bottom-2 mx-auto h-px w-3/4 bg-accent" />
             </button>
 
@@ -254,14 +257,14 @@ export default function SignupPage() {
               className="mt-6 text-[10px] uppercase tracking-[0.2em] text-muted-foreground"
               style={fadeStyle(PHASES.trustLine)}
             >
-              Continue with Instagram · Takes seconds
+              {t('instagram.trust')}
             </p>
 
             {/* Divider */}
             <div className="my-8 flex items-center gap-4">
               <div className="h-px flex-1 bg-border" />
               <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                or
+                {t('or')}
               </span>
               <div className="h-px flex-1 bg-border" />
             </div>
@@ -273,7 +276,10 @@ export default function SignupPage() {
                   htmlFor="name"
                   className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                 >
-                  Name <span className="normal-case tracking-normal opacity-50">(optional)</span>
+                  {t('signup.nameLabel')}{' '}
+                  <span className="normal-case tracking-normal opacity-50">
+                    {t('signup.nameOptional')}
+                  </span>
                 </label>
                 <input
                   id="name"
@@ -290,7 +296,7 @@ export default function SignupPage() {
                   htmlFor="email"
                   className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                 >
-                  Email
+                  {t('fields.email')}
                 </label>
                 <input
                   id="email"
@@ -307,7 +313,7 @@ export default function SignupPage() {
                   htmlFor="password"
                   className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
                 >
-                  Password
+                  {t('fields.password')}
                 </label>
                 <input
                   id="password"
@@ -317,7 +323,9 @@ export default function SignupPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="h-11 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-accent focus:outline-none"
                 />
-                <p className="mt-1.5 text-[10px] text-muted-foreground/70">Minimum 8 characters.</p>
+                <p className="mt-1.5 text-[10px] text-muted-foreground/70">
+                  {t('signup.passwordHint')}
+                </p>
               </div>
 
               {formError && (
@@ -332,14 +340,14 @@ export default function SignupPage() {
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-background text-[12px] font-medium uppercase tracking-[0.2em] text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Create account
+                {t('signup.submit')}
               </button>
             </form>
 
             <p className="mt-6 text-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-              Already have an account?{' '}
+              {t('signup.haveAccount')}{' '}
               <Link to="/login" className="text-foreground transition-colors hover:text-accent">
-                Log in
+                {t('signup.logIn')}
               </Link>
             </p>
           </div>
@@ -357,16 +365,19 @@ export default function SignupPage() {
         className="relative z-10 flex items-center justify-between pb-4 pt-6 text-[10px] uppercase tracking-[0.25em] text-muted-foreground sm:pb-8"
         style={fadeStyle(PHASES.footer)}
       >
-        <span>© {toRoman(2026)} VibeReception</span>
+        <div className="flex items-center gap-6">
+          <span>© {toRoman(2026)} VibeReception</span>
+          <LanguageSwitcher />
+        </div>
         <div className="flex items-center gap-8">
           <Link to="/privacy" className="transition-colors hover:text-foreground">
-            Privacy
+            {t('footer.privacy')}
           </Link>
           <Link to="/terms" className="transition-colors hover:text-foreground">
-            Terms
+            {t('footer.terms')}
           </Link>
           <Link to="/data-deletion" className="transition-colors hover:text-foreground">
-            Data Deletion
+            {t('footer.dataDeletion')}
           </Link>
         </div>
       </footer>

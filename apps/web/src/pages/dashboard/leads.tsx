@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { Loader2, Search, X } from 'lucide-react';
 
@@ -14,15 +15,32 @@ const PAGE_SIZE = 20;
 
 type FilterStatus = 'ALL' | LeadStatus;
 
-const FILTER_TABS: { value: FilterStatus; label: string; apiStatus?: LeadStatus }[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'NEW', label: 'New', apiStatus: 'NEW' },
-  { value: 'ENGAGED', label: 'Engaged', apiStatus: 'ENGAGED' },
-  { value: 'BOOKED', label: 'Booked', apiStatus: 'BOOKED' },
-  { value: 'LOST', label: 'Lost', apiStatus: 'LOST' },
+const FILTER_TABS: {
+  value: FilterStatus;
+  labelKey:
+    | 'leads.tabs.all'
+    | 'leads.tabs.new'
+    | 'leads.tabs.engaged'
+    | 'leads.tabs.booked'
+    | 'leads.tabs.lost';
+  apiStatus?: LeadStatus;
+}[] = [
+  { value: 'ALL', labelKey: 'leads.tabs.all' },
+  { value: 'NEW', labelKey: 'leads.tabs.new', apiStatus: 'NEW' },
+  { value: 'ENGAGED', labelKey: 'leads.tabs.engaged', apiStatus: 'ENGAGED' },
+  { value: 'BOOKED', labelKey: 'leads.tabs.booked', apiStatus: 'BOOKED' },
+  { value: 'LOST', labelKey: 'leads.tabs.lost', apiStatus: 'LOST' },
 ];
 
+const STATUS_WORD_KEYS = {
+  NEW: 'leads.statusWord.new',
+  ENGAGED: 'leads.statusWord.engaged',
+  BOOKED: 'leads.statusWord.booked',
+  LOST: 'leads.statusWord.lost',
+} as const;
+
 export default function LeadsPage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const [activeFilter, setActiveFilter] = useState<FilterStatus>('ALL');
   const [searchInput, setSearchInput] = useState('');
   const search = useDebounce(searchInput.trim());
@@ -81,14 +99,12 @@ export default function LeadsPage() {
 
   const allCount = countQueries[0]?.data?.pagination.total ?? 0;
   const description =
-    allCount > 0
-      ? `${allCount} lead${allCount !== 1 ? 's' : ''} across every channel and stage.`
-      : 'Every lead VibeReception captures lands here, ready to nurture.';
+    allCount > 0 ? t('leads.countDescription', { count: allCount }) : t('leads.emptyDescription');
 
   return (
     <div className="flex h-full flex-col max-w-4xl">
       <div className="shrink-0 p-4 sm:p-6 md:p-10 pb-0 space-y-4 sm:space-y-6">
-        <PageHeader title="Leads" description={description} />
+        <PageHeader title={t('leads.title')} description={description} />
 
         <div className="relative">
           <Search
@@ -99,7 +115,7 @@ export default function LeadsPage() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name..."
+            placeholder={t('leads.searchPlaceholder')}
             className="w-full bg-transparent py-2.5 pl-6 pr-8 text-[14px] text-foreground placeholder:text-muted-foreground/40 border-b border-border focus:border-accent focus:outline-none transition-colors"
           />
           {searchInput && (
@@ -114,7 +130,7 @@ export default function LeadsPage() {
         </div>
 
         <div className="flex items-center gap-4 sm:gap-6 md:gap-10 border-b border-border overflow-x-auto overflow-y-hidden">
-          {FILTER_TABS.map(({ value, label }, idx) => {
+          {FILTER_TABS.map(({ value, labelKey }, idx) => {
             const active = activeFilter === value;
             const countQuery = countQueries[idx];
             const count = countQuery?.data?.pagination.total;
@@ -131,7 +147,7 @@ export default function LeadsPage() {
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <span>{label}</span>
+                <span>{t(labelKey)}</span>
                 {count !== undefined && count > 0 && (
                   <span
                     className={cn(
@@ -157,7 +173,7 @@ export default function LeadsPage() {
 
         {isError && (
           <div className="flex items-center justify-center py-16 text-sm text-destructive">
-            Failed to load leads.
+            {t('leads.loadError')}
           </div>
         )}
 
@@ -167,15 +183,15 @@ export default function LeadsPage() {
               className="font-display text-[20px] font-light italic leading-snug text-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
             >
-              No leads yet
+              {t('leads.emptyTitle')}
             </p>
             <p
               className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
               {activeFilter === 'ALL'
-                ? 'Leads will appear here once customers reach out.'
-                : `No ${activeFilter.toLowerCase()} leads at the moment.`}
+                ? t('leads.emptyAll')
+                : t('leads.emptyFiltered', { status: t(STATUS_WORD_KEYS[activeFilter]) })}
             </p>
           </div>
         )}

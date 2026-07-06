@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 
 import { apiClient, salonApi, instagramApi, ApiClientError } from '@/lib/api-client';
@@ -18,6 +19,7 @@ interface SalonProfileStepProps {
 // ── Component ────────────────────────────────────────────────────────────────
 export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation(['onboarding', 'common']);
   const [extractedProfile, setExtractedProfile] = useState<ExtractedSalonProfile | null>(null);
   const [igExtracted, setIgExtracted] = useState(false);
 
@@ -161,14 +163,14 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
           className="font-display text-[28px] font-light leading-[0.95] tracking-[-0.02em] text-foreground sm:text-[34px] md:text-[40px]"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Tell us about your salon
+          {t('profileStep.title')}
         </h2>
         <div className="h-px w-12 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          This information helps us personalise your AI receptionist.
+          {t('profileStep.subtitle')}
         </p>
       </header>
 
@@ -181,7 +183,7 @@ export function SalonProfileStep({ onNext }: SalonProfileStepProps) {
           defaultValues={defaultValues}
           onSubmit={handleSubmit}
           isPending={isPending}
-          submitLabel="Continue"
+          submitLabel={t('common:actions.continue')}
           error={mutationError instanceof Error ? mutationError : null}
           instagramAutoFill={instagramAutoFill}
         />

@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import i18n from '@/lib/i18n';
 
 /**
  * Central date utility for the booking frontend.
@@ -8,7 +9,15 @@ import { DateTime } from 'luxon';
  *
  * Key concept: salon dates are wall-clock times in a named timezone.
  * "2pm on April 13 in America/New_York" is the source of truth, not a UTC instant.
+ *
+ * Locale: month/weekday/AM-PM names render in the active UI language (Luxon
+ * reads Intl locale data); relative-time words route through i18next.
  */
+
+/** Active BCP-47 UI locale for Luxon name formatting. */
+function loc(): string {
+  return i18n.resolvedLanguage ?? i18n.language ?? 'en';
+}
 
 // ── Parsing ────────────────────────────────────────────────────────
 
@@ -39,22 +48,22 @@ export function toUTCISO(dateStr: string, timeStr: string, tz: string): string {
 
 /** Format a UTC ISO string as a short time in the salon's timezone. e.g. "2:00 PM" */
 export function formatTime(isoStr: string, tz: string): string {
-  return DateTime.fromISO(isoStr).setZone(tz).toFormat('h:mm a');
+  return DateTime.fromISO(isoStr).setZone(tz).setLocale(loc()).toFormat('h:mm a');
 }
 
 /** Format a UTC ISO string as a long date in the salon's timezone. e.g. "Monday, April 13, 2026" */
 export function formatDateLong(isoStr: string, tz: string): string {
-  return DateTime.fromISO(isoStr).setZone(tz).toFormat('EEEE, MMMM d, yyyy');
+  return DateTime.fromISO(isoStr).setZone(tz).setLocale(loc()).toFormat('EEEE, MMMM d, yyyy');
 }
 
 /** Format a YYYY-MM-DD string as "Mon, Apr 13" (no timezone conversion needed). */
 export function formatDateShort(dateStr: string): string {
-  return DateTime.fromISO(dateStr).toFormat('EEE, MMM d');
+  return DateTime.fromISO(dateStr).setLocale(loc()).toFormat('EEE, MMM d');
 }
 
 /** Format a time string like "14:00" as "2:00 PM" (pure string formatting, no timezone). */
 export function formatTimeLabel(timeStr: string): string {
-  return DateTime.fromISO(`2000-01-01T${timeStr}`).toFormat('h:mm a');
+  return DateTime.fromISO(`2000-01-01T${timeStr}`).setLocale(loc()).toFormat('h:mm a');
 }
 
 // ── Calendar grid ──────────────────────────────────────────────────
@@ -105,7 +114,7 @@ export function addMonths(year: number, month: number, n: number): [number, numb
 
 /** Format a [year, month] pair as "April 2026". */
 export function formatMonth(year: number, month: number): string {
-  return DateTime.utc(year, month, 1).toFormat('MMMM yyyy');
+  return DateTime.utc(year, month, 1).setLocale(loc()).toFormat('MMMM yyyy');
 }
 
 /** Get today's date as YYYY-MM-DD in the given timezone. */
@@ -173,19 +182,12 @@ export function formatRelativeDays(isoStr: string): string {
   if (!then.isValid) return '';
   const now = DateTime.now();
   const days = Math.floor(now.diff(then, 'days').days);
-  if (days < 1) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
-  if (days < 30) {
-    const weeks = Math.floor(days / 7);
-    return `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`;
-  }
-  if (days < 365) {
-    const months = Math.floor(days / 30);
-    return `${months} ${months === 1 ? 'month' : 'months'} ago`;
-  }
-  const years = Math.floor(days / 365);
-  return `${years} ${years === 1 ? 'year' : 'years'} ago`;
+  if (days < 1) return i18n.t('common:time.today');
+  if (days === 1) return i18n.t('common:time.yesterday');
+  if (days < 7) return i18n.t('common:time.daysAgo', { count: days });
+  if (days < 30) return i18n.t('common:time.weeksAgo', { count: Math.floor(days / 7) });
+  if (days < 365) return i18n.t('common:time.monthsAgo', { count: Math.floor(days / 30) });
+  return i18n.t('common:time.yearsAgo', { count: Math.floor(days / 365) });
 }
 
 /** Days between now and a UTC ISO string (positive = past). */
@@ -206,11 +208,11 @@ export function formatRelativeShort(isoStr: string, tz?: string): string {
   const diffMin = Math.floor(diffSec / 60);
   const diffHr = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHr / 24);
-  if (diffSec < 60) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay < 7) return `${diffDay}d ago`;
-  return (tz ? then.setZone(tz) : then).toFormat('MMM d');
+  if (diffSec < 60) return i18n.t('common:time.justNow');
+  if (diffMin < 60) return i18n.t('common:time.minutesAgoShort', { count: diffMin });
+  if (diffHr < 24) return i18n.t('common:time.hoursAgoShort', { count: diffHr });
+  if (diffDay < 7) return i18n.t('common:time.daysAgoShort', { count: diffDay });
+  return (tz ? then.setZone(tz) : then).setLocale(loc()).toFormat('MMM d');
 }
 
 /** Format a UTC ISO string as "HH:mm" in the given timezone (24-hour, tabular). */
@@ -224,5 +226,5 @@ export function formatClock(isoStr: string, tz?: string): string {
 export function formatTimelineMoment(isoStr: string, tz?: string): string {
   const dt = DateTime.fromISO(isoStr);
   if (!dt.isValid) return '';
-  return (tz ? dt.setZone(tz) : dt).toFormat('MMM d h:mm a').toUpperCase();
+  return (tz ? dt.setZone(tz) : dt).setLocale(loc()).toFormat('MMM d h:mm a').toUpperCase();
 }

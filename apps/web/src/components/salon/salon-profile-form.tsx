@@ -3,6 +3,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Instagram, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 
 import {
@@ -126,6 +127,15 @@ export interface SalonProfileFormProps {
   instagramAutoFill?: InstagramAutoFill;
 }
 
+// Maps the schema's English validation messages to localized `salon` keys.
+// The Zod schema keeps its English strings (it's the validation source of
+// truth); we translate them at render time where the error is displayed.
+const FIELD_ERROR_KEYS = {
+  'Salon name is required': 'salonProfile.errors.nameRequired',
+  'Timezone is required': 'salonProfile.errors.timezoneRequired',
+  'Currency code must be 3 letters': 'salonProfile.errors.currencyLength',
+} as const;
+
 // Shared className for editorial select triggers — matches the underline input
 // treatment so the dropdown fits the form language instead of looking like a box.
 const EDITORIAL_SELECT_TRIGGER =
@@ -136,10 +146,22 @@ export function SalonProfileForm({
   defaultValues,
   onSubmit,
   isPending,
-  submitLabel = 'Save',
+  submitLabel,
   error,
   instagramAutoFill,
 }: SalonProfileFormProps) {
+  const { t } = useTranslation(['salon', 'common']);
+
+  // Translate a schema validation message when we have a matching key,
+  // otherwise fall back to the raw message (e.g. Zod's default max-length copy).
+  function translateError(message?: string): string | undefined {
+    if (!message) return undefined;
+    if (message in FIELD_ERROR_KEYS) {
+      return t(FIELD_ERROR_KEYS[message as keyof typeof FIELD_ERROR_KEYS]);
+    }
+    return message;
+  }
+
   const {
     register,
     handleSubmit,
@@ -198,13 +220,13 @@ export function SalonProfileForm({
           <span className="flex flex-col gap-0.5">
             <span className="text-[12px] font-medium tracking-[0.01em] text-foreground">
               {instagramAutoFill.extracting
-                ? 'Extracting profile data...'
-                : 'Auto-fill from Instagram'}
+                ? t('salonProfile.instagram.extracting')
+                : t('salonProfile.instagram.autoFill')}
             </span>
             <span className="text-[11px] italic text-muted-foreground/70">
               {instagramAutoFill.extracting
-                ? 'Reading your bio and recent posts'
-                : 'Import your salon name, description, and contact info'}
+                ? t('salonProfile.instagram.extractingHint')
+                : t('salonProfile.instagram.autoFillHint')}
             </span>
           </span>
         </button>
@@ -213,14 +235,20 @@ export function SalonProfileForm({
       {instagramAutoFill?.extracted && instagramAutoFill.username && (
         <div className="flex items-center gap-2 text-[11px] italic text-muted-foreground/70">
           <Instagram className="h-3.5 w-3.5 text-accent/60" strokeWidth={1.5} />
-          <span>Extracted from @{instagramAutoFill.username}</span>
+          <span>
+            {t('salonProfile.instagram.extractedFrom', { username: instagramAutoFill.username })}
+          </span>
         </div>
       )}
 
-      <EditorialField label="Salon name" htmlFor="salon-name" error={errors.name?.message}>
+      <EditorialField
+        label={t('salonProfile.fields.name.label')}
+        htmlFor="salon-name"
+        error={translateError(errors.name?.message)}
+      >
         <EditorialInput
           id="salon-name"
-          placeholder="Glow Beauty Studio"
+          placeholder={t('salonProfile.fields.name.placeholder')}
           autoComplete="organization"
           {...register('name')}
           aria-invalid={!!errors.name}
@@ -228,50 +256,54 @@ export function SalonProfileForm({
       </EditorialField>
 
       <EditorialField
-        label="Description"
+        label={t('salonProfile.fields.description.label')}
         optional
         htmlFor="salon-description"
-        error={errors.description?.message}
+        error={translateError(errors.description?.message)}
       >
         <EditorialTextarea
           id="salon-description"
-          placeholder="A short note about your salon — tone, speciality, atmosphere."
+          placeholder={t('salonProfile.fields.description.placeholder')}
           rows={3}
           {...register('description')}
         />
       </EditorialField>
 
       <EditorialField
-        label="Phone number"
+        label={t('salonProfile.fields.phone.label')}
         optional
         htmlFor="salon-phone"
-        error={errors.phone?.message}
+        error={translateError(errors.phone?.message)}
       >
         <EditorialInput
           id="salon-phone"
           type="tel"
-          placeholder="(555) 123-4567"
+          placeholder={t('salonProfile.fields.phone.placeholder')}
           autoComplete="tel"
           {...register('phone')}
         />
       </EditorialField>
 
       <EditorialField
-        label="Address"
+        label={t('salonProfile.fields.address.label')}
         optional
         htmlFor="salon-address"
-        error={errors.address?.message}
+        error={translateError(errors.address?.message)}
       >
         <EditorialTextarea
           id="salon-address"
-          placeholder="123 Main St, New York, NY 10001"
+          placeholder={t('salonProfile.fields.address.placeholder')}
           rows={2}
           autoComplete="street-address"
           {...register('address')}
         />
       </EditorialField>
 
-      <EditorialField label="Timezone" htmlFor="salon-timezone" error={errors.timezone?.message}>
+      <EditorialField
+        label={t('salonProfile.fields.timezone.label')}
+        htmlFor="salon-timezone"
+        error={translateError(errors.timezone?.message)}
+      >
         <Controller
           control={control}
           name="timezone"
@@ -290,7 +322,7 @@ export function SalonProfileForm({
                   className={EDITORIAL_SELECT_TRIGGER}
                   aria-invalid={!!errors.timezone}
                 >
-                  <SelectValue placeholder="Select timezone" />
+                  <SelectValue placeholder={t('salonProfile.fields.timezone.placeholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   {options.map((tz) => (
@@ -305,7 +337,11 @@ export function SalonProfileForm({
         />
       </EditorialField>
 
-      <EditorialField label="Currency" htmlFor="salon-currency" error={errors.currency?.message}>
+      <EditorialField
+        label={t('salonProfile.fields.currency.label')}
+        htmlFor="salon-currency"
+        error={translateError(errors.currency?.message)}
+      >
         <Controller
           control={control}
           name="currency"
@@ -316,7 +352,7 @@ export function SalonProfileForm({
                 className={EDITORIAL_SELECT_TRIGGER}
                 aria-invalid={!!errors.currency}
               >
-                <SelectValue placeholder="Select currency" />
+                <SelectValue placeholder={t('salonProfile.fields.currency.placeholder')} />
               </SelectTrigger>
               <SelectContent>
                 {SUPPORTED_CURRENCIES.map((c) => (
@@ -334,7 +370,7 @@ export function SalonProfileForm({
 
       <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:mt-6 lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
         <EditorialSubmitButton loading={isPending} className="w-full lg:w-auto lg:ml-auto lg:block">
-          {submitLabel}
+          {submitLabel ?? t('common:actions.save')}
         </EditorialSubmitButton>
       </div>
     </form>

@@ -1,0 +1,183 @@
+{
+  "header": {
+    "title": "Yozuvlar"
+  },
+  "tabs": {
+    "calendar": "Kalendar",
+    "history": "Tarix"
+  },
+  "status": {
+    "pending": "Kutilmoqda",
+    "confirmed": "Tasdiqlangan",
+    "cancelled": "Bekor qilingan",
+    "completed": "Yakunlangan",
+    "noShow": "Kelmadi"
+  },
+  "createdVia": {
+    "aiBot": "AI tomonidan yozilgan",
+    "manual": "Qoʻlda kiritilgan",
+    "providerSync": "Xizmatdan sinxronlangan",
+    "imported": "Tarixiy import"
+  },
+  "unassigned": "Tayinlanmagan",
+  "calendar": {
+    "monthDescription_one": "{{month}}: {{count}} ta faol yozuv.",
+    "monthDescription_other": "{{month}}: {{count}} ta faol yozuv.",
+    "staffDescription_one": "Keyingi {{days}} kun ichida {{count}} ta faol yozuv.",
+    "staffDescription_other": "Keyingi {{days}} kun ichida {{count}} ta faol yozuv.",
+    "viewMonth": "Oy",
+    "viewStaff": "Xodimlar boʻyicha",
+    "prevMonth": "Oldingi oy",
+    "nextMonth": "Keyingi oy",
+    "today": "Bugun",
+    "newBooking": "Yangi yozuv",
+    "loadError": "Yozuvlarni yuklab boʻlmadi.",
+    "moreBookings_one": "yana {{count}} ta yozuv",
+    "moreBookings_other": "yana {{count}} ta yozuv",
+    "empty": {
+      "title": "Bu oyda yozuvlar yoʻq.",
+      "body": "Yangi yozuvlar bu yerda avtomatik paydo boʻladi — mijozlar AI orqali yozilganda yoki ulangan kalendaringizdan sinxronlanganda."
+    }
+  },
+  "staffView": {
+    "nextDays": "Keyingi {{days}} kun",
+    "rangeDays_one": "{{count}} kun",
+    "rangeDays_other": "{{count}} kun"
+  },
+  "detail": {
+    "reschedule": "Koʻchirish",
+    "noShowAction": "Kelmadi",
+    "cancelling": "Bekor qilinmoqda…",
+    "minutes_one": "{{count}} daqiqa",
+    "minutes_other": "{{count}} daqiqa",
+    "rescheduleOnCalendly": "Calendly’da koʻchirish",
+    "externalNotice": "Bu yozuvni {{provider}}da boshqaring — oʻzgarishlar avtomatik sinxronlanadi.",
+    "sandbox": {
+      "title": "Sinov yozuvi",
+      "body": "Playground orqali yaratilgan — haqiqiy metrikalar, kalendar statistikasi va mijoz yozuvlariga kiritilmaydi."
+    },
+    "fields": {
+      "duration": "Davomiyligi",
+      "status": "Holati",
+      "source": "Manba",
+      "provider": "Xizmat",
+      "customer": "Mijoz",
+      "phone": "Telefon",
+      "email": "Email",
+      "staff": "Xodim",
+      "notes": "Izohlar"
+    },
+    "toast": {
+      "cancelled": "{{service}} bekor qilindi.",
+      "rescheduled": "{{service}} koʻchirildi.",
+      "completed": "{{service}} yakunlangan deb belgilandi.",
+      "noShow": "{{service}} kelmadi deb belgilandi."
+    }
+  },
+  "dayList": {
+    "subtitle_one": "Bu kuni {{count}} ta yozuv. Batafsil koʻrish uchun qatorni bosing.",
+    "subtitle_other": "Bu kuni {{count}} ta yozuv. Batafsil koʻrish uchun qatorni bosing."
+  },
+  "newBooking": {
+    "title": "Yangi yozuv",
+    "subtitle": "Qoʻlda yozuv yarating.",
+    "creating": "Yaratilmoqda",
+    "submit": "Yozuv qilish",
+    "submitWithDate": "{{date}} kuni {{time}} ga yozish",
+    "dateLabel": "Sana",
+    "pickDate": "Sanani tanlang",
+    "timeLabel": "Vaqt",
+    "pickTime": "Vaqtni tanlang",
+    "fields": {
+      "service": "Xizmat",
+      "servicePlaceholder": "Xizmatni tanlang",
+      "serviceInputPlaceholder": "masalan, Balayaj, Gel manikyur",
+      "duration": "Davomiyligi (daqiqa)",
+      "customerName": "Mijoz ismi",
+      "customerNamePlaceholder": "Ism Familiya",
+      "staff": "Xodim",
+      "notes": "Izohlar",
+      "notesPlaceholder": "Qoʻshimcha tafsilotlar..."
+    },
+    "toast": {
+      "created": "Yozuv yaratildi.",
+      "createError": "Yozuv yaratib boʻlmadi"
+    }
+  },
+  "reschedule": {
+    "saving": "Saqlanmoqda",
+    "moveTo": "{{date}} kuni {{time}} ga koʻchirish"
+  },
+  "history": {
+    "searchPlaceholder": "Mijoz yoki xizmat boʻyicha qidirish...",
+    "loadError": "Yozuvlar tarixini yuklab boʻlmadi.",
+    "empty": "Hozircha yozuvlar tarixi yoʻq.",
+    "emptySearch": "Soʻrovingizga mos yozuvlar yoʻq.",
+    "export": "Eksport",
+    "exporting": "Eksport qilinmoqda...",
+    "allStaff": "Barcha xodimlar",
+    "filterByStaff": "Xodim boʻyicha filtr",
+    "playground": "Playground ({{count}})",
+    "loadMore_one": "Yana koʻrsatish ({{count}} ta qoldi)",
+    "loadMore_other": "Yana koʻrsatish ({{count}} ta qoldi)",
+    "bookingCount_one": "{{count}} ta yozuv",
+    "bookingCount_other": "{{count}} ta yozuv",
+    "resultsFor_one": "‘{{query}}’ boʻyicha {{count}} ta natija",
+    "resultsFor_other": "‘{{query}}’ boʻyicha {{count}} ta natija",
+    "filters": {
+      "all": "Barchasi",
+      "dateAll": "Butun davr"
+    },
+    "sort": {
+      "newest": "Avval yangilari",
+      "oldest": "Avval eskilari"
+    }
+  },
+  "providers": {
+    "builtIn": "Ichki rejalashtiruvchi"
+  },
+  "providerPanel": {
+    "calendarKicker": "Kalendar",
+    "connectedLabel": "Ulangan",
+    "reimportHistory": "Tarixni qayta import qilish",
+    "changeProvider": "Xizmatni oʻzgartirish",
+    "startImport": "Importni boshlash",
+    "importing": "Import qilinmoqda",
+    "disconnecting": "Uzilmoqda",
+    "disconnectingInline": "Uzilmoqda…",
+    "lastDays_one": "Soʻnggi {{count}} kun",
+    "lastDays_other": "Soʻnggi {{count}} kun",
+    "allHistory": "Butun tarix",
+    "connectProvider": "{{provider}}ni ulash",
+    "reconnectWith": "{{provider}} bilan qayta ulanish",
+    "disconnectTitle": "{{provider}} uzilsinmi?",
+    "synced_one": "{{count}} ta yozuv sinxronlandi.",
+    "synced_other": "{{count}} ta yozuv sinxronlandi.",
+    "upToDate": "Allaqachon dolzarb.",
+    "unavailableToast": "Bu kalendar hozircha mavjud emas.",
+    "importError": "Importni boshlab boʻlmadi — qayta urinib koʻring.",
+    "disconnected": "Kalendar uzildi.",
+    "notConnected": {
+      "title": "Ulanmagan",
+      "blurb": "AI bandlikni tekshirib, yozuvlar yaratishi uchun kalendarni ulang."
+    },
+    "legacy": {
+      "title": "Hozircha mavjud emas",
+      "blurb": "{{provider}} ulanishi endi qoʻllab-quvvatlanmaydi. Faol kalendarga oʻtish uchun uni uzing."
+    },
+    "reconnect": {
+      "title": "Qayta ulanish kerak",
+      "blurb": "{{provider}} kirishni bekor qildi yoki token muddati tugadi. Qayta ulanmaguningizcha AI yozuvlari toʻxtatilgan."
+    },
+    "connected": {
+      "title": "Ulangan",
+      "blurb": "AI kalendaringizda bandlikni tekshirib, yozuvlar yaratishi mumkin."
+    },
+    "reimport": {
+      "blurb": "Qanchalik orqaga skanerlashni tanlang. Dublikatlar avtomatik oʻtkazib yuboriladi."
+    },
+    "disconnect": {
+      "blurb": "Qayta ulanmaguningizcha AI yozuv yaratmaydi. Yozuvlar tarixi saqlanadi."
+    }
+  }
+}

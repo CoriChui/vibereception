@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
   BarChart,
@@ -45,24 +47,25 @@ const PIE_COLORS = [
   'hsl(0, 0%, 35%)',
 ];
 
-const DAY_LABELS: Record<string, string> = {
-  monday: 'Mon',
-  tuesday: 'Tue',
-  wednesday: 'Wed',
-  thursday: 'Thu',
-  friday: 'Fri',
-  saturday: 'Sat',
-  sunday: 'Sun',
-};
+const DAY_LABEL_KEYS = {
+  monday: 'home.chartDays.monday',
+  tuesday: 'home.chartDays.tuesday',
+  wednesday: 'home.chartDays.wednesday',
+  thursday: 'home.chartDays.thursday',
+  friday: 'home.chartDays.friday',
+  saturday: 'home.chartDays.saturday',
+  sunday: 'home.chartDays.sunday',
+} as const;
 
-const CREATED_VIA_LABELS: Record<string, string> = {
-  AI_BOT: 'AI',
-  MANUAL: 'Manual',
-  PROVIDER_SYNC: 'Synced',
-  IMPORTED: 'Imported',
-};
+// AI_BOT stays literal "AI"; the rest resolve to translation keys.
+const CREATED_VIA_LABEL_KEYS = {
+  MANUAL: 'home.createdVia.manual',
+  PROVIDER_SYNC: 'home.createdVia.synced',
+  IMPORTED: 'home.createdVia.imported',
+} as const;
 
 export default function HomePage() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { data: salon } = useQuery({
     queryKey: ['salon'],
     queryFn: () => salonApi.getSalon(),
@@ -91,11 +94,11 @@ export default function HomePage() {
       <ConnectInstagramBanner />
 
       <PageHeader
-        title={salon ? `Hi, ${salon.name}` : 'Overview'}
-        description="Everything VibeReception is handling for you, at a glance."
+        title={salon ? t('home.greeting', { name: salon.name }) : t('home.title')}
+        description={t('home.description')}
       />
 
-      <UpgradeBanner feature="AI receptionist" />
+      <UpgradeBanner feature={t('home.upgradeFeature')} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px] lg:gap-8 xl:gap-10">
         <div className="space-y-6 sm:space-y-8 md:space-y-10 min-w-0">
@@ -119,9 +122,10 @@ export default function HomePage() {
 // ────────────────────────────────────────────────────────────────────
 
 function TodaySection({ data, loading }: { data?: HomeSummaryData; loading: boolean }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <section className="space-y-3 sm:space-y-4">
-      <SectionTitle>Today</SectionTitle>
+      <SectionTitle>{t('home.sections.today')}</SectionTitle>
       <div className="grid gap-px border border-border bg-border grid-cols-2 sm:grid-cols-4">
         {loading || !data ? (
           <>
@@ -132,17 +136,25 @@ function TodaySection({ data, loading }: { data?: HomeSummaryData; loading: bool
           </>
         ) : (
           <>
-            <StatCard label="New DMs" value={data.today.dms} description="Received today" />
-            <StatCard label="AI replied" value={data.today.aiReplies} description="Sent today" />
             <StatCard
-              label="New bookings"
-              value={data.today.bookings}
-              description="Created today"
+              label={t('home.today.newDms')}
+              value={data.today.dms}
+              description={t('home.today.newDmsDesc')}
             />
             <StatCard
-              label="Needs attention"
+              label={t('home.today.aiReplied')}
+              value={data.today.aiReplies}
+              description={t('home.today.aiRepliedDesc')}
+            />
+            <StatCard
+              label={t('home.today.newBookings')}
+              value={data.today.bookings}
+              description={t('home.today.newBookingsDesc')}
+            />
+            <StatCard
+              label={t('home.today.needsAttention')}
               value={data.today.needsAttention}
-              description="Awaiting your reply"
+              description={t('home.today.needsAttentionDesc')}
               variant="warning"
             />
           </>
@@ -153,7 +165,8 @@ function TodaySection({ data, loading }: { data?: HomeSummaryData; loading: bool
 }
 
 function ThisWeekSection({ data, loading }: { data?: HomeSummaryData; loading: boolean }) {
-  const wow = data ? wowDelta(data.thisWeek.bookings, data.thisWeek.bookingsLastWeek) : null;
+  const { t } = useTranslation(['dashboard', 'common']);
+  const wow = data ? wowDelta(data.thisWeek.bookings, data.thisWeek.bookingsLastWeek, t) : null;
   const conversionRate =
     data && data.thisWeek.conversations > 0
       ? Math.round((data.thisWeek.bookings / data.thisWeek.conversations) * 100)
@@ -161,7 +174,7 @@ function ThisWeekSection({ data, loading }: { data?: HomeSummaryData; loading: b
 
   return (
     <section className="space-y-3 sm:space-y-4">
-      <SectionTitle>This week</SectionTitle>
+      <SectionTitle>{t('home.sections.thisWeek')}</SectionTitle>
       <div className="grid gap-px border border-border bg-border grid-cols-2 sm:grid-cols-4">
         {loading || !data ? (
           <>
@@ -173,20 +186,24 @@ function ThisWeekSection({ data, loading }: { data?: HomeSummaryData; loading: b
         ) : (
           <>
             <StatCard
-              label="Conversations"
+              label={t('home.week.conversations')}
               value={data.thisWeek.conversations}
-              description="Last 7 days"
+              description={t('home.week.conversationsDesc')}
             />
             <StatCard
-              label="Bookings"
+              label={t('home.week.bookings')}
               value={data.thisWeek.bookings}
-              description={wow ?? 'No prior week to compare'}
+              description={wow ?? t('home.week.noPriorWeek')}
             />
-            <StatCard label="Conversion" value={`${conversionRate}%`} description="DM → booking" />
             <StatCard
-              label="Taken over"
+              label={t('home.week.conversion')}
+              value={`${conversionRate}%`}
+              description={t('home.week.conversionDesc')}
+            />
+            <StatCard
+              label={t('home.week.takenOver')}
               value={data.thisWeek.handoffs}
-              description="Conversations you took over"
+              description={t('home.week.takenOverDesc')}
             />
           </>
         )}
@@ -196,6 +213,7 @@ function ThisWeekSection({ data, loading }: { data?: HomeSummaryData; loading: b
 }
 
 function ThisMonthSection({ data, loading }: { data?: InsightsData; loading: boolean }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const handoffRate =
     data && data.conversations.total > 0
       ? Math.round((data.conversations.handoffs / data.conversations.total) * 100)
@@ -203,7 +221,7 @@ function ThisMonthSection({ data, loading }: { data?: InsightsData; loading: boo
 
   return (
     <section className="space-y-3 sm:space-y-4">
-      <SectionTitle>This month</SectionTitle>
+      <SectionTitle>{t('home.sections.thisMonth')}</SectionTitle>
       <div className="grid gap-px border border-border bg-border grid-cols-1 sm:grid-cols-3">
         {loading || !data ? (
           <>
@@ -214,7 +232,7 @@ function ThisMonthSection({ data, loading }: { data?: InsightsData; loading: boo
         ) : (
           <>
             <StatCard
-              label="Bookings"
+              label={t('home.month.bookings')}
               value={data.bookings.total}
               description={
                 <PercentBadge
@@ -223,11 +241,15 @@ function ThisMonthSection({ data, loading }: { data?: InsightsData; loading: boo
                 />
               }
             />
-            <StatCard label="Conversations" value={data.conversations.total} description="Total" />
             <StatCard
-              label="Handoff rate"
+              label={t('home.month.conversations')}
+              value={data.conversations.total}
+              description={t('home.month.conversationsDesc')}
+            />
+            <StatCard
+              label={t('home.month.handoffRate')}
               value={`${handoffRate}%`}
-              description={`${data.conversations.handoffs} escalated`}
+              description={t('home.month.escalated', { count: data.conversations.handoffs })}
             />
           </>
         )}
@@ -237,9 +259,10 @@ function ThisMonthSection({ data, loading }: { data?: InsightsData; loading: boo
 }
 
 function NeedsReviewSection({ data, loading }: { data?: HomeSummaryData; loading: boolean }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <section className="space-y-3 sm:space-y-4">
-      <SectionTitle>Needs review</SectionTitle>
+      <SectionTitle>{t('home.sections.needsReview')}</SectionTitle>
       <div className="border border-border bg-background">
         {loading || !data ? (
           <NeedsReviewSkeleton />
@@ -249,7 +272,7 @@ function NeedsReviewSection({ data, loading }: { data?: HomeSummaryData; loading
               className="font-display text-[14px] font-light italic text-muted-foreground sm:text-[15px]"
               style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
             >
-              You're all caught up — no flagged messages.
+              {t('home.needsReview.empty')}
             </p>
           </div>
         ) : (
@@ -267,18 +290,18 @@ function NeedsReviewSection({ data, loading }: { data?: HomeSummaryData; loading
                     />
                     <div>
                       <p className="font-medium text-sm text-foreground">
-                        @{item.externalUserName ?? 'unknown'}
+                        @{item.externalUserName ?? t('home.needsReview.unknownUser')}
                       </p>
                       <p
                         className="font-display text-[12px] font-light italic text-muted-foreground"
                         style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                       >
-                        {item.reviewReason ?? 'AI flagged for review'}
+                        {item.reviewReason ?? t('home.needsReview.flaggedFallback')}
                       </p>
                     </div>
                   </div>
                   <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                    Review →
+                    {t('home.needsReview.review')}
                   </span>
                 </Link>
               </li>
@@ -291,14 +314,15 @@ function NeedsReviewSection({ data, loading }: { data?: HomeSummaryData; loading
 }
 
 function BreakdownSection({ data, loading }: { data?: InsightsData; loading: boolean }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <section className="space-y-3 sm:space-y-4">
-      <SectionTitle>Breakdown</SectionTitle>
+      <SectionTitle>{t('home.sections.breakdown')}</SectionTitle>
 
       <div className="space-y-4 sm:space-y-6">
         <div className="border border-border bg-background p-4 sm:p-6 md:p-8">
           <h3 className="mb-4 text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            Bookings by source
+            {t('home.breakdown.bySource')}
           </h3>
           {loading || !data ? (
             <ChartSkeleton height="h-[130px]" />
@@ -310,7 +334,7 @@ function BreakdownSection({ data, loading }: { data?: InsightsData; loading: boo
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
           <div className="border border-border bg-background p-4 sm:p-6 md:p-8">
             <h3 className="mb-4 text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-              Busiest days
+              {t('home.breakdown.busiestDays')}
             </h3>
             {loading || !data ? (
               <ChartSkeleton />
@@ -321,7 +345,7 @@ function BreakdownSection({ data, loading }: { data?: InsightsData; loading: boo
 
           <div className="border border-border bg-background p-4 sm:p-6 md:p-8">
             <h3 className="mb-4 text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-              Top services
+              {t('home.breakdown.topServices')}
             </h3>
             {loading || !data ? (
               <ChartSkeleton />
@@ -340,12 +364,13 @@ function BreakdownSection({ data, loading }: { data?: InsightsData; loading: boo
 // ────────────────────────────────────────────────────────────────────
 
 function InsightsPanel({ data, loading }: { data?: RecommendationsData; loading: boolean }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   return (
     <div className="border border-border bg-background p-4 sm:p-6">
       <div className="mb-4 flex items-center gap-2">
         <span className="block h-[6px] w-[6px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]" />
         <span className="text-[9px] font-medium uppercase tracking-[0.25em] text-muted-foreground sm:text-[10px]">
-          Insights
+          {t('home.insights.label')}
         </span>
       </div>
 
@@ -356,7 +381,7 @@ function InsightsPanel({ data, loading }: { data?: RecommendationsData; loading:
           className="font-display text-[13px] font-light italic text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          Nothing notable right now. We'll surface trends and anomalies here as they appear.
+          {t('home.insights.empty')}
         </p>
       ) : (
         <ul className="space-y-4">
@@ -399,8 +424,9 @@ function RecommendationItem({ rec }: { rec: Recommendation }) {
 // ────────────────────────────────────────────────────────────────────
 
 function DayOfWeekChart({ data }: { data: InsightsData['bookings']['byDayOfWeek'] }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const chartData = Object.entries(data).map(([day, count]) => ({
-    day: DAY_LABELS[day] ?? day,
+    day: day in DAY_LABEL_KEYS ? t(DAY_LABEL_KEYS[day as keyof typeof DAY_LABEL_KEYS]) : day,
     count,
   }));
   const maxCount = Math.max(...chartData.map((d) => d.count), 1);
@@ -432,15 +458,25 @@ function DayOfWeekChart({ data }: { data: InsightsData['bookings']['byDayOfWeek'
 }
 
 function CreatedViaChart({ data }: { data: InsightsData['bookings']['byCreatedVia'] }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const chartData = Object.entries(data)
     .filter(([, count]) => count > 0)
     .map(([key, count]) => ({
-      name: CREATED_VIA_LABELS[key] ?? key,
+      name:
+        key === 'AI_BOT'
+          ? 'AI'
+          : key in CREATED_VIA_LABEL_KEYS
+            ? t(CREATED_VIA_LABEL_KEYS[key as keyof typeof CREATED_VIA_LABEL_KEYS])
+            : key,
       value: count,
     }));
 
   if (chartData.length === 0) {
-    return <p className="py-8 text-center text-[13px] italic text-muted-foreground">No data yet</p>;
+    return (
+      <p className="py-8 text-center text-[13px] italic text-muted-foreground">
+        {t('home.breakdown.noData')}
+      </p>
+    );
   }
 
   return (
@@ -481,8 +517,13 @@ function CreatedViaChart({ data }: { data: InsightsData['bookings']['byCreatedVi
 }
 
 function TopServicesChart({ data }: { data: InsightsData['bookings']['topServices'] }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   if (data.length === 0) {
-    return <p className="py-8 text-center text-[13px] italic text-muted-foreground">No data yet</p>;
+    return (
+      <p className="py-8 text-center text-[13px] italic text-muted-foreground">
+        {t('home.breakdown.noData')}
+      </p>
+    );
   }
   const maxCount = Math.max(...data.map((d) => d.count), 1);
 
@@ -574,11 +615,14 @@ function EditorialTooltip({
   payload?: Array<{ value: number }>;
   label?: string;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   if (!active || !payload?.length) return null;
   return (
     <div className="border border-border bg-background px-3 py-2 text-[12px]">
       <p className="font-medium text-foreground">{label}</p>
-      <p className="text-muted-foreground">{payload[0].value} bookings</p>
+      <p className="text-muted-foreground">
+        {t('home.bookingsCount', { count: payload[0].value })}
+      </p>
     </div>
   );
 }
@@ -590,16 +634,20 @@ function PieTooltip({
   active?: boolean;
   payload?: Array<{ name: string; value: number }>;
 }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   if (!active || !payload?.length) return null;
   return (
     <div className="border border-border bg-background px-3 py-2 text-[12px]">
       <p className="font-medium text-foreground">{payload[0].name}</p>
-      <p className="text-muted-foreground">{payload[0].value} bookings</p>
+      <p className="text-muted-foreground">
+        {t('home.bookingsCount', { count: payload[0].value })}
+      </p>
     </div>
   );
 }
 
 function PercentBadge({ current, previous }: { current: number; previous: number }) {
+  const { t } = useTranslation(['dashboard', 'common']);
   const text = formatPercentChange(current, previous);
   const isPositive = current >= previous;
   return (
@@ -608,7 +656,7 @@ function PercentBadge({ current, previous }: { current: number; previous: number
         isPositive ? 'text-accent' : 'text-muted-foreground'
       }`}
     >
-      {text} vs last month
+      {t('home.month.vsLastMonth', { text })}
     </span>
   );
 }
@@ -620,11 +668,11 @@ function formatPercentChange(current: number, previous: number): string {
   return `${sign}${Math.round(change)}%`;
 }
 
-function wowDelta(current: number, previous: number): string {
+function wowDelta(current: number, previous: number, t: TFunction<'dashboard'>): string {
   if (previous === 0) {
-    return current > 0 ? 'New activity this week' : 'No bookings yet this week';
+    return current > 0 ? t('home.wow.newActivity') : t('home.wow.noBookings');
   }
   const pct = Math.round(((current - previous) / previous) * 100);
   const sign = pct > 0 ? '↑' : pct < 0 ? '↓' : '→';
-  return `${sign}${Math.abs(pct)}% vs last week`;
+  return t('home.wow.delta', { sign, pct: Math.abs(pct) });
 }

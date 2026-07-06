@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Instagram, Loader2 } from 'lucide-react';
@@ -47,6 +48,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const { t } = useTranslation(['settings', 'common']);
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -70,15 +72,15 @@ export default function SettingsPage() {
 
     if (reactivated > 0) {
       toast({
-        message: `Your ${reactivated} ${label} service${reactivated === 1 ? '' : 's'} are active again.`,
+        message: t('oauth.reactivated', { count: reactivated, provider: label }),
       });
     } else if (needsImport) {
       toast({
-        message: `Connected to ${label}. Import your services to start booking.`,
-        action: { label: 'Import services', onClick: () => {} },
+        message: t('oauth.connectedNeedsImport', { provider: label }),
+        action: { label: t('oauth.importServices'), onClick: () => {} },
       });
     } else {
-      toast({ message: `Connected to ${label}.` });
+      toast({ message: t('oauth.connected', { provider: label }) });
     }
 
     // Clean up URL params
@@ -86,7 +88,7 @@ export default function SettingsPage() {
     searchParams.delete('reactivated');
     searchParams.delete('needsImport');
     setSearchParams(searchParams, { replace: true });
-  }, [searchParams, setSearchParams, toast]);
+  }, [searchParams, setSearchParams, toast, t]);
 
   // ── Salon query ──────────────────────────────────────────────────────────
 
@@ -130,7 +132,9 @@ export default function SettingsPage() {
         }
       }
       toast({
-        message: `Salon info imported from @${data.instagramBio ? (igUsername ?? 'Instagram') : 'Instagram'}.`,
+        message: t('instagram.imported', {
+          handle: data.instagramBio ? (igUsername ?? 'Instagram') : 'Instagram',
+        }),
       });
     },
   });
@@ -242,18 +246,18 @@ export default function SettingsPage() {
           className="font-display text-[36px] md:text-[44px] font-light leading-[0.9] tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Settings
+          {t('header.title')}
         </h1>
         <div className="h-px w-12 bg-accent" />
       </header>
 
       <Tabs defaultValue="profile">
         <TabsList>
-          <TabsTrigger value="profile">Profile</TabsTrigger>
-          <TabsTrigger value="services">Services</TabsTrigger>
-          <TabsTrigger value="booking">Booking</TabsTrigger>
-          <TabsTrigger value="voice">Voice</TabsTrigger>
-          <TabsTrigger value="billing">Billing</TabsTrigger>
+          <TabsTrigger value="profile">{t('tabs.profile')}</TabsTrigger>
+          <TabsTrigger value="services">{t('tabs.services')}</TabsTrigger>
+          <TabsTrigger value="booking">{t('tabs.booking')}</TabsTrigger>
+          <TabsTrigger value="voice">{t('tabs.voice')}</TabsTrigger>
+          <TabsTrigger value="billing">{t('tabs.billing')}</TabsTrigger>
         </TabsList>
 
         {/* ── Profile ── */}
@@ -262,7 +266,7 @@ export default function SettingsPage() {
             className="mb-4 sm:mb-6 md:mb-10 font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            Update your salon information, business hours, and contact details.
+            {t('profile.description')}
           </p>
           {salonLoading ? (
             <div className="flex items-center justify-center py-8">
@@ -273,7 +277,7 @@ export default function SettingsPage() {
               defaultValues={profileDefaultValues}
               onSubmit={handleProfileSave}
               isPending={profileMutation.isPending}
-              submitLabel="Save changes"
+              submitLabel={t('saveChanges')}
               error={profileMutation.error instanceof Error ? profileMutation.error : null}
               instagramAutoFill={instagramAutoFill}
             />
@@ -292,7 +296,12 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-3">
                   <Instagram className="h-4 w-4 text-accent/70" strokeWidth={1.5} />
                   <span className="text-[13px] text-foreground">
-                    Connected as <span className="font-medium">@{igUsername ?? 'unknown'}</span>
+                    <Trans
+                      t={t}
+                      i18nKey="instagram.connectedAs"
+                      values={{ handle: igUsername ?? 'unknown' }}
+                      components={{ u: <span className="font-medium" /> }}
+                    />
                   </span>
                 </div>
                 <button
@@ -300,16 +309,16 @@ export default function SettingsPage() {
                   onClick={async () => {
                     await apiClient('/instagram/disconnect', { method: 'DELETE' });
                     void queryClient.invalidateQueries({ queryKey: ['instagram'] });
-                    toast({ message: 'Instagram disconnected.' });
+                    toast({ message: t('instagram.disconnected') });
                   }}
                   className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Disconnect
+                  {t('common:actions.disconnect')}
                 </button>
               </div>
             ) : (
               <div className="flex items-center justify-between">
-                <p className="text-[13px] text-muted-foreground">No Instagram account connected.</p>
+                <p className="text-[13px] text-muted-foreground">{t('instagram.notConnected')}</p>
                 <button
                   type="button"
                   onClick={async () => {
@@ -318,7 +327,7 @@ export default function SettingsPage() {
                   }}
                   className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Connect
+                  {t('common:actions.connect')}
                 </button>
               </div>
             )}
@@ -327,13 +336,12 @@ export default function SettingsPage() {
           {/* ── Danger zone (Profile tab only) ── */}
           <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-4">
             <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-              Danger zone
+              {t('danger.title')}
             </p>
             <div className="space-y-2">
-              <p className="text-[15px] font-medium text-foreground">Delete all data</p>
+              <p className="text-[15px] font-medium text-foreground">{t('danger.deleteAllData')}</p>
               <p className="max-w-[520px] text-[13px] leading-relaxed text-muted-foreground">
-                Permanently delete your salon, all conversations, bookings, customers, staff, and
-                connected integrations. This cannot be undone.
+                {t('danger.deleteAllBody')}
               </p>
             </div>
             <button
@@ -344,7 +352,7 @@ export default function SettingsPage() {
               }}
               className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
             >
-              Delete everything
+              {t('danger.deleteEverything')}
             </button>
           </div>
         </TabsContent>
@@ -358,8 +366,7 @@ export default function SettingsPage() {
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            Manage the services your salon offers. These are used by VibeReception to answer booking
-            questions.
+            {t('services.description')}
           </p>
           {salonLoading || !salon ? (
             <div className="flex items-center justify-center py-8">
@@ -379,7 +386,7 @@ export default function SettingsPage() {
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            Connect your calendar and re-import booking history.
+            {t('booking.description')}
           </p>
           <BookingProviderPanel tz={salon?.timezone} />
 
@@ -387,11 +394,10 @@ export default function SettingsPage() {
           <div className="space-y-4 border-t border-border pt-6 sm:pt-8 md:pt-10">
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <p className="text-[14px] font-medium text-foreground">Import historical data</p>
-                <p className="text-[12px] text-muted-foreground">
-                  Import bookings and customers from a CSV export or pasted text. Works with any
-                  booking system.
+                <p className="text-[14px] font-medium text-foreground">
+                  {t('booking.importTitle')}
                 </p>
+                <p className="text-[12px] text-muted-foreground">{t('booking.importBody')}</p>
               </div>
               {!smartImportOpen && (
                 <button
@@ -399,7 +405,7 @@ export default function SettingsPage() {
                   onClick={() => setSmartImportOpen(true)}
                   className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Import →
+                  {t('booking.importCta')}
                 </button>
               )}
             </div>
@@ -407,7 +413,7 @@ export default function SettingsPage() {
               <SmartImportForm
                 onSuccess={() => {
                   setSmartImportOpen(false);
-                  toast({ message: 'Data imported successfully.' });
+                  toast({ message: t('booking.importSuccess') });
                 }}
                 onCancel={() => setSmartImportOpen(false)}
               />
@@ -421,7 +427,7 @@ export default function SettingsPage() {
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            Shape how VibeReception speaks on your behalf.
+            {t('voice.description')}
           </p>
           <div className="h-4 sm:h-6 md:h-10" />
           {salonLoading ? (
@@ -434,7 +440,7 @@ export default function SettingsPage() {
               salonName={salon?.name ?? ''}
               onSubmit={handleToneSave}
               isPending={toneMutation.isPending}
-              submitLabel="Save changes"
+              submitLabel={t('saveChanges')}
             />
           )}
         </TabsContent>
@@ -448,24 +454,24 @@ export default function SettingsPage() {
             className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
             style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
           >
-            Manage your plan and billing information.
+            {t('billing.description')}
           </p>
 
           {/* Current plan card — editorial title + hairline + status */}
           <div className="space-y-8 border border-border bg-transparent p-4 sm:p-6 md:p-8">
             <div className="space-y-3">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                Current plan
+                {t('billing.currentPlan')}
               </p>
               <p
                 className="font-display text-[26px] font-light italic leading-tight text-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 320" }}
               >
                 {isActive && !isTrialing
-                  ? 'VibeReception Pro'
+                  ? t('billing.planPro')
                   : isTrialing
-                    ? 'Free trial'
-                    : 'Not subscribed'}
+                    ? t('billing.planFreeTrial')
+                    : t('billing.planNotSubscribed')}
               </p>
               <div className="h-px w-12 bg-accent" />
             </div>
@@ -478,20 +484,22 @@ export default function SettingsPage() {
                     className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
                   />
                   <span className="text-muted-foreground">
-                    Your free trial ends in{' '}
-                    <span className="font-medium text-foreground">
-                      {daysRemaining} day{daysRemaining !== 1 ? 's' : ''}
-                    </span>
-                    {subscription?.trialEnd && (
-                      <>
-                        {' '}
-                        — on{' '}
-                        <span className="font-medium text-foreground">
-                          {formatDate(subscription.trialEnd, salon?.timezone)}
-                        </span>
-                      </>
+                    {subscription?.trialEnd ? (
+                      <Trans
+                        t={t}
+                        i18nKey="billing.trialEndsWithDate"
+                        count={daysRemaining}
+                        values={{ date: formatDate(subscription.trialEnd, salon?.timezone) }}
+                        components={{ b: <span className="font-medium text-foreground" /> }}
+                      />
+                    ) : (
+                      <Trans
+                        t={t}
+                        i18nKey="billing.trialEnds"
+                        count={daysRemaining}
+                        components={{ b: <span className="font-medium text-foreground" /> }}
+                      />
                     )}
-                    .
                   </span>
                 </div>
               )}
@@ -504,21 +512,27 @@ export default function SettingsPage() {
                       className="block h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_3px_hsl(var(--accent)/0.12)]"
                     />
                     <span className="text-muted-foreground">
-                      Active — <span className="font-medium text-foreground">$399/month</span>
-                      {subscription?.currentPeriodEnd && (
-                        <>
-                          , renews on{' '}
-                          <span className="font-medium text-foreground">
-                            {formatDate(subscription.currentPeriodEnd, salon?.timezone)}
-                          </span>
-                        </>
+                      {subscription?.currentPeriodEnd ? (
+                        <Trans
+                          t={t}
+                          i18nKey="billing.activePlanRenews"
+                          values={{
+                            date: formatDate(subscription.currentPeriodEnd, salon?.timezone),
+                          }}
+                          components={{ b: <span className="font-medium text-foreground" /> }}
+                        />
+                      ) : (
+                        <Trans
+                          t={t}
+                          i18nKey="billing.activePlan"
+                          components={{ b: <span className="font-medium text-foreground" /> }}
+                        />
                       )}
-                      .
                     </span>
                   </div>
                   {subscription?.cancelAtPeriodEnd && (
                     <p className="text-[12px] italic text-destructive">
-                      Your subscription is set to cancel at the end of the current billing period.
+                      {t('billing.cancelNotice')}
                     </p>
                   )}
                 </>
@@ -530,10 +544,7 @@ export default function SettingsPage() {
                     aria-hidden="true"
                     className="block h-[7px] w-[7px] rounded-full border border-muted-foreground/40"
                   />
-                  <span className="text-muted-foreground">
-                    You don&apos;t have an active subscription. Upgrade below to unlock the AI
-                    receptionist.
-                  </span>
+                  <span className="text-muted-foreground">{t('billing.noSubscription')}</span>
                 </div>
               )}
             </div>
@@ -545,7 +556,7 @@ export default function SettingsPage() {
                   onClick={() => billingPortalMutation.mutate()}
                   loading={billingPortalMutation.isPending}
                 >
-                  Manage billing
+                  {t('billing.manageBilling')}
                 </EditorialSubmitButton>
               ) : (
                 <>
@@ -554,10 +565,10 @@ export default function SettingsPage() {
                     onClick={() => checkoutMutation.mutate()}
                     loading={checkoutMutation.isPending}
                   >
-                    Start 14-day free trial
+                    {t('billing.startTrial')}
                   </EditorialSubmitButton>
                   <span className="text-[11px] italic text-muted-foreground/70">
-                    Card required · Cancel anytime during the trial
+                    {t('billing.trialNote')}
                   </span>
                 </>
               )}
@@ -572,54 +583,53 @@ export default function SettingsPage() {
             <div className="space-y-8">
               <div className="space-y-3">
                 <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                  What you get
+                  {t('billing.whatYouGet')}
                 </p>
                 <h2
                   className="font-display text-[28px] font-light italic leading-tight text-foreground"
                   style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
                 >
-                  A receptionist that never sleeps.
+                  {t('billing.headline')}
                 </h2>
                 <div className="h-px w-12 bg-accent" />
                 <p
                   className="max-w-[540px] font-display text-[14px] font-light italic leading-relaxed text-muted-foreground"
                   style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
                 >
-                  VibeReception Pro turns every Instagram DM into a confirmed booking on your
-                  calendar — without you lifting a finger.
+                  {t('billing.subheadline')}
                 </p>
               </div>
 
               <ol className="space-y-8">
                 <BenefitItem
                   numeral="I"
-                  title="Answer every DM instantly"
-                  description="Customers get replies in seconds — at 2am, on your day off, while you're with a client. No more missed messages buried at the bottom of your inbox."
+                  title={t('billing.benefits.answer.title')}
+                  description={t('billing.benefits.answer.description')}
                 />
                 <BenefitItem
                   numeral="II"
-                  title="Turn conversations into bookings"
-                  description="The AI reads customer intent, checks your calendar availability, and creates the appointment automatically. You just see it appear on the dashboard."
+                  title={t('billing.benefits.convert.title')}
+                  description={t('billing.benefits.convert.description')}
                 />
                 <BenefitItem
                   numeral="III"
-                  title="Sounds like your salon"
-                  description="Train the AI on your tone of voice in under a minute. Every reply matches how you actually talk — casual, warm, professional, your call."
+                  title={t('billing.benefits.tone.title')}
+                  description={t('billing.benefits.tone.description')}
                 />
                 <BenefitItem
                   numeral="IV"
-                  title="Works with your existing calendar"
-                  description="Calendly, Google Calendar, Square Appointments, Apple Calendar, or our built-in scheduler — pick one, the AI handles the rest. No need to switch tools."
+                  title={t('billing.benefits.calendar.title')}
+                  description={t('billing.benefits.calendar.description')}
                 />
                 <BenefitItem
                   numeral="V"
-                  title="Capture after-hours demand"
-                  description="40% of salon bookings happen outside business hours. Your Instagram is always open — now your receptionist is too."
+                  title={t('billing.benefits.afterHours.title')}
+                  description={t('billing.benefits.afterHours.description')}
                 />
                 <BenefitItem
                   numeral="VI"
-                  title="Human handoff when it matters"
-                  description="Complex requests, complaints, and special asks escalate to you with full conversation context. Nothing important slips through."
+                  title={t('billing.benefits.handoff.title')}
+                  description={t('billing.benefits.handoff.description')}
                 />
               </ol>
 
@@ -631,12 +641,11 @@ export default function SettingsPage() {
                   >
                     $399
                     <span className="text-[14px] font-light italic text-muted-foreground">
-                      {' '}
-                      / month
+                      {t('billing.perMonth')}
                     </span>
                   </p>
                   <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
-                    14-day free trial · Cancel anytime
+                    {t('billing.trialTagline')}
                   </p>
                 </div>
                 {!isActive && !isTrialing && (
@@ -645,7 +654,7 @@ export default function SettingsPage() {
                     onClick={() => billingPortalMutation.mutate()}
                     loading={billingPortalMutation.isPending}
                   >
-                    Start free trial
+                    {t('billing.startFreeTrial')}
                   </EditorialSubmitButton>
                 )}
               </div>
@@ -665,10 +674,9 @@ export default function SettingsPage() {
             className="w-full max-w-md border border-border bg-background p-8"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-[16px] font-medium text-foreground">Delete everything?</h3>
+            <h3 className="text-[16px] font-medium text-foreground">{t('danger.confirmTitle')}</h3>
             <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-              This will permanently delete your salon and all associated data. Type your salon name
-              to confirm.
+              {t('danger.confirmBody')}
             </p>
             <div className="mt-6 space-y-6">
               <div className="space-y-2">
@@ -676,7 +684,7 @@ export default function SettingsPage() {
                   htmlFor="delete-confirm-input"
                   className="block text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground"
                 >
-                  Salon name
+                  {t('danger.salonNameLabel')}
                 </label>
                 <input
                   id="delete-confirm-input"
@@ -690,7 +698,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex items-center justify-end gap-6">
                 <EditorialCancelButton onClick={() => setShowDeleteConfirm(false)}>
-                  Cancel
+                  {t('common:actions.cancel')}
                 </EditorialCancelButton>
                 <button
                   type="button"
@@ -701,7 +709,7 @@ export default function SettingsPage() {
                   onClick={() => deleteMutation.mutate()}
                   className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
                 >
-                  {deleteMutation.isPending ? 'Deleting...' : 'Delete everything'}
+                  {deleteMutation.isPending ? t('danger.deleting') : t('danger.deleteEverything')}
                 </button>
               </div>
             </div>
@@ -751,6 +759,7 @@ function BenefitItem({
 // ── Notification toggles ─────────────────────────────────────────────────
 
 function NotificationToggles({ salon }: { salon: Record<string, unknown> | undefined }) {
+  const { t } = useTranslation(['settings', 'common']);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -763,7 +772,7 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
     }) => salonApi.updateSalon('', body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['salon'] });
-      toast({ message: 'Saved.' });
+      toast({ message: t('saved') });
     },
   });
 
@@ -775,17 +784,16 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
   return (
     <div className="mt-10 border-t border-border pt-8 sm:pt-10 space-y-6">
       <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-        AI
+        {t('notifications.aiHeading')}
       </p>
       <div className="space-y-2">
         <EditorialToggle
           checked={aiAutoReply}
           onChange={(v) => mutation.mutate({ aiAutoReplyEnabled: v })}
-          label="AI auto-reply"
+          label={t('notifications.autoReply.label')}
         />
         <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
-          When enabled, the AI automatically responds to Instagram DMs. Turn off to handle messages
-          manually.
+          {t('notifications.autoReply.hint')}
         </p>
       </div>
 
@@ -794,7 +802,7 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
           htmlFor="ai-reengage-minutes"
           className="block text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground"
         >
-          AI re-engage timeout (minutes)
+          {t('notifications.reengage.label')}
         </label>
         <input
           id="ai-reengage-minutes"
@@ -804,39 +812,41 @@ function NotificationToggles({ salon }: { salon: Record<string, unknown> | undef
           defaultValue={aiReengageMinutes}
           onBlur={(e) => {
             const value = parseInt(e.target.value, 10);
-            if (!Number.isNaN(value) && value >= 0 && value <= 1440 && value !== aiReengageMinutes) {
+            if (
+              !Number.isNaN(value) &&
+              value >= 0 &&
+              value <= 1440 &&
+              value !== aiReengageMinutes
+            ) {
               mutation.mutate({ aiReengageMinutes: value });
             }
           }}
           className="block w-full max-w-[180px] border border-border bg-transparent px-3 py-2 text-[14px] text-foreground placeholder:text-muted-foreground/40 focus:border-accent focus:outline-none"
         />
-        <p className="text-[12px] text-muted-foreground/60">
-          After you take over a conversation, if you don't reply within this many minutes, AI will
-          automatically re-engage. Set to 0 to disable.
-        </p>
+        <p className="text-[12px] text-muted-foreground/60">{t('notifications.reengage.hint')}</p>
       </div>
 
       <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground pt-4">
-        Notifications
+        {t('notifications.heading')}
       </p>
       <div className="space-y-2">
         <EditorialToggle
           checked={emailOnHandoff}
           onChange={(v) => mutation.mutate({ emailOnHandoff: v })}
-          label="Email on handoff"
+          label={t('notifications.handoff.label')}
         />
         <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
-          Get notified when AI escalates a conversation to you.
+          {t('notifications.handoff.hint')}
         </p>
       </div>
       <div className="space-y-2">
         <EditorialToggle
           checked={emailOnBooking}
           onChange={(v) => mutation.mutate({ emailOnBooking: v })}
-          label="Email on new booking"
+          label={t('notifications.booking.label')}
         />
         <p className="text-[12px] text-muted-foreground/60 pl-[42px]">
-          Get notified when AI creates a booking on your behalf.
+          {t('notifications.booking.hint')}
         </p>
       </div>
     </div>

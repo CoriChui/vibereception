@@ -21,6 +21,9 @@ model User {
   googleId                 String?   @unique @map("google_id")
   instagramUserId          String?   @unique @map("instagram_user_id")
   role                     UserRole  @default(USER) @map("role")
+  // UI language preference (BCP-47 base code: en, ru, uz). Seeded from the
+  // landing's `?lang=` choice; drives localized UI + transactional emails.
+  locale                   String    @default("en") @map("locale")
   stripeCustomerId         String?   @map("stripe_customer_id")
   // Onboarding wizard state — persisted server-side so clients can be
   // reset without leaving stale progress in localStorage.

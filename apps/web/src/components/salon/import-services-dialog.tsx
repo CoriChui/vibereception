@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 
 import {
@@ -37,13 +38,18 @@ import { cn } from '@/lib/utils';
  * meetings on a shared Calendly account).
  */
 
+// Brand/proper-noun provider labels are left untranslated. Only the
+// descriptive "Built-in scheduler" is localized (see PROVIDER_LABEL_KEYS).
 const PROVIDER_LABELS: Record<string, string> = {
   CALENDLY: 'Calendly',
   SQUARE: 'Square',
   GOOGLE_CALENDAR: 'Google Calendar',
   APPLE_CALENDAR: 'Apple Calendar',
-  BUILT_IN: 'Built-in scheduler',
 };
+
+const PROVIDER_LABEL_KEYS = {
+  BUILT_IN: 'importServices.providers.builtIn',
+} as const;
 
 interface ImportRowState {
   externalId: string;
@@ -70,8 +76,16 @@ interface ImportServicesDialogProps {
 }
 
 export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialogProps) {
+  const { t } = useTranslation(['salon', 'common']);
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<ImportRowState[]>([]);
+
+  function providerDisplay(provider: string): string {
+    if (provider in PROVIDER_LABEL_KEYS) {
+      return t(PROVIDER_LABEL_KEYS[provider as keyof typeof PROVIDER_LABEL_KEYS]);
+    }
+    return PROVIDER_LABELS[provider] ?? provider;
+  }
 
   const { data: salon } = useQuery({
     queryKey: ['salon'],
@@ -140,20 +154,20 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
   const allIncludedHavePrices =
     includedRows.length > 0 && includedRows.every((r) => pricePattern.test(r.price));
 
-  const providerLabel = importable
-    ? (PROVIDER_LABELS[importable.provider] ?? importable.provider)
-    : '';
+  const providerLabel = importable ? providerDisplay(importable.provider) : '';
 
   return (
     <EditorialSheet open={open} onOpenChange={onOpenChange}>
       <EditorialSheetContent
-        title={`Import from ${providerLabel || 'provider'}`}
+        title={t('importServices.title', {
+          provider: providerLabel || t('importServices.titleFallback'),
+        })}
         subtitle={
           importable?.provider === 'CALENDLY'
-            ? 'Names and durations come from Calendly and stay in sync. Add a price to each — Calendly doesn\u2019t store those, so that part is on you.'
+            ? t('importServices.subtitle.calendly')
             : importable?.provider === 'SQUARE'
-              ? 'Names, durations, and prices come from your Square catalog and stay in sync. You can tweak the description or override a price before importing.'
-              : 'Review the catalog from your booking provider and confirm.'
+              ? t('importServices.subtitle.square')
+              : t('importServices.subtitle.default')
         }
       >
         <EditorialSheetBody>
@@ -165,13 +179,13 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
 
           {isError && (
             <EditorialFormError>
-              Could not load services from {providerLabel}.{' '}
+              {t('importServices.loadError', { provider: providerLabel })}{' '}
               <button
                 type="button"
                 onClick={() => void refetch()}
                 className="underline underline-offset-2 hover:text-foreground"
               >
-                Retry
+                {t('common:actions.retry')}
               </button>
             </EditorialFormError>
           )}
@@ -182,12 +196,10 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                 className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
               >
-                {providerLabel} has no importable catalog.
+                {t('importServices.noCatalog.title', { provider: providerLabel })}
               </p>
               <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
-                Providers like Google Calendar, Apple Calendar, and the built-in scheduler
-                don&apos;t maintain a separate service catalog. Add your services manually in the
-                Services tab instead.
+                {t('importServices.noCatalog.body')}
               </p>
             </div>
           )}
@@ -198,15 +210,14 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                 className="font-display text-[18px] font-light italic leading-snug text-muted-foreground"
                 style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
               >
-                No services found in {providerLabel}.
+                {t('importServices.empty.title', { provider: providerLabel })}
               </p>
               <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
-                Create at least one event type / catalog item in {providerLabel} first, then come
-                back and hit retry.
+                {t('importServices.empty.body', { provider: providerLabel })}
               </p>
               <div className="mt-6">
                 <EditorialCancelButton type="button" onClick={() => void refetch()}>
-                  Retry
+                  {t('common:actions.retry')}
                 </EditorialCancelButton>
               </div>
             </div>
@@ -215,7 +226,10 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
           {!isLoading && rows.length > 0 && (
             <div className="space-y-6">
               <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-muted-foreground">
-                {includedRows.length} of {rows.length} selected
+                {t('importServices.selectedCount', {
+                  included: includedRows.length,
+                  total: rows.length,
+                })}
               </p>
               <ul className="divide-y divide-border/60 border-y border-border/60">
                 {rows.map((row) => {
@@ -231,7 +245,7 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                       <EditorialCheckbox
                         checked={row.included}
                         onChange={(next) => updateRow(row.externalId, { included: next })}
-                        aria-label={`Include ${row.name}`}
+                        aria-label={t('importServices.includeAria', { name: row.name })}
                       />
 
                       {/*
@@ -249,7 +263,10 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                           {row.name}
                         </p>
                         <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
-                          {row.durationMinutes} min · from {providerLabel}
+                          {t('importServices.rowMeta', {
+                            count: row.durationMinutes,
+                            provider: providerLabel,
+                          })}
                         </p>
                         {hasDescription && (
                           <div className="pt-2">
@@ -259,7 +276,7 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                                 updateRow(row.externalId, { description: e.target.value })
                               }
                               disabled={!row.included}
-                              placeholder="Optional — how the AI describes this service"
+                              placeholder={t('importServices.descriptionPlaceholder')}
                             />
                           </div>
                         )}
@@ -279,7 +296,7 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
                           inputMode="decimal"
                           leftAdornment={currencySymbol}
                           disabled={!row.included}
-                          aria-label={`Price for ${row.name}`}
+                          aria-label={t('importServices.priceAria', { name: row.name })}
                           aria-invalid={
                             row.included && row.price !== '' && !pricePattern.test(row.price)
                           }
@@ -294,17 +311,19 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
 
           {importMutation.isError && (
             <EditorialFormError>
-              Import failed —{' '}
-              {importMutation.error instanceof Error
-                ? importMutation.error.message
-                : 'please try again'}
+              {t('importServices.importFailed', {
+                message:
+                  importMutation.error instanceof Error
+                    ? importMutation.error.message
+                    : t('importServices.tryAgain'),
+              })}
             </EditorialFormError>
           )}
         </EditorialSheetBody>
 
         <EditorialSheetFooter>
           <EditorialCancelButton type="button" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('common:actions.cancel')}
           </EditorialCancelButton>
           <EditorialSheetSpacer />
           {rows.length > 0 && (
@@ -313,9 +332,9 @@ export function ImportServicesDialog({ open, onOpenChange }: ImportServicesDialo
               onClick={() => importMutation.mutate()}
               disabled={!allIncludedHavePrices || includedRows.length === 0}
               loading={importMutation.isPending}
-              loadingText="Importing"
+              loadingText={t('importServices.importing')}
             >
-              Import {includedRows.length}
+              {t('importServices.importCount', { count: includedRows.length })}
             </EditorialSubmitButton>
           )}
         </EditorialSheetFooter>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 
 import {
@@ -57,6 +58,7 @@ function PhasedSetup({ salonId, onNext }: { salonId: string; onNext: () => void 
 
 function HoursPhase({ salonId, onNext }: { salonId: string; onNext: () => void }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation(['onboarding', 'common']);
   const [hours, setHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
   const [showWarning, setShowWarning] = useState(false);
 
@@ -101,33 +103,31 @@ function HoursPhase({ salonId, onNext }: { salonId: string; onNext: () => void }
           className="font-display text-[28px] font-light leading-tight tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Set your working hours
+          {t('setup.hours.title')}
         </h2>
         <div className="h-px w-8 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          Your receptionist will only offer appointments inside these hours.
+          {t('setup.hours.subtitle')}
         </p>
       </header>
 
-      <EditorialField label="Weekly hours">
+      <EditorialField label={t('setup.hours.weeklyHours')}>
         <BusinessHoursEditor value={hours} onChange={setHours} />
       </EditorialField>
 
-      {showWarning && (
-        <EditorialFormError>Set at least one open day before continuing.</EditorialFormError>
-      )}
+      {showWarning && <EditorialFormError>{t('setup.hours.warning')}</EditorialFormError>}
 
       <div className="flex items-center justify-end border-t border-border pt-8">
         <EditorialSubmitButton
           type="button"
           onClick={handleContinue}
           loading={mutation.isPending}
-          loadingText="Saving"
+          loadingText={t('setup.hours.saving')}
         >
-          Continue
+          {t('common:actions.continue')}
         </EditorialSubmitButton>
       </div>
     </div>
@@ -137,6 +137,7 @@ function HoursPhase({ salonId, onNext }: { salonId: string; onNext: () => void }
 // ── Phase 2 (Built-in) / Only phase (external): Services ───────────
 
 function ServicesSetup({ salonId, onNext }: { salonId: string; onNext: () => void }) {
+  const { t } = useTranslation(['onboarding', 'common']);
   const [showWarning, setShowWarning] = useState(false);
 
   const { data: salon, isLoading } = useQuery({
@@ -170,26 +171,24 @@ function ServicesSetup({ salonId, onNext }: { salonId: string; onNext: () => voi
           className="font-display text-[28px] font-light leading-tight tracking-[-0.02em] text-foreground"
           style={{ fontVariationSettings: "'opsz' 144, 'SOFT' 100, 'wght' 320" }}
         >
-          Add your services
+          {t('setup.services.title')}
         </h2>
         <div className="h-px w-8 bg-accent" />
         <p
           className="font-display text-[14px] font-light italic leading-snug text-muted-foreground"
           style={{ fontVariationSettings: "'opsz' 36, 'SOFT' 100, 'wght' 300" }}
         >
-          The services your receptionist will offer on your behalf.
+          {t('setup.services.subtitle')}
         </p>
       </header>
 
       <ServicesCatalog salonId={salonId} />
 
-      {showWarning && (
-        <EditorialFormError>Please add at least one service before continuing.</EditorialFormError>
-      )}
+      {showWarning && <EditorialFormError>{t('setup.services.warning')}</EditorialFormError>}
 
       <div className="flex items-center justify-end border-t border-border pt-8">
         <EditorialSubmitButton type="button" onClick={handleContinue}>
-          Continue
+          {t('common:actions.continue')}
         </EditorialSubmitButton>
       </div>
     </div>

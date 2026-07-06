@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Logger,
+  Patch,
   Post,
   Query,
   Req,
@@ -33,6 +34,7 @@ import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { UpdateLocaleDto } from './dto/update-locale.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 
 const COOKIE_NAME = 'receptionist_token';
@@ -250,6 +252,7 @@ export class AuthController {
       name: user.name,
       avatarUrl: user.avatarUrl,
       role: user.role,
+      locale: user.locale,
       activeSubscriptionCount: activeSubscriptions.length,
       subscriptions: subscriptions.map((s) => ({
         id: s.id,
@@ -261,5 +264,22 @@ export class AuthController {
         trialEnd: s.trialEnd?.toISOString() ?? null,
       })),
     });
+  }
+
+  @Patch('locale')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update the current user UI language preference' })
+  @ApiResponse({ status: 200 })
+  @ApiResponse({ status: 401 })
+  async updateLocale(
+    @CurrentUser() user: User,
+    @Body() dto: UpdateLocaleDto,
+  ): Promise<ApiResponseDto<{ locale: string }>> {
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { locale: dto.locale },
+    });
+    return ApiResponseDto.ok({ locale: dto.locale });
   }
 }
