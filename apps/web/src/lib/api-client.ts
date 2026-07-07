@@ -1150,3 +1150,35 @@ export interface StaffTimeOffRow {
   reason: string | null;
   createdAt: string;
 }
+
+// ── Admin ────────────────────────────────────────────────────────────
+
+export interface AdminUserRow {
+  id: string;
+  name: string | null;
+  email: string;
+  hasSalon: boolean;
+  instagramConnected: boolean;
+  instagramHandle: string | null;
+  onboardingComplete: boolean;
+  onboardingStep: number;
+  serviceCount: number;
+  subscriptionStatus: string | null;
+  role: string;
+  createdAt: string;
+}
+
+export const adminApi = {
+  listUsers(params?: {
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedResponse<AdminUserRow[]>> {
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const qs = query.toString();
+    return apiClientPaginated<AdminUserRow[]>(`/admin/users${qs ? `?${qs}` : ''}`);
+  },
+};

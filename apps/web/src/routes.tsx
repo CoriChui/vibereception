@@ -27,6 +27,7 @@ const CustomerDetailPage = lazy(() => import('@/pages/dashboard/customer-detail'
 const BookingsPage = lazy(() => import('@/pages/dashboard/bookings'));
 const StaffPage = lazy(() => import('@/pages/dashboard/staff'));
 const SettingsPage = lazy(() => import('@/pages/dashboard/settings'));
+const AdminPage = lazy(() => import('@/pages/dashboard/admin'));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -36,6 +37,14 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
+  return <>{children}</>;
+}
+
+/** Gate for admin-only routes. Non-admins are bounced to the dashboard home. */
+function RequireAdmin({ children }: { children: React.ReactNode }) {
+  const { isAdmin, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!isAdmin) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -240,6 +249,16 @@ export function AppRoutes() {
               <Suspense>
                 <SettingsPage />
               </Suspense>
+            }
+          />
+          <Route
+            path="admin"
+            element={
+              <RequireAdmin>
+                <Suspense>
+                  <AdminPage />
+                </Suspense>
+              </RequireAdmin>
             }
           />
         </Route>

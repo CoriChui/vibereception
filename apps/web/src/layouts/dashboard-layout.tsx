@@ -32,64 +32,98 @@ import { cn } from '@/lib/utils';
  */
 
 const NAV_ITEMS = [
-  { labelKey: 'nav.overview', to: '/dashboard', end: true, gated: false },
-  { labelKey: 'nav.playground', to: '/dashboard/playground', end: false, gated: false },
-  { labelKey: 'nav.conversations', to: '/dashboard/conversations', end: false, gated: false },
-  { labelKey: 'nav.leads', to: '/dashboard/leads', end: false, gated: true },
-  { labelKey: 'nav.bookings', to: '/dashboard/bookings', end: false, gated: true },
-  { labelKey: 'nav.customers', to: '/dashboard/customers', end: false, gated: true },
-  { labelKey: 'nav.staff', to: '/dashboard/staff', end: false, gated: false },
-  { labelKey: 'nav.settings', to: '/dashboard/settings', end: false, gated: false },
+  { labelKey: 'nav.overview', to: '/dashboard', end: true, gated: false, adminOnly: false },
+  {
+    labelKey: 'nav.playground',
+    to: '/dashboard/playground',
+    end: false,
+    gated: false,
+    adminOnly: false,
+  },
+  {
+    labelKey: 'nav.conversations',
+    to: '/dashboard/conversations',
+    end: false,
+    gated: false,
+    adminOnly: false,
+  },
+  { labelKey: 'nav.leads', to: '/dashboard/leads', end: false, gated: true, adminOnly: false },
+  {
+    labelKey: 'nav.bookings',
+    to: '/dashboard/bookings',
+    end: false,
+    gated: true,
+    adminOnly: false,
+  },
+  {
+    labelKey: 'nav.customers',
+    to: '/dashboard/customers',
+    end: false,
+    gated: true,
+    adminOnly: false,
+  },
+  { labelKey: 'nav.staff', to: '/dashboard/staff', end: false, gated: false, adminOnly: false },
+  {
+    labelKey: 'nav.settings',
+    to: '/dashboard/settings',
+    end: false,
+    gated: false,
+    adminOnly: false,
+  },
+  { labelKey: 'nav.admin', to: '/dashboard/admin', end: false, gated: false, adminOnly: true },
 ] as const;
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation(['dashboard', 'common']);
   const { isPaid } = useSubscription();
+  const { isAdmin } = useAuth();
   return (
     <nav className="flex flex-col">
-      {NAV_ITEMS.map(({ labelKey, to, end, gated }, index) => {
-        const locked = gated && !isPaid;
-        return (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'group flex items-baseline justify-between border-b border-border py-5 min-h-[44px] transition-colors',
-                locked
-                  ? 'text-muted-foreground/40'
-                  : isActive
-                    ? 'text-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span className="flex items-baseline gap-4">
-                  <span className="font-display text-[10px] font-light tabular-nums tracking-widest">
-                    {String(index + 1).padStart(2, '0')}
+      {NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(
+        ({ labelKey, to, end, gated }, index) => {
+          const locked = gated && !isPaid;
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  'group flex items-baseline justify-between border-b border-border py-5 min-h-[44px] transition-colors',
+                  locked
+                    ? 'text-muted-foreground/40'
+                    : isActive
+                      ? 'text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className="flex items-baseline gap-4">
+                    <span className="font-display text-[10px] font-light tabular-nums tracking-widest">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span className="text-[13px] font-medium tracking-wide">{t(labelKey)}</span>
+                    {locked && <Lock className="h-2.5 w-2.5 opacity-40" strokeWidth={1.5} />}
                   </span>
-                  <span className="text-[13px] font-medium tracking-wide">{t(labelKey)}</span>
-                  {locked && <Lock className="h-2.5 w-2.5 opacity-40" strokeWidth={1.5} />}
-                </span>
-                <span
-                  className={cn(
-                    'h-px w-6 bg-accent transition-all',
-                    locked
-                      ? 'opacity-0'
-                      : isActive
-                        ? 'opacity-100'
-                        : 'opacity-0 group-hover:opacity-50',
-                  )}
-                />
-              </>
-            )}
-          </NavLink>
-        );
-      })}
+                  <span
+                    className={cn(
+                      'h-px w-6 bg-accent transition-all',
+                      locked
+                        ? 'opacity-0'
+                        : isActive
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-50',
+                    )}
+                  />
+                </>
+              )}
+            </NavLink>
+          );
+        },
+      )}
     </nav>
   );
 }

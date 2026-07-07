@@ -11,7 +11,8 @@
     "salon": "Salon",
     "navigation": "Navigation",
     "signOut": "Sign out",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "admin": "Admin"
   },
   "connectInstagram": {
     "title": "Connect Instagram to go live",

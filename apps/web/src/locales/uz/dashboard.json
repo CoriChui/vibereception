@@ -11,7 +11,8 @@
     "salon": "Salon",
     "navigation": "Navigatsiya",
     "signOut": "Chiqish",
-    "openMenu": "Menyuni ochish"
+    "openMenu": "Menyuni ochish",
+    "admin": "Admin"
   },
   "connectInstagram": {
     "title": "Ishga tushirish uchun Instagramni ulang",

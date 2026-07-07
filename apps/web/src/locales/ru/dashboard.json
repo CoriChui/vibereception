@@ -11,7 +11,8 @@
     "salon": "Салон",
     "navigation": "Навигация",
     "signOut": "Выйти",
-    "openMenu": "Открыть меню"
+    "openMenu": "Открыть меню",
+    "admin": "Админка"
   },
   "connectInstagram": {
     "title": "Подключите Instagram, чтобы запуститься",
