@@ -14,6 +14,8 @@ describe('InstagramController.receiveWebhook — typing indicators', () => {
   let instagramService: {
     findConnectionByIgAccountId: jest.Mock;
     fetchUserName: jest.Mock;
+    fetchUserProfile: jest.Mock;
+    isConnectedAccountUsername: jest.Mock;
     sendMessage: jest.Mock;
     sendSenderAction: jest.Mock;
     transcribeVoiceMessage: jest.Mock;
@@ -31,6 +33,8 @@ describe('InstagramController.receiveWebhook — typing indicators', () => {
     instagramService = {
       findConnectionByIgAccountId: jest.fn().mockResolvedValue({ salon: { id: SALON_ID } }),
       fetchUserName: jest.fn().mockResolvedValue('Alice'),
+      fetchUserProfile: jest.fn().mockResolvedValue({ name: 'Alice', username: 'alice_real' }),
+      isConnectedAccountUsername: jest.fn().mockResolvedValue(false),
       sendMessage: jest.fn().mockResolvedValue(undefined),
       sendSenderAction: jest.fn().mockResolvedValue(undefined),
       transcribeVoiceMessage: jest.fn().mockResolvedValue('hello'),
@@ -132,5 +136,36 @@ describe('InstagramController.receiveWebhook — typing indicators', () => {
     await drainAsync();
 
     expect(instagramService.sendSenderAction).not.toHaveBeenCalled();
+  });
+
+  describe('loop guard — sender is another connected account', () => {
+    beforeEach(() => {
+      // The sender resolves to a username that belongs to a connected salon
+      // (e.g. our own outreach account DMing a customer salon).
+      instagramService.fetchUserProfile = jest
+        .fn()
+        .mockResolvedValue({ name: 'VibeReception', username: 'vibe_reception' });
+      instagramService.isConnectedAccountUsername = jest.fn().mockResolvedValue(true);
+    });
+
+    it('skips read receipt, typing, and AI reply entirely', async () => {
+      callWebhook({ mid: 'mid-loop', text: 'Здравствуйте' });
+      await drainAsync();
+
+      expect(instagramService.isConnectedAccountUsername).toHaveBeenCalledWith('vibe_reception');
+      expect(instagramService.sendSenderAction).not.toHaveBeenCalled();
+      expect(conversationService.processInboundMessage).not.toHaveBeenCalled();
+      expect(instagramService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('still replies normally when the sender is a real (non-connected) user', async () => {
+      instagramService.isConnectedAccountUsername = jest.fn().mockResolvedValue(false);
+
+      callWebhook({ mid: 'mid-real', text: 'hi, do you have slots today?' });
+      await drainAsync();
+
+      expect(conversationService.processInboundMessage).toHaveBeenCalled();
+      expect(instagramService.sendMessage).toHaveBeenCalled();
+    });
   });
 });

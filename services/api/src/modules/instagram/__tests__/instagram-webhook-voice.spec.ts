@@ -17,6 +17,8 @@ describe('InstagramController.receiveWebhook — voice attachment', () => {
   let instagramService: {
     findConnectionByIgAccountId: jest.Mock;
     fetchUserName: jest.Mock;
+    fetchUserProfile: jest.Mock;
+    isConnectedAccountUsername: jest.Mock;
     transcribeVoiceMessage: jest.Mock;
     sendMessage: jest.Mock;
     sendSenderAction: jest.Mock;
@@ -36,6 +38,8 @@ describe('InstagramController.receiveWebhook — voice attachment', () => {
     instagramService = {
       findConnectionByIgAccountId: jest.fn().mockResolvedValue({ salon: { id: SALON_ID } }),
       fetchUserName: jest.fn().mockResolvedValue('Alice'),
+      fetchUserProfile: jest.fn().mockResolvedValue({ name: 'Alice' }),
+      isConnectedAccountUsername: jest.fn().mockResolvedValue(false),
       transcribeVoiceMessage: jest.fn().mockResolvedValue(TRANSCRIPT),
       sendMessage: jest.fn().mockResolvedValue(undefined),
       sendSenderAction: jest.fn().mockResolvedValue(undefined),

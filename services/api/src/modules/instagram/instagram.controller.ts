@@ -278,6 +278,25 @@ export class InstagramController {
               return;
             }
 
+            // Loop guard: resolve the sender's profile up front. If the sender
+            // is itself a salon connected to the platform, this is a bot-to-bot
+            // thread (e.g. our outreach account DMing a customer salon). Both
+            // accounts have AI auto-reply on, so replying would ping-pong
+            // forever. Bail out entirely — no read receipt, no typing, no AI.
+            const senderProfile = await this.instagramService.fetchUserProfile(
+              connection.salon.id,
+              event.sender!.id,
+            );
+            if (
+              senderProfile.username &&
+              (await this.instagramService.isConnectedAccountUsername(senderProfile.username))
+            ) {
+              this.logger.warn(
+                `Loop guard: inbound from connected account @${senderProfile.username} → salon ${connection.salon.id}; skipping AI reply`,
+              );
+              return;
+            }
+
             // Peek at the conversation's assignedTo state — when the salon
             // owner has taken over the thread, the AI won't respond, so
             // `typing_on` would mislead the customer into expecting a reply.
@@ -331,10 +350,7 @@ export class InstagramController {
               }
             }
 
-            const userName = await this.instagramService.fetchUserName(
-              connection.salon.id,
-              event.sender!.id,
-            );
+            const userName = senderProfile.name || senderProfile.username || undefined;
             const result = await this.conversationService.processInboundMessage({
               salonId: connection.salon.id,
               externalUserId: event.sender!.id,

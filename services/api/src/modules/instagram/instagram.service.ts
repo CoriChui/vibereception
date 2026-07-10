@@ -487,26 +487,55 @@ Only extract what is clearly stated or strongly implied. Do not invent data. For
     }
   }
 
-  async fetchUserName(salonId: string, userId: string): Promise<string | undefined> {
+  /**
+   * Fetch a sender's public profile (display name + username) via the IG
+   * Graph API, using the given salon's access token. Returns an empty object
+   * on any failure (missing connection, decrypt error, non-OK response).
+   */
+  async fetchUserProfile(
+    salonId: string,
+    userId: string,
+  ): Promise<{ name?: string; username?: string }> {
     const connection = await this.prisma.instagramConnection.findUnique({ where: { salonId } });
-    if (!connection) return undefined;
+    if (!connection) return {};
     const encryptionKey = this.config.get('encryptionKey', { infer: true });
     let accessToken: string;
     try {
       accessToken = decrypt(connection.encryptedAccessToken, encryptionKey);
     } catch {
-      return undefined;
+      return {};
     }
     try {
       const res = await fetch(
         `https://graph.instagram.com/v25.0/${userId}?fields=name,username&access_token=${encodeURIComponent(accessToken)}`,
       );
-      if (!res.ok) return undefined;
+      if (!res.ok) return {};
       const data = (await res.json()) as { name?: string; username?: string };
-      return data.name || data.username || undefined;
+      return { name: data.name, username: data.username };
     } catch {
-      return undefined;
+      return {};
     }
+  }
+
+  async fetchUserName(salonId: string, userId: string): Promise<string | undefined> {
+    const { name, username } = await this.fetchUserProfile(salonId, userId);
+    return name || username || undefined;
+  }
+
+  /**
+   * True if `username` belongs to any salon connected to the platform. Used to
+   * break AI-to-AI reply loops: when one connected salon's account DMs another
+   * (e.g. an outreach account greeting a customer salon), both accounts have
+   * AI auto-reply on and would otherwise ping-pong forever. Instagram usernames
+   * are globally unique, so a match unambiguously identifies our own account.
+   */
+  async isConnectedAccountUsername(username: string): Promise<boolean> {
+    if (!username) return false;
+    const match = await this.prisma.instagramConnection.findFirst({
+      where: { instagramUsername: { equals: username, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    return match !== null;
   }
 
   async transcribeVoiceMessage(salonId: string, audioUrl: string): Promise<string> {
