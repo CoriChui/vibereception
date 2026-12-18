@@ -16,7 +16,7 @@ import * as fs from 'fs';
 
 const BASE_URL = process.env.APP_URL ?? 'https://app.vibereception.com';
 const EMAIL = 'reviewer+meta@vibereception.com';
-const PASSWORD = 'REDACTED';
+const PASSWORD = process.env.META_REVIEW_PASSWORD ?? '';
 const OUTPUT_DIR = path.resolve(__dirname, '..', 'docs');
 const RAW_VIDEO = path.join(OUTPUT_DIR, 'screencast-raw.webm');
 const FINAL_VIDEO = path.join(OUTPUT_DIR, 'screencast.mp4');
@@ -27,6 +27,7 @@ async function sleep(ms: number) {
 }
 
 async function main() {
+  if (!PASSWORD) throw new Error('Set META_REVIEW_PASSWORD to the reviewer account password');
   console.log('Launching browser...');
   const browser = await chromium.launch({ headless: false });
   const context = await browser.newContext({
